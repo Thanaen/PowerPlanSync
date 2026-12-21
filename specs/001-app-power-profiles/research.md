@@ -620,7 +620,7 @@ garde sa notice MIT.
 
 | Lanceur | Source | Fichier du jeu |
 | --- | --- | --- |
-| Steam | `HKCU\Software\Valve\Steam` (`SteamPath`), `steamapps\libraryfolders.vdf`, `appmanifest_*.acf` installés (`StateFlags`, valeur 4), hors outils et environnements d'exécution | À chercher |
+| Steam | `HKCU\Software\Valve\Steam` (`SteamPath`), `steamapps\libraryfolders.vdf`, `appmanifest_*.acf` installés (`StateFlags & 4` non nul : 6 désigne un jeu installé dont une mise à jour attend), hors outils et environnements d'exécution | À chercher |
 | Epic Games | `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item`, de catégorie `games`, hors contenus additionnels et installations en cours | `LaunchExecutable` |
 | GOG | `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<id>`, hors entrées avec `dependsOn` | `exe` |
 | EA app | Entrées de désinstallation de l'éditeur « Electronic Arts », hors `Steam App <id>`, hors désinstallation par `steam://` et hors l'application elle-même (EA app, EA Desktop, Origin) | À chercher |
@@ -628,7 +628,9 @@ garde sa notice MIT.
 | Battle.net | Entrées de désinstallation lancées par `Blizzard Uninstaller.exe` avec `--uid=` | À chercher |
 
 Les lanceurs sont lus dans cet ordre, Steam et Epic avant les éditeurs, qui déclarent aussi leurs
-jeux achetés ailleurs. Un dossier déjà rencontré n'est pas repris. Un lanceur absent, illisible ou
+jeux achetés ailleurs. Un dossier déjà déclaré par
+un lanceur précédent n'est pas repris : c'est le même jeu, même si son nom varie. Plusieurs jeux
+déclarés par un même lanceur dans un dossier sont tous gardés. Un lanceur absent, illisible ou
 d'un format inconnu est ignoré ; le diagnostic note son nom et la raison, jamais un jeu (FR-021,
 FR-029). Un jeu dont le dossier n'existe pas est écarté.
 
@@ -657,7 +659,9 @@ leur nombre.
 **Autre fichier du jeu.** La règle suit toujours un seul chemin (FR-004). Elle garde en plus les
 autres candidats, `alternatives`, seulement pour signaler leur ouverture (FR-030). L'observation
 ajoute leurs noms à ceux des fichiers suivis : elle ne lit toujours le chemin que des processus
-dont le nom est attendu, et son coût ne dépend pas du nombre de processus ouverts. **Garder**
+dont le nom est attendu. Comparer chaque processus reconnu à 340 chemins (20 règles, 16 candidats)
+pourrait coûter : T098 prépare les chemins normalisés une fois par configuration au lieu de les
+recalculer à chaque observation, et T039 mesure ce cas. **Garder**
 retire le candidat de cette liste, **Remplacer** l'échange avec le fichier suivi.
 
 **Alternatives.**

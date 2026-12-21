@@ -116,6 +116,7 @@ Décidé le 2026-12-22, voir D20 de `research.md`.
   jeu et son candidat par le numéro de la liste reçue et leur position dans celle-ci, ou par le chemin rendu par le sélecteur
   de fichier. Le coordinateur enregistre toutes les règles en une écriture, ou aucune.
 - L'observation d'un fichier de `alternatives` sort dans un champ séparé du snapshot. Le moteur ne
-  le lit pas. Une lecture incertaine d'un de ces fichiers n'est jamais une incertitude sur la règle
-  (FR-023).
+  le lit pas. Un processus illisible n'est connu que par son nom : s'il porte celui d'un fichier
+  suivi, l'incertitude revient à la règle, même si un candidat a le même nom (FR-023). Sinon, elle
+  est ignorée.
 - Ces messages changent `UiCommand` et `UiAction` : `window_protocol::VERSION` augmente.

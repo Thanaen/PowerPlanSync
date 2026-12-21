@@ -112,7 +112,7 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - L'application, Windows ou le PC s'arrêtent brutalement.
 - Une mise à jour du jeu conserve son chemin mais change son contenu. La règle reste attachée au chemin.
 - Un lanceur est absent, ses données sont illisibles ou son format a changé. Ses jeux manquent sans message d'erreur, et les autres lanceurs restent lus.
-- Un même jeu est déclaré par deux lanceurs, ou plusieurs jeux partagent un dossier.
+- Un même jeu est déclaré par deux lanceurs, ce qui le liste une seule fois, ou un lanceur déclare plusieurs jeux dans un même dossier, ce qui les liste tous.
 - Un jeu est installé sur un disque débranché, ou désinstallé après l'ouverture de la liste.
 - Un jeu démarre par un programme intermédiaire qui se ferme aussitôt.
 - Un changement externe simultané à une écriture peut ne pas être distingué. La protection est au mieux, sans garantie atomique.

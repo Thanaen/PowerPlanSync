@@ -191,7 +191,9 @@ dans une boîte de dialogue bloquante :
   « Un autre fichier de Baldur's Gate 3 s'est ouvert », texte « PowerPlanSync suit bg3.exe, pas
   bg3_dx11.exe. Le plan n'a pas changé. Si le jeu utilise bg3_dx11.exe, suivez ce fichier à la
   place. », actions **Garder bg3.exe** et **Remplacer par bg3_dx11.exe** (principale). **Ajouter un
-  logiciel** devient secondaire tant que le message est affiché. Le message paraît quand cet autre
+  logiciel** devient secondaire tant que le message est affiché. Si **Reprendre**, **Reprendre
+  l'automatisation** ou **Réessayer** est l'action principale de la page, il le reste et **Remplacer**
+  devient secondaire. Le message paraît quand cet autre
   fichier est ouvert depuis dix secondes sans le fichier suivi : un programme intermédiaire ne le
   déclenche pas. « Le plan n'a pas changé. » est omis si un
   autre logiciel suivi a ouvert un cycle entre-temps.
