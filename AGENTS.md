@@ -6,10 +6,11 @@ créer un second plan produit ailleurs. `.specify/feature.json` est local et abs
 neuf : dans ce cas, définir `SPECIFY_FEATURE_DIRECTORY=specs/001-app-power-profiles` avant les
 scripts spec-kit.
 
-Utiliser les skills `speckit-*` de `.agents/skills` pour la conception et sa suite. Claude Code
-ne liste pas ce dossier : y ouvrir le `SKILL.md` voulu. Ces skills, `.specify/scripts/` et
+Utiliser les skills `speckit-*` pour la conception et sa suite. Ils sont dans `.claude/skills`
+(Claude Code) et `.agents/skills` (Codex). Ces skills, `.specify/scripts/` et
 `.specify/templates/` sont générés par Spec Kit. Ne pas les modifier à la main : un fichier
-modifié bloque ou manque la mise à jour suivante. Suivre l'ordre de `specs/001-app-power-profiles/tasks.md`.
+modifié bloque ou manque la mise à jour suivante. Suivre l'ordre de
+`specs/001-app-power-profiles/tasks.md`.
 
 Avant de pousser, passer `cargo fmt --check`, Clippy et les tests. Sous Linux, où une partie du
 code n'est pas compilée, utiliser :
