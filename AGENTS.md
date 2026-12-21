@@ -8,8 +8,8 @@ scripts spec-kit.
 
 Utiliser les skills `speckit-*` de `.agents/skills` pour la conception et sa suite. Claude Code
 ne liste pas ce dossier : y ouvrir le `SKILL.md` voulu. Ces skills, `.specify/scripts/` et
-`.specify/templates/` sont générés par Spec Kit. Ne pas les modifier à la main : une mise à jour
-écrase les changements. Suivre l'ordre de `specs/001-app-power-profiles/tasks.md`.
+`.specify/templates/` sont générés par Spec Kit. Ne pas les modifier à la main : un fichier
+modifié bloque ou manque la mise à jour suivante. Suivre l'ordre de `specs/001-app-power-profiles/tasks.md`.
 
 Avant de pousser, passer `cargo fmt --check`, Clippy et les tests. Sous Linux, où une partie du
 code n'est pas compilée, utiliser :
