@@ -101,8 +101,9 @@ de PowerPlanSync déjà ouverte.
 - [Parcours de validation Windows](specs/001-app-power-profiles/quickstart.md).
 - [Constitution du projet](.specify/memory/constitution.md).
 
-La conception suit GitHub spec-kit 1.0.8. Les skills Codex officiels sont dans `.agents/skills`.
-La fonctionnalité active est `specs/001-app-power-profiles`, enregistrée dans `.specify/feature.json`.
+La conception suit GitHub spec-kit 1.4.5. Les skills Codex officiels sont dans `.agents/skills`.
+La fonctionnalité active est `specs/001-app-power-profiles`, enregistrée dans `.specify/feature.json`,
+fichier local absent d'un clone neuf.
 
 ## Continuer avec Codex
 
@@ -114,7 +115,7 @@ L'installation locale du CLI est dans `.tools/bin/specify.exe`, dossier exclu de
 Depuis un autre poste, installer la même version officielle avec uv.
 
 ```powershell
-uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.0.8
+uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.4.5
 specify version
 ```
 

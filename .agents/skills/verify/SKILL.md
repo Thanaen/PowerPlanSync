@@ -5,11 +5,11 @@ description: Vérifier PowerPlanSync sur son interface Windows native, ses cycle
 
 # Vérifier PowerPlanSync
 
-Lire d'abord `AGENTS.md`, `.specify/memory/constitution.md`, `.specify/feature.json` et [la carte des fonctionnalités](features/README.md). La conception reste dans `specs/001-app-power-profiles`. Ce skill décrit comment vérifier le produit, sans remplacer sa spécification.
+Lire d'abord `AGENTS.md`, `.specify/memory/constitution.md` et [la carte des fonctionnalités](features/README.md). La conception reste dans `specs/001-app-power-profiles`. Ce skill décrit comment vérifier le produit, sans remplacer sa spécification.
 
 ## Launch
 
-Utiliser le binaire produit `target/release/power-plan-sync.exe`. Il lance lui-même sa fenêtre dans un processus enfant `power-plan-sync.exe --window` (D18 de `research.md`). Ne jamais lancer `--window` à la main. Dans le dépôt principal de cette machine, son chemin est `D:\Dev\PowerPlanSync\target\release\power-plan-sync.exe`. Exécuter les commandes depuis la racine du checkout à vérifier. Ne pas piloter une instance utilisée par une autre campagne.
+Utiliser le binaire produit `target/release/power-plan-sync.exe`. Il lance lui-même sa fenêtre dans un processus enfant `power-plan-sync.exe --window` (D18 de `research.md`). Ne jamais lancer `--window` à la main. Exécuter les commandes depuis la racine du checkout à vérifier. Ne pas piloter une instance utilisée par une autre campagne.
 
 Si nécessaire, compiler une fois avant les essais avec `cargo build --locked --release --bins --examples`. Rust est installé par rustup : `cargo` est dans le PATH et `rust-toolchain.toml` sélectionne la chaîne épinglée. Ne définir ni `CARGO_HOME` ni `RUSTUP_HOME`. Ne pas reconstruire pendant une mesure de consommation.
 
@@ -100,7 +100,7 @@ nodeRepl.write(ppsState.accessibility?.tree || 'Arbre indisponible');
 
 Pour un champ éditable observé, utiliser `sky.set_value({window: ppsWindow, element_index: ppsIndex, value: ppsText})`, puis capturer immédiatement l'état. Pour le clavier, utiliser `sky.press_key({window: ppsWindow, key: 'Tab'})`, puis observer le focus. `Return`, `Escape` et `Control_L+a` sont des touches prises en charge. Avec `type_text`, vérifier le focus dans l'observation précédente.
 
-Quatre transitions seulement sont animées, et seulement à la souris : le message de retrait annulable, l'échange de deux lignes après **Monter** ou **Descendre**, l'ouverture de **Ajouter un logiciel** et la coche d'une étape de **Pour commencer** (section Mouvement de `contracts/user-interface.md`). Elles durent de l'ordre de 250 ms (`src/interface/motion.rs`). Une action au clavier n'est jamais animée, et les fermetures sont instantanées. Si la première capture montre un état transitoire observé, attendre 300 ms puis recapturer. Ce délai ne prouve pas la disponibilité. La capture suivante doit montrer le contrôle attendu avant son activation.
+Seuls ces mouvements sont animés, et seulement à la souris : le message de retrait annulable, l'échange de deux lignes après **Monter** ou **Descendre**, l'ouverture de **Ajouter un logiciel**, la coche d'une étape de **Pour commencer** et la pastille des interrupteurs (section Mouvement de `contracts/user-interface.md`). Ils durent au plus 250 ms environ (`src/interface/motion.rs`). Une action au clavier n'est jamais animée, et les fermetures sont instantanées. Si la première capture montre un état transitoire observé, attendre 300 ms puis recapturer. Ce délai ne prouve pas la disponibilité. La capture suivante doit montrer le contrôle attendu avant son activation.
 
 Sans le plugin Computer Use, par exemple sous Claude Code, piloter avec `agent-desktop` (lire `agent-desktop skills get desktop` puis `platform`) et les scripts du dépôt, sans autre client UI Automation :
 
@@ -152,7 +152,7 @@ Copier les fichiers de données utiles dans la preuve avant tout nettoyage. Supp
 
 ## Helpers
 
-La vérification des plans réels est une campagne séparée et sérialisée. Ne pas l'exécuter pendant une autre instance ou une mesure. L'option d'écriture explicite correspond à l'autorisation de test déjà donnée dans la session. Sinon, conserver la campagne en lecture seule et demander seulement l'autorisation réellement manquante.
+La vérification des plans réels est une campagne séparée et sérialisée. Ne pas l'exécuter pendant une autre instance ou une mesure. `-AllowPowerSwitch` change le plan réel du PC : ne le passer que si l'utilisateur a demandé ou autorisé des bascules réelles dans la séance. Sinon, ne pas lancer cette campagne et demander cette autorisation.
 
 ```powershell
 .\scripts\verify-windows.ps1 -AllowPowerSwitch -Cycles 100 -EvidenceDirectory (Join-Path $ppsRepo 'specs/001-app-power-profiles/evidence/windows-cycles')
@@ -170,4 +170,4 @@ Pour SC-004, suivre les quatre états de **Mesurer la consommation et la stabili
 
 Répéter selon les quatre états du quickstart, dont `-WindowState open` après ouverture effectivement constatée. Utiliser un dossier de preuve distinct par état. Les valeurs par défaut du script restent adaptées à un usage général. La campagne SC-004 utilise explicitement 60 s de stabilisation, un intervalle de 5 s et une mesure de 1800 s. Lire les échantillons et les statistiques JSON. Les limites sont 40 MiB de mémoire privée masquée, 100 MiB ouverte et 0,1 % CPU de la machine. Une mesure raccourcie reste un essai du script, pas une preuve de trente minutes. Le script ne relève que le PID donné. Fenêtre ouverte, le processus `--window` consomme à part : `scripts/measure-window-states.ps1` relève la somme des deux processus.
 
-Lors de la création ou d'une révision du skill, exécuter Launch, Doctor, une fonctionnalité, Evidence et Cleanup une fois avant de déclarer ce skill validé. En délégation documentaire, laisser cette exécution au coordinateur et signaler explicitement qu'elle reste à faire. Utiliser `/maintain-verification-skill` quand les parcours ou les noms changent.
+Lors de la création ou d'une révision du skill, exécuter Launch, Doctor, une fonctionnalité, Evidence et Cleanup une fois avant de déclarer ce skill validé. Si cette exécution n'est pas possible, le signaler. Utiliser `/maintain-verification-skill` quand les parcours ou les noms changent.
