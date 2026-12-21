@@ -14,7 +14,7 @@ Chaque action des fiches utilise les appels exacts décrits dans Drive du skill.
 
 ## Preuves et entrées
 
-Associer à chaque ID exercé l'action, un PNG, l'arbre et l'effet constaté dans les fichiers ou Windows. Couvrir chaque entrée listée ou la marquer « non exécutée ». La configuration injectée pour vingt règles ne remplace pas le parcours **Ajouter un logiciel**. Les tests Rust et le harnais de cycles complètent la preuve UI sans la remplacer. L'exécution initiale de cette carte reste à consigner par le coordinateur dans son rapport de vérification.
+Associer à chaque ID exercé l'action, un PNG, l'arbre et l'effet constaté dans les fichiers ou Windows. Couvrir chaque entrée listée ou la marquer « non exécutée ». La configuration injectée pour vingt règles ne remplace pas le parcours **Ajouter un logiciel**. Les tests Rust et le harnais de cycles complètent la preuve UI sans la remplacer.
 
 ## Fonctionnalités
 
