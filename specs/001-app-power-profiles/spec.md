@@ -19,6 +19,17 @@ Ces décisions viennent de la revue de design des maquettes GPUI, validée par l
 - Q : Faut-il confirmer une suppression ? → R : Non. La suppression est immédiate et annulable depuis un message (**Annuler**, Ctrl+Z).
 - Q : Quelles transitions sont animées ? → R : Quatre seulement, jamais au clavier. Le réglage Windows « Effets d'animation » les désactive.
 
+### Session 2026-12-22
+
+Ces décisions viennent de l'identité visuelle « Aiguillage » et de l'ajout des jeux installés, validés par l'utilisateur après relecture des maquettes. Le détail se trouve dans [contracts/user-interface.md](contracts/user-interface.md) et dans [design/README.md](design/README.md).
+
+- Q : Quelle identité visuelle ? → R : Aiguillage. Le plan de retour est la voie principale d'un réseau, un logiciel suivi ouvre une déviation. Elle remplace la reprise du design system Bientôt GPUI.
+- Q : Comment repérer un plan ? → R : Par une pastille qui réunit une couleur et une initiale, toujours à côté de son nom. La couleur ne porte jamais seule une information.
+- Q : L'interface annonce-t-elle la suite ? → R : Oui. Un schéma montre le logiciel qui décide maintenant, celui qui prendra la suite s'il est encore ouvert, puis le plan de retour.
+- Q : L'ajout peut-il proposer les jeux déjà installés ? → R : Oui, en lisant les fichiers locaux et le registre des lanceurs. La recherche n'utilise ni réseau ni processus. Aucun jeu n'est suivi sans choix explicite.
+- Q : Une règle peut-elle suivre un dossier entier ? → R : Non. FR-004 ne change pas : une règle suit un seul fichier. Si le jeu ouvre un autre fichier de son dossier, l'interface le signale et propose de le suivre à la place.
+- Q : Quelles transitions sont animées ? → R : Cinq. L'ouverture de la déviation s'ajoute aux quatre de la session 2026-10-25.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Automatiser une session de jeu (Priority: P1)
@@ -80,11 +91,14 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 
 **Acceptance Scenarios**:
 
-1. **Given** le premier lancement, **When** l'utilisateur ajoute un logiciel, **Then** il peut choisir un fichier ou une application en cours, puis sélectionner un plan dans une liste lisible.
+1. **Given** le premier lancement, **When** l'utilisateur ajoute un logiciel, **Then** il peut choisir un ou plusieurs jeux installés, une application en cours ou un fichier, puis sélectionner un plan dans une liste lisible.
 2. **Given** aucune configuration validée, **When** la fenêtre s'ouvre, **Then** aucun plan ne change et le plan de retour proposé doit être confirmé avant activation.
 3. **Given** une configuration active, **When** l'utilisateur ferme la fenêtre, **Then** l'icône reste accessible et le suivi continue sans notification répétitive.
 4. **Given** une fenêtre à 200 % ou un thème contrasté, **When** l'utilisateur parcourt les contrôles, **Then** les libellés, le focus et les actions restent lisibles et utilisables.
 5. **Given** l'option de démarrage à la connexion désactivée, **When** l'utilisateur l'active puis la désactive, **Then** Windows reflète chacun de ces choix.
+6. **Given** des jeux installés par un lanceur pris en charge, **When** l'utilisateur ouvre l'ajout d'un logiciel, **Then** ces jeux sont listés avec leur lanceur, et aucun n'est suivi avant son choix.
+7. **Given** un jeu dont le lanceur ne déclare pas le fichier et dont plusieurs fichiers sont plausibles, **When** l'utilisateur coche ce jeu, **Then** il doit choisir le fichier à suivre avant de pouvoir l'ajouter.
+8. **Given** un jeu ajouté depuis cette liste, **When** un autre fichier de son dossier s'ouvre sans le fichier suivi, **Then** aucun plan ne change et un message propose de garder le fichier actuel ou de le remplacer.
 
 ### Edge Cases
 
@@ -97,6 +111,10 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - Une autre session essaie de lancer un second contrôleur. Les deux instances ne doivent pas se battre.
 - L'application, Windows ou le PC s'arrêtent brutalement.
 - Une mise à jour du jeu conserve son chemin mais change son contenu. La règle reste attachée au chemin.
+- Un lanceur est absent, ses données sont illisibles ou son format a changé. Ses jeux manquent sans message d'erreur, et les autres lanceurs restent lus.
+- Un même jeu est déclaré par deux lanceurs, ce qui le liste une seule fois, ou un lanceur déclare plusieurs jeux dans un même dossier, ce qui les liste tous.
+- Un jeu est installé sur un disque débranché, ou désinstallé après l'ouverture de la liste.
+- Un jeu démarre par un programme intermédiaire qui se ferme aussitôt.
 - Un changement externe simultané à une écriture peut ne pas être distingué. La protection est au mieux, sans garantie atomique.
 
 ## Requirements *(mandatory)*
@@ -105,7 +123,7 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 
 - **FR-001**: L'application DOIT afficher les plans installés avec leur nom Windows et le plan réellement actif. Aucun nom traduit ne sert d'identité.
 - **FR-002**: L'utilisateur DOIT pouvoir choisir explicitement un plan de retour. « Utilisation normale » est proposé lorsqu'il existe. Aucune équivalence automatique avec le mode « Recommandé » des Paramètres n'est affirmée.
-- **FR-003**: L'utilisateur DOIT pouvoir ajouter, modifier, activer, désactiver et supprimer une règle en sélectionnant un exécutable ou un processus accessible. La suppression n'est pas confirmée mais reste annulable tant que son message est affiché.
+- **FR-003**: L'utilisateur DOIT pouvoir ajouter, modifier, activer, désactiver et supprimer une règle en sélectionnant un jeu installé détecté, un exécutable ou un processus accessible. Plusieurs jeux détectés peuvent être ajoutés en une fois avec le même plan : tous sont enregistrés, ou aucun. La suppression n'est pas confirmée mais reste annulable tant que son message est affiché.
 - **FR-004**: Une règle DOIT identifier le chemin complet du logiciel. Un nom identique ailleurs ne suffit pas. Le lanceur et le jeu restent des logiciels distincts.
 - **FR-005**: L'application DOIT compter toutes les instances reconnues de la session contrôlée et ne jamais confondre deux incarnations d'un identifiant de processus réutilisé.
 - **FR-006**: La première règle éligible dans l'ordre visible DOIT gagner. Les contrôles **Monter** et **Descendre** rendent cet ordre modifiable au clavier.
@@ -120,7 +138,7 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - **FR-015**: Au retour de veille, l'application DOIT relire le plan, la source d'alimentation et les processus avant d'écrire. En quittant la session interactive active, elle cesse le contrôle et tente un retour protégé.
 - **FR-016**: Une seule instance DOIT contrôler la machine. Une seconde instance de la même session ouvre les réglages existants. Une autre session indique que le contrôle est indisponible. Aucun transfert automatique entre comptes n'est prévu.
 - **FR-017**: Les règles et réglages DOIVENT survivre à un redémarrage. Un fichier endommagé ou incompatible est conservé, l'automatisation reste arrêtée et une erreur explique la récupération.
-- **FR-018**: L'interface DOIT montrer le plan observé, le logiciel responsable, l'état du suivi et les actions utiles sans exposer d'identifiant technique dans le parcours principal.
+- **FR-018**: L'interface DOIT montrer le plan observé, le logiciel responsable, l'état du suivi, la suite prévue et les actions utiles sans exposer d'identifiant technique dans le parcours principal.
 - **FR-019**: Le parcours complet DOIT fonctionner au clavier et au Narrateur, avec noms et états accessibles, focus visible, thèmes clair, sombre et contrasté, et échelle de 100 à 200 %. Une action au clavier n'est jamais animée et le réglage Windows « Effets d'animation » supprime toute animation.
 - **FR-020**: Le démarrage à la connexion DOIT être facultatif et désactivé à la première installation. L'application DOIT fonctionner sans compte, réseau ou télémétrie.
 - **FR-021**: Les diagnostics DOIVENT être locaux et bornés à 5 Mio. Ils ne collectent ni arguments de lancement, ni liste exhaustive des applications, ni mémoire de jeu.
@@ -130,10 +148,16 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - **FR-025**: L'activation initiale DOIT attendre la validation du plan de retour et d'au moins une règle. Être au repos sans cycle ne force jamais ce plan. Après cette activation, l'interface n'offre pas d'interrupteur global permanent : seule **Mettre en pause** arrête temporairement l'automatisation.
 - **FR-026**: Les tests automatiques DOIVENT couvrir les décisions de bascule, les erreurs et la récupération. Les essais Windows réels DOIVENT vérifier séparément l'accessibilité, la consommation et le cycle d'un exécutable témoin léger. Battlefield 6 n'est pas lancé pendant ce développement.
 
+- **FR-027**: L'application DOIT pouvoir lister les jeux installés par Steam, Epic Games, GOG, EA app, Ubisoft Connect et Battle.net, en lecture seule, depuis les seuls fichiers locaux et le registre. La recherche n'ouvre aucune connexion, ne lance aucun lanceur et ne lit aucun processus. Un lanceur absent ou illisible est ignoré sans message.
+- **FR-028**: Un jeu détecté ne DOIT jamais être suivi sans choix explicite. Le fichier déclaré par le lanceur du jeu, ou à défaut le seul candidat crédible, est proposé avec son chemin et reste modifiable s'il y en a d'autres. Sans fichier déclaré et avec plusieurs candidats, l'utilisateur DOIT en choisir un. L'application ne présente pas une déduction comme une certitude.
+- **FR-029**: La liste des jeux détectés DOIT rester en mémoire. Elle n'est ni enregistrée, ni écrite dans les diagnostics. Seuls les jeux ajoutés entrent dans la configuration.
+- **FR-030**: Pour un logiciel suivi ajouté depuis cette liste, l'ouverture d'un autre fichier plausible de son dossier sans le fichier suivi DOIT être signalée dans la fenêtre, sans changer de plan. L'utilisateur choisit de garder le fichier ou de le remplacer. S'il le garde, ce fichier n'est plus signalé pour ce logiciel.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Plan**. Identité Windows, nom affiché et disponibilité actuelle.
-- **Règle**. Logiciel choisi, plan associé, activation et position dans la liste.
+- **Règle**. Logiciel choisi, plan associé, activation et position dans la liste. Une règle issue d'un jeu détecté garde aussi les autres fichiers plausibles de ce jeu.
+- **Jeu installé**. Nom, lanceur, dossier et fichiers candidats. Il n'existe que le temps d'un choix.
 - **Instance de logiciel**. Identité d'une exécution, session, chemin vérifié et degré de certitude.
 - **Configuration**. Règles, plan de retour, pause, option batterie et démarrage à la connexion.
 - **Cycle**. Règles participantes, plan initial, retour réservé, plan appliqué et autorisation de continuer.
@@ -160,6 +184,8 @@ Ces critères sont des objectifs de livraison, non des mesures déjà obtenues.
 - Demande de l'utilisateur du 2026-09-20 lors du démarrage de l'implémentation. Utiliser un exécutable personnalisé léger au lieu de lancer Battlefield 6. La validation propre au jeu reste différée sans bloquer la validation générique.
 - Sur le PC inspecté, le plan normal porte le nom « Utilisation normale ». C'est la proposition initiale de retour pour le besoin « Recommandé ».
 - Les chemins Windows sont sélectionnés depuis le système, sans demander à l'utilisateur de saisir celui de Battlefield. Le nom réel du processus du jeu reste à constater.
+- Le Xbox App et le Game Pass sont hors de la première détection. Un jeu absent de la liste s'ajoute par son fichier ou depuis les applications ouvertes.
+- Les emplacements de l'EA app et de Battle.net restent à vérifier sur une machine réelle.
 - Le produit suit la présence d'un processus, pas sa consommation ni le focus de sa fenêtre.
 - Une seule session interactive contrôle l'outil. La collaboration entre comptes et le transfert de récupération d'un compte à un autre sont hors périmètre.
 - Aucun composant indépendant ne surveille les crashs. Une fermeture forcée peut laisser le dernier plan actif jusqu'au redémarrage ou à une correction manuelle.

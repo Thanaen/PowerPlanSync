@@ -102,3 +102,21 @@ le coordinateur ni les adaptateurs.
   `WM_SETTINGCHANGE`. Aucune vue ne lit le registre ni n'appelle Win32 directement.
 - Depuis T071, GPUI est la seule interface : le lancement normal démarre le processus de suivi
   sans GPUI, qui lance le processus de fenêtre. L'option `--gpui` n'existe plus.
+
+## Jeux installés
+
+Décidé le 2026-12-22, voir D20 de `research.md`.
+
+- `src/launchers/` lit les catalogues et classe les fichiers candidats. Il reçoit ses racines et un
+  accès au registre en paramètre : ses tests utilisent des dossiers et un registre fictifs, sous
+  Linux comme sous Windows. L'accès réel vit dans `src/windows/`. Il n'écrit rien et n'ouvre ni
+  processus ni réseau.
+- Seul le processus de suivi l'appelle, dans un thread temporaire. Le coordinateur ne l'attend pas.
+- La fenêtre demande la liste, puis ajoute les jeux choisis en une seule action. Elle désigne chaque
+  jeu et son candidat par le numéro de la liste reçue et leur position dans celle-ci, ou par le chemin rendu par le sélecteur
+  de fichier. Le coordinateur enregistre toutes les règles en une écriture, ou aucune.
+- L'observation d'un fichier de `alternatives` sort dans un champ séparé du snapshot. Le moteur ne
+  le lit pas. Un processus illisible n'est connu que par son nom : s'il porte celui d'un fichier
+  suivi, l'incertitude revient à la règle, même si un candidat a le même nom (FR-023). Sinon, elle
+  est ignorée.
+- Ces messages changent `UiCommand` et `UiAction` : `window_protocol::VERSION` augmente.
