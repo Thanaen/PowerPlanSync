@@ -12,6 +12,8 @@ résultats typés avec le code Windows disponible pour le diagnostic.
 | Lire le plan actif | Aucune | Un GUID, ou erreur |
 | Appliquer un plan | GUID encore présent | Code d'application puis GUID relu |
 | Observer les processus | Règles activées et session | Instances vérifiées et observations incertaines |
+| Lister les jeux installés | Racines des lanceurs et registre, en lecture seule | Jeux et fichiers candidats ; un lanceur illisible est omis |
+| Observer les autres fichiers d'un jeu | `alternatives` des règles activées et session | Fichiers ouverts, sans effet sur la décision |
 | Enregistrer la configuration | Configuration validée | Succès durable ou erreur sans altération du dernier fichier valide |
 | Préparer la transaction | Journal versionné | Succès durable préalable à l'appel Windows |
 | Publier l'état | ViewState immuable | Affichage accessible, sans capacité directe de changer le plan |
@@ -80,7 +82,7 @@ nouvelle fenêtre s'ouvre.
 
 ## Modes d'essai prévus
 
-- `--demo` fournit des plans et processus simulés. Ce mode n'appelle aucune écriture de plan réel.
+- `--demo` fournit des plans, des processus et des jeux installés simulés. Il ne lit aucun lanceur. Ce mode n'appelle aucune écriture de plan réel.
 - `--data-dir <chemin>` isole configuration et journaux. Il ne rend pas les API Windows fictives.
 - `--start-minimized` ouvre seulement la zone de notification.
 - `--help` explique ces options. Elles sont des aides de validation, pas le parcours utilisateur.

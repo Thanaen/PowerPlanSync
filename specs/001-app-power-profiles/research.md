@@ -4,6 +4,7 @@ Recherche effectuée le 2026-09-20. Les constats Windows sont locaux et en lectu
 Les choix ci-dessous définissent le point de départ des prototypes, pas leurs résultats.
 Complétée le 2026-10-25 pour la migration de l'interface vers GPUI, décidée par le responsable
 produit. D12 à D16 remplacent D05 pour l'interface. D01 à D04 et D06 à D11 restent valables.
+D19 remplace le thème de D14.
 
 ## D01. Commencer par les plans Windows existants
 
@@ -309,6 +310,8 @@ Créer la fenêtre à la demande garde l'objectif SC-007 déjà prévu pour Slin
 
 ## D14. Thème, composants et écarts locaux
 
+> Thème et polices remplacés par D19 le 2026-12-22. Le champ de texte et la palette restent valables.
+
 **Décision.** `src/interface/theme.rs` reprend les jetons du design system Bientôt GPUI : thème
 WorkTime One clair et sombre, IBM Plex Sans et Mono. Le modèle est `crates/worktime-app/src/theme.rs`,
 qui choisit la variante selon `window.appearance()`. Les écarts propres à PowerPlanSync, listés
@@ -570,3 +573,110 @@ coordinateur et l'interface (T056).
 valeur cible de 100 Mio s'applique désormais à deux processus. La seule mesure disponible, GPUI et
 icône dans un processus en `--demo`, donne 92,5 Mio : la marge attendue est de quelques Mio, sans
 mesure de la somme avant T077.
+
+## D19. Identité visuelle Aiguillage
+
+**Décision** (2026-12-22). PowerPlanSync a sa propre identité, **Aiguillage**, décrite dans
+[design/README.md](design/README.md). Elle remplace la reprise du thème de Bientôt GPUI (D14) :
+jetons de couleur, polices, barre de titre à onglets, icône et schéma du trajet. D15 et D16 restent
+valables : module de mouvement, rôles accessibles, captures hors écran.
+
+- **Polices.** Barlow et Barlow Semi Condensed (OFL 1.1) remplacent IBM Plex, embarquées comme
+  aujourd'hui dans `assets/fonts/`.
+- **Couleur d'un plan.** Elle se déduit du GUID : Utilisation normale `381b4222-…`, Haute performance
+  `8c5e7fda-…`, Performances optimales `e9a42b02-…` et Économies d'énergie `a1841308-…`. Tout autre
+  GUID, y compris une copie de ces plans, prend une des deux teintes personnalisées, en alternance
+  dans l'ordre du catalogue. Aucun nom traduit ne sert d'identité (FR-001). L'initiale vient du nom
+  affiché.
+- **Schéma.** `src/presentation.rs` calcule ses étapes à partir de `ViewState`, sans type graphique
+  ni position : elles se testent sans fenêtre, et le nom accessible en sort directement. La vue les
+  trace avec `canvas` et `paint_path` de GPUI, que le dépôt n'utilise pas encore.
+- **Mouvement.** La position de la station se calcule le long de trois segments (voie, montée à
+  45°, déviation), avec `motion::Entrance` et DIALOG. Aucun nouveau jeton de durée ou de courbe.
+
+**Raison.** Le produit fait une seule chose : quitter un plan, puis y revenir. Une déviation sur
+une voie le montre sans phrase, et répond à deux questions que la page laissait ouvertes : qui
+prendra la suite, et vers quel plan Windows reviendra.
+
+**Alternatives.** Deux autres directions ont été maquettées : un tableau d'affichage à palettes et
+un appareil de mesure à graduations. Écartées, car aucune ne montre la suite du cycle. Garder
+Bientôt GPUI : écarté, l'application n'avait pas d'identité propre.
+
+**Risques.**
+
+- `canvas` et `paint_path` sur GPUI 0.3.9 : netteté des diagonales à 100 %, coût d'une image et
+  rendu en thème de contraste. T082 les vérifie avant de construire la page.
+- Mémoire fenêtre ouverte : 95,1 Mio mesurés pour 100 Mio (T081). Les polices et le schéma
+  s'ajoutent. T090 mesure de nouveau ; un dépassement arrête la phase.
+- Le ressenti de la cinquième transition n'a été jugé que sur maquette HTML. Il reste à juger dans
+  l'application, ralentie quatre fois (T069).
+
+## D20. Détection des jeux installés
+
+**Décision** (2026-12-22). L'ajout d'un logiciel liste les jeux installés, lus dans les fichiers
+locaux et le registre des lanceurs. La méthode reprend celle du crate `launchers` de Temps de Jeu
+(https://github.com/Thanaen/temps-de-jeu, licence MIT), sans son temps de jeu. Un fragment copié
+garde sa notice MIT.
+
+| Lanceur | Source | Fichier du jeu |
+| --- | --- | --- |
+| Steam | `HKCU\Software\Valve\Steam` (`SteamPath`), `steamapps\libraryfolders.vdf`, `appmanifest_*.acf` installés (`StateFlags`, valeur 4), hors outils et environnements d'exécution | À chercher |
+| Epic Games | `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item`, de catégorie `games`, hors contenus additionnels et installations en cours | `LaunchExecutable` |
+| GOG | `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<id>`, hors entrées avec `dependsOn` | `exe` |
+| EA app | Entrées de désinstallation de l'éditeur « Electronic Arts », hors `Steam App <id>`, hors désinstallation par `steam://` et hors l'application elle-même (EA app, EA Desktop, Origin) | À chercher |
+| Ubisoft Connect | `HKLM\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\<id>` (`InstallDir`), nom dans `Uplay Install <id>` | À chercher |
+| Battle.net | Entrées de désinstallation lancées par `Blizzard Uninstaller.exe` avec `--uid=` | À chercher |
+
+Les lanceurs sont lus dans cet ordre, Steam et Epic avant les éditeurs, qui déclarent aussi leurs
+jeux achetés ailleurs. Un dossier déjà rencontré n'est pas repris. Un lanceur absent, illisible ou
+d'un format inconnu est ignoré ; le diagnostic note son nom et la raison, jamais un jeu (FR-021,
+FR-029). Un jeu dont le dossier n'existe pas est écarté.
+
+**Fichiers candidats.** La recherche parcourt le dossier du jeu, sur six niveaux et 20 000 entrées
+au plus, sans suivre les points d'analyse (jonctions et liens). Elle écarte les programmes qui ne
+sont pas le jeu : rapports de plantage, lanceurs, installateurs et désinstallateurs, composants
+redistribuables, anti-triche. Elle classe le reste : fichier déclaré par le lanceur, nom en
+`-Shipping.exe`, nom proche de celui du jeu ou de son dossier, puis taille. Seize candidats au plus
+sont gardés. Le filtre vaut aussi pour le fichier déclaré : s'il désigne un lanceur, il est écarté et
+le jeu est traité comme s'il n'en déclarait pas. Un fichier déclaré est proposé, même avec d'autres
+candidats ; à défaut, un seul candidat est proposé, et entre plusieurs l'utilisateur choisit (FR-028).
+
+**Où et quand.** Le processus de suivi lit les lanceurs à l'ouverture de **Ajouter un logiciel** et
+de « Pour commencer », à la demande du processus de fenêtre, dans un thread temporaire : une lecture
+lente ne retarde ni l'observation des processus ni une bascule. Le résultat vit en mémoire
+jusqu'à la fermeture de la fenêtre. Chaque lecture porte un numéro : un ajout qui cite une liste
+remplacée depuis est refusé, et le dialogue affiche la nouvelle liste.
+
+Une trame de plus de 1 Mio ferme le canal (D18). La liste est donc envoyée en plusieurs messages de
+256 Kio au plus, tous avec leur numéro de liste et le dernier marqué comme tel. Le processus de fenêtre
+n'affiche que la liste complète. Au-delà de 1 000 jeux, les suivants sont omis, et le diagnostic note
+leur nombre.
+
+**Démonstration.** `--demo` et les captures utilisent un catalogue fictif et ne lisent aucun lanceur.
+
+**Autre fichier du jeu.** La règle suit toujours un seul chemin (FR-004). Elle garde en plus les
+autres candidats, `alternatives`, seulement pour signaler leur ouverture (FR-030). L'observation
+ajoute leurs noms à ceux des fichiers suivis : elle ne lit toujours le chemin que des processus
+dont le nom est attendu, et son coût ne dépend pas du nombre de processus ouverts. **Garder**
+retire le candidat de cette liste, **Remplacer** l'échange avec le fichier suivi.
+
+**Alternatives.**
+
+- Suivre tout le dossier du jeu : rejeté. Un lanceur ou un anti-triche resté ouvert maintiendrait
+  le plan, contre FR-004 et le scénario 5 de l'US1.
+- Lire `appinfo.vdf` de Steam pour connaître le fichier lancé : rejeté. Ce format binaire non
+  documenté change sans préavis
+  ([SteamAppInfo](https://github.com/ValveResourceFormat/SteamAppInfo) suit ses versions).
+- Surveiller le dossier du jeu entier au lieu d'une liste de candidats : rejeté. Il faudrait lire
+  le chemin de chaque processus à chaque observation.
+- Xbox App et Game Pass : reportés. `MicrosoftGame.config` déclare les fichiers du jeu, mais l'accès
+  à leur dossier et au chemin de leur processus est à étudier.
+
+**Risques.**
+
+- Les emplacements viennent d'observations, pas de contrats publiés par les lanceurs. EA app et
+  Battle.net sont à vérifier sur une machine réelle (T100).
+- Un fichier ajouté par une mise à jour du jeu n'est pas dans `alternatives` : il ne sera pas
+  signalé. L'utilisateur le choisit par **Modifier**.
+- Le classement peut se tromper. Le chemin est toujours affiché avant l'ajout, et le message
+  « autre fichier » rattrape une partie des erreurs.

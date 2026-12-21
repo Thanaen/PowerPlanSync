@@ -1,7 +1,8 @@
 # Modèle de données et transitions
 
 Ce document décrit les types du domaine. Ils sont livrés dans `src/domain.rs` (T007) et ne
-dépendent d'aucune interface. La migration vers GPUI ne les change pas.
+dépendent d'aucune interface. La migration vers GPUI ne les change pas. `alternatives` (T094) et
+`InstalledGame` (T091) restent à livrer.
 
 ## Identités et configuration
 
@@ -11,7 +12,8 @@ dépendent d'aucune interface. La migration vers GPUI ne les change pas.
 | PowerPlan | PlanId, nom UTF-16 converti pour affichage, disponibilité | Catalogue rafraîchissable |
 | RuleId | Identifiant local stable | Unique dans la configuration |
 | ExecutablePath | Chemin absolu Windows normalisé, chemin affichable | Sélection de fichier existant, comparaison Windows, pas de correspondance au nom seul |
-| AppRule | RuleId, libellé, ExecutablePath, PlanId, enabled | Un chemin normalisé ne possède qu'une règle |
+| AppRule | RuleId, libellé, ExecutablePath, PlanId, enabled, alternatives (ExecutablePath, 16 au plus) | Un chemin normalisé ne possède qu'une règle. `alternatives` ne contient jamais le chemin suivi et ne décide jamais d'un plan |
+| InstalledGame | nom, lanceur, dossier, fichiers candidats classés, fichier proposé ou choix requis | En mémoire seulement, jamais enregistré ni écrit au diagnostic (FR-029) |
 | ConfigurationV1 | schema_version, rules ordonnées, return_plan, automation_enabled, paused, allow_on_battery, start_at_login | Version reconnue, retour obligatoire avant activation |
 | ProcessInstance | PID, création Windows, session, chemin vérifié | Un PID réutilisé crée une nouvelle instance |
 | Observation | Présent vérifié, absent confirmé, indéterminé avec raison | Une erreur de lecture n'est pas une absence |
@@ -111,6 +113,9 @@ ou de même GUID ne peut pas être attribuée avec certitude. Cette limite reste
 Les fichiers portent une version de schéma. Une version future est refusée sans réécriture.
 Écrire un fichier temporaire dans le même répertoire, vider ses buffers puis le remplacer
 avec les primitives Windows appropriées. Tester les coupures réelles et les erreurs injectées.
+`alternatives` est facultatif : absent d'un `config.json` existant, il vaut une liste vide, et la
+version du schéma reste 1. Changer le fichier par **Modifier** vide la liste. **Remplacer** échange
+le candidat ouvert et le fichier suivi. **Garder** retire ce candidat.
 Une sauvegarde de configuration valide est conservée. Les chemins des règles restent locaux.
 Le journal d'activité décrit règles et erreurs sans lignes de commande ni inventaire de processus.
 Sa rotation limite l'ensemble à 5 Mio.

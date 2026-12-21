@@ -1,9 +1,11 @@
 # Contrat de l'interface
 
 Les maquettes de référence sont décrites dans [design/README.md](../design/README.md). Elles
-utilisent le design system Bientôt GPUI (anciennement WorkTime GPUI). Ce contrat fixe les
-libellés, les comportements et l'accessibilité. En cas d'écart, ce contrat et la spécification
-font foi.
+suivent l'identité **Aiguillage**, propre à PowerPlanSync (D19). Ce contrat fixe les libellés, les
+comportements et l'accessibilité. En cas d'écart, ce contrat et la spécification font foi.
+
+Ce contrat décrit la cible des phases 16 et 17 de [tasks.md](../tasks.md). Jusqu'à leur fin,
+l'application garde l'interface précédente.
 
 ## Vocabulaire
 
@@ -17,21 +19,61 @@ font foi.
 
 ## Fenêtre principale
 
-La fenêtre a une barre de titre, une barre latérale (**Logiciels**, **Réglages**, **Aide et
-limites**, puis **Quitter** en bas) et une barre d'état. La page **Logiciels** commence par
-**Plan actif dans Windows** et le nom observé. Sous ce nom, un statut associe une icône, un
-mot-clé coloré et une phrase, par exemple « Automatisation active · Battlefield 6 est ouvert ».
-L'état ne repose jamais sur la couleur seule. La ligne suivante indique le plan de retour.
+La fenêtre s'ouvre à 960 × 660 px. Sa barre de titre porte le nom de l'application, les onglets
+**Logiciels**, **Réglages** et **Aide et limites**, puis **Commandes**. Il n'y a pas de barre
+latérale. La barre d'état se termine par **Quitter**. Sous 840 px × la taille du texte, la fenêtre
+est **étroite** : ce seuil unique remplace les deux précédents. Les onglets passent sous la barre de
+titre et **Commandes** se réduit à son icône. La page **Logiciels** commence par **Plan
+actif dans Windows**, la pastille et le nom du plan observé. Sous ce nom, un statut associe une
+icône, un mot-clé en gras et une phrase, par exemple « Automatisation active · Battlefield 6 est
+ouvert ». L'état ne repose jamais sur la couleur seule.
 
 Les actions sont **Ajouter un logiciel** (Ctrl+N) et **Mettre en pause** ou **Reprendre**
 (Ctrl+Alt+P). Chaque surface n'a qu'une action principale. En pause, c'est **Reprendre**, placé
 en premier. Il n'y a pas d'interrupteur global permanent.
 
-Chaque ligne de **Logiciels associés** présente son rang, le nom du logiciel, son chemin abrégé
+### Pastille de plan
+
+Chaque plan a une pastille : un carré arrondi à sa couleur, avec l'initiale de son nom affiché.
+Le nom du plan est toujours écrit à côté. Si deux plans ont la même initiale, leurs pastilles
+prennent deux lettres. La pastille d'un logiciel non suivi est grise, en contour. La couleur vient de l'identité
+Windows du plan, jamais de son nom (FR-001) : une couleur pour chacun des quatre plans fournis
+par Windows, et deux teintes qui alternent pour tous les autres, y compris une copie.
+
+### Schéma du trajet
+
+Sous le statut, un schéma montre ce que PowerPlanSync fait et fera. Le plan de retour est la voie
+principale, le plan d'un logiciel est une déviation. Il remplace la ligne qui donnait le plan de
+retour.
+
+| État | Étapes du schéma |
+| --- | --- |
+| Actif, plusieurs logiciels suivis ouverts | « Maintenant » et le logiciel qui décide ; « Ensuite, s'il est encore ouvert », le logiciel suivi ouvert suivant dans la liste et son plan ; « Quand tous seront fermés » et le plan de retour |
+| Actif, un seul logiciel suivi ouvert | « Maintenant » et ce logiciel ; « Quand il sera fermé » et le plan de retour |
+| En attente, plan de retour actif | « Maintenant », « Plan de retour » ; « À la prochaine ouverture », « Plan du logiciel suivi » |
+| En attente, autre plan actif | « Maintenant », « Différent du plan de retour », sur une voie séparée à la couleur du plan actif ; « À la prochaine ouverture », « Plan du logiciel suivi » |
+| Suspendu | « Avant », le logiciel et son plan ; « Maintenant », « Choisi dans Windows » ; « Aucun retour prévu » |
+| En pause ou sur batterie | « Maintenant » et le plan actif, comme en attente, sans prochaine ouverture |
+| Changement refusé | « Maintenant » sur la voie du plan observé : voie principale, déviation du logiciel ou voie séparée ; une croix rouge ferme la voie refusée |
+| Trois secondes de grâce, changement en cours | Le schéma précédent reste affiché jusqu'à la décision confirmée |
+| Tout autre état : contrôle indisponible, réglages illisibles, premier lancement, plan observé illisible, autre erreur bloquante, retour échoué en quittant, récupération, session inactive | Schéma masqué |
+
+Le plan de retour affiché pendant un cycle est celui réservé à son début (FR-024). Une coupure
+sépare deux plans qui se suivent. Entre le seuil étroit et 960 px, les stations se répartissent en
+proportion de la largeur ; au-delà, la voie se prolonge et les étiquettes gardent leur place. Un nom
+trop long est coupé par « … ». En fenêtre étroite, la voie devient verticale. Pour le
+Narrateur, le schéma est une seule image dont le nom reprend toutes ses étapes, par exemple
+« Maintenant : Battlefield 6, Haute performance. Ensuite, s'il est encore ouvert : Blender,
+Performances optimales. Quand tous seront fermés : Utilisation normale. ». Il n'est pas un arrêt
+de tabulation.
+
+### Liste et messages
+
+Chaque ligne de **Logiciels associés** présente son rang dans une station reliée à la suivante, le nom du logiciel, son chemin abrégé
 au milieu (par exemple `C:\…\Blender 4.5\blender.exe`), le plan associé, l'interrupteur
 **Suivre** et les actions **Monter**, **Descendre**, **Modifier** et **Supprimer**. Le chemin
 complet est donné en infobulle et dans la description accessible. Un badge indique l'état du
-logiciel : **Appliqué**, **Ouvert**, **Suspendu** ou **Refusé**. La phrase « Si plusieurs logiciels
+logiciel : **Appliqué** (avec une coche), **Ouvert**, **Suspendu** ou **Refusé**. La phrase « Si plusieurs logiciels
 suivis sont ouverts, le premier de la liste décide du plan. » explique les conflits. Une liste
 longue défile sans réduire les contrôles ni tronquer leurs noms accessibles.
 
@@ -40,7 +82,7 @@ Supprimer un logiciel ne demande pas de confirmation. Un message sous la liste a
 même message et change son texte.
 
 La barre d'état reprend l'état de l'automatisation, le nombre de logiciels suivis (« 2 logiciels
-suivis sur 3 ») et la source d'alimentation. La palette de commandes (Ctrl+Maj+P, bouton
+suivis sur 3 », ou « Aucun logiciel associé »), la source d'alimentation et **Quitter** (Ctrl+Q). La palette de commandes (Ctrl+Maj+P, bouton
 **Commandes**) propose « Domaine : verbe », par exemple « Logiciels : ajouter ». Ses entrées
 sont, dans l'ordre : **Logiciels : ajouter** (Ctrl+N), **Logiciels : annuler le retrait**
 (Ctrl+Z), **Logiciels : ouvrir**, **Automatisation : mettre en pause** ou **reprendre**
@@ -57,19 +99,69 @@ est ouvert, les raccourcis de la fenêtre ne font rien. La palette ne voile pas 
 
 ## Premier lancement
 
-La page **Logiciels** affiche « Pour commencer », avec trois étapes : **Ajouter un logiciel**,
-**Confirmer le plan de retour** (le plan normal installé est proposé et doit être confirmé ; s'il
-manque, rien n'est présélectionné) et **Activer l'automatisation**. L'étape 2 associe la liste
-des plans à un bouton **Confirmer**, qui valide le plan choisi. Le bouton de l'étape 3 reste
-indisponible tant que les deux premières ne sont pas faites. Rien ne change dans Windows avant
-l'étape 3. Une fois l'automatisation activée, la liste « Logiciels associés » remplace ces étapes.
+La page **Logiciels** affiche « Pour commencer », avec trois stations numérotées sur une ligne,
+chacune au-dessus de sa carte : **Ajouter un logiciel**, **Confirmer le plan de retour** (le plan
+normal installé est proposé et doit être confirmé ; s'il manque, rien n'est présélectionné) et
+**Activer l'automatisation**. En fenêtre étroite, les cartes s'empilent. Le statut dit
+« Automatisation désactivée · rien ne change dans Windows avant l'étape 3 ».
+
+L'étape 1 annonce les jeux détectés : « 6 jeux trouvés sur ce PC : », les trois premiers noms par
+ordre alphabétique, puis « et 3 autres » ou « et 1 autre » s'il en reste. Pour un seul jeu, elle dit
+« 1 jeu trouvé sur ce PC : ». Ses actions sont **Choisir parmi ces jeux**, qui ouvre l'ajout sur **Jeux
+installés** (**Choisir ce jeu** s'il est seul), et **Ajouter un autre logiciel**, qui l'ouvre sur **Applications ouvertes**. Pendant la
+recherche, l'étape affiche « Recherche des jeux installés… ». Sans jeu trouvé, elle garde un seul
+bouton, **Ajouter un logiciel**.
+
+L'étape 2 associe la liste des plans à un bouton **Confirmer**, qui valide le plan choisi. Le
+bouton de l'étape 3 reste indisponible tant que les deux premières ne sont pas faites
+(« Disponible après les étapes 1 et 2. »). Rien ne change dans Windows avant l'étape 3. Une fois
+l'automatisation activée, le schéma et la liste « Logiciels associés » remplacent ces étapes.
 
 ## Ajouter ou modifier un logiciel
 
-Le dialogue **Ajouter un logiciel** propose deux sources : **Parcourir…** ou **Application
-ouverte**, avec un filtre. Il affiche ensuite le fichier complet, **Nom affiché** et **Plan pendant
-l'exécution**. Le bouton principal est **Ajouter** (Entrée) ; **Annuler** (Échap) ferme sans
-rien changer. Dans **Modifier**, le bouton principal est **Enregistrer**.
+Le dialogue **Ajouter un logiciel** a deux onglets, **Jeux installés** (affiché d'abord) et
+**Applications ouvertes**, et un bouton **Parcourir…**. Sa taille est fixe, 600 × 572 px, quel que
+soit l'onglet. Si la fenêtre est plus basse, ou le texte agrandi, il se limite à la hauteur
+disponible sous la barre de titre et son contenu défile ; le titre et le pied restent visibles. En fenêtre étroite, il occupe toute la largeur sous la barre de titre. **Plan
+pendant l'exécution** est commun aux deux onglets. Chaque onglet garde sa sélection, et le bouton
+principal n'ajoute que celle de l'onglet affiché. **Annuler** (Échap) ferme sans rien changer.
+
+**Jeux installés** se filtre par **Filtrer les jeux**, suit l'ordre alphabétique et permet d'en
+cocher plusieurs :
+
+- chaque ligne donne le nom du jeu, son lanceur et le chemin abrégé du fichier à suivre ;
+- un jeu dont le fichier est déjà suivi est coché, indisponible, avec « Déjà dans la liste » ;
+- si le lanceur déclare le fichier du jeu, il est proposé. S'il existe d'autres candidats, un bouton à
+  son nom permet d'en changer ;
+- sinon, si plusieurs fichiers sont plausibles, la ligne indique « Steam · 2 fichiers possibles » et un
+  bouton **Choisir le fichier**. Sa liste présente les candidats, du plus au moins plausible, puis
+  **Autre fichier…**, et l'aide « Dans le doute, prenez le premier. Si le jeu ouvre un autre
+  fichier, PowerPlanSync l'indiquera sous la liste des logiciels. ». Le bouton prend ensuite le nom
+  du fichier choisi. Rien n'est choisi d'avance ;
+- si aucun fichier n'est plausible, la ligne indique « Steam · aucun fichier trouvé » et la liste ne
+  contient que **Autre fichier…** ;
+- la case et le choix du fichier sont deux arrêts de tabulation. Ouvrir la liste des fichiers ne
+  change pas la case.
+
+Le pied du dialogue donne le compte, « 3 jeux choisis » ou « 1 jeu choisi », et le bouton principal
+le reprend : **Ajouter 3 jeux** ou **Ajouter 1 jeu** (Entrée). Sans jeu coché, il dit **Ajouter**, est
+indisponible, et le pied affiche « Choisissez au moins un jeu. ». Il est aussi indisponible tant
+qu'un jeu coché n'a pas de fichier (« Choisissez le fichier de Baldur's Gate 3. »). Les jeux s'ajoutent à la fin de **Logiciels associés**, dans
+l'ordre de la liste, avec leur nom et le plan choisi. Ils sont tous enregistrés, ou aucun.
+
+Pendant la recherche, l'onglet affiche « Recherche des jeux installés… ». Sans résultat, il affiche
+« Aucun jeu trouvé » et « PowerPlanSync a cherché dans Steam, Epic Games, GOG, EA app, Ubisoft
+Connect et Battle.net. Si votre jeu n'y est pas, choisissez son fichier. Vous pouvez aussi l'ouvrir,
+puis le choisir dans les applications ouvertes. », avec **Parcourir…** et **Voir les applications
+ouvertes** ; **Plan pendant l'exécution** est alors masqué. Un filtre sans résultat affiche « Aucun jeu ne correspond à ce filtre. ».
+
+**Applications ouvertes** permet d'en choisir une seule, avec **Filtrer les applications ouvertes**
+(« Aucune application ouverte ne correspond à ce filtre. »). L'onglet affiche ensuite le fichier
+complet et **Nom affiché**. **Parcourir…** remplit ces mêmes champs avec le fichier choisi. Le
+bouton principal est **Ajouter** (Entrée).
+
+Le dialogue **Modifier** porte sur un seul logiciel : fichier, **Nom affiché** et **Plan pendant
+l'exécution**, sans l'onglet **Jeux installés**. Son bouton principal est **Enregistrer**.
 
 Le sélecteur ne propose que des chemins vérifiables. Un processus inaccessible apparaît
 désactivé, avec « Fichier inaccessible · impossible à suivre », et n'est jamais enregistré par
@@ -90,7 +182,25 @@ Les situations à signaler s'affichent dans un message intégré à la page, jam
 dans une boîte de dialogue bloquante :
 
 - **Plan modifié dans Windows** : statut « Automatisation suspendue · plan choisi dans Windows »,
-  badge **Suspendu**, action **Reprendre l'automatisation**.
+  badge **Suspendu**, action principale **Reprendre l'automatisation**. Une note sous le statut
+  explique : « Le plan Économies d'énergie a été choisi dans Windows pendant le cycle.
+  PowerPlanSync garde ce plan et ne reviendra pas au plan de retour quand le dernier logiciel suivi
+  se fermera. Reprendre l'automatisation applique de nouveau le plan Haute performance, car
+  Battlefield 6 est ouvert. ».
+- **Autre fichier d'un jeu** (FR-030) : message sous la liste, qui ne déplace aucune ligne, titré
+  « Un autre fichier de Baldur's Gate 3 s'est ouvert », texte « PowerPlanSync suit bg3.exe, pas
+  bg3_dx11.exe. Le plan n'a pas changé. Si le jeu utilise bg3_dx11.exe, suivez ce fichier à la
+  place. », actions **Garder bg3.exe** et **Remplacer par bg3_dx11.exe** (principale). **Ajouter un
+  logiciel** devient secondaire tant que le message est affiché. Le message paraît quand cet autre
+  fichier est ouvert depuis dix secondes sans le fichier suivi : un programme intermédiaire ne le
+  déclenche pas. « Le plan n'a pas changé. » est omis si un
+  autre logiciel suivi a ouvert un cycle entre-temps.
+  **Remplacer** change le fichier du logiciel et recalcule aussitôt. **Garder** fait taire ce
+  fichier pour ce logiciel. Le message reste après la fermeture de cet autre
+  fichier. Il disparaît si le fichier suivi s'ouvre, ou si le
+  logiciel est modifié, retiré ou n'est plus suivi. Un seul message est affiché à la fois ; celui
+  d'un retrait annulable passe devant. Fenêtre fermée, rien n'est notifié : le message attend la
+  prochaine ouverture. En fenêtre étroite, les boutons passent sous le texte.
 - **Windows a refusé le changement de plan** : badge **Refusé**, actions **Réessayer** et
   **Ouvrir les options d'alimentation**. PowerPlanSync ne réessaie pas seul.
 - **Le retour au plan Utilisation normale a échoué** (en quittant) : actions **Réessayer**,
@@ -112,7 +222,8 @@ dans une boîte de dialogue bloquante :
 
 ## Réglages et notification
 
-**Réglages** regroupe **Après fermeture** (**Plan de retour**), **Conditions** (**Changer de plan
+**Réglages** regroupe **Après fermeture** (**Plan de retour**, avec « Appliqué quand le dernier
+logiciel suivi se ferme, même si un autre plan était actif avant son ouverture. »), **Conditions** (**Changer de plan
 sur batterie**, **Démarrer avec Windows**) et **Données** (**Ouvrir le dossier**). Les deux options
 sont désactivées par défaut. Si un cycle est en cours quand le plan de retour change, un message
 indique : « À la fin du cycle en cours, PowerPlanSync reviendra au plan Utilisation normale,
@@ -120,9 +231,11 @@ choisi à son début. Le plan Économies d'énergie s'appliquera à partir du pr
 
 Le menu natif de l'icône contient l'état (« Automatisation active · Battlefield 6 est ouvert »),
 **Ouvrir PowerPlanSync**, **Mettre en pause** ou **Reprendre**, puis **Quitter PowerPlanSync**. Un
-clic ouvre la fenêtre. L'infobulle donne le plan actif et sa raison. La couleur de l'icône suit
-l'état : bleu pour un plan de logiciel appliqué, gris quand aucun plan de logiciel n'est appliqué,
-orange pour une automatisation suspendue par un choix fait dans Windows, rouge quand une action est nécessaire. Fermer la fenêtre
+clic ouvre la fenêtre. L'infobulle donne le plan actif et sa raison. La forme et la couleur de
+l'icône suivent l'état : le « P » de l'application sur fond marine pour un plan de logiciel
+appliqué, une barre seule sur fond ardoise quand aucun ne l'est, un « P » interrompu sur fond ocre
+pour une automatisation suspendue par un choix fait dans Windows, une croix sur fond rouge quand
+une action est nécessaire. Fermer la fenêtre
 conserve l'icône et libère les ressources de la fenêtre : son processus s'arrête (D18). Au premier masquage, une notification
 l'explique une seule fois : « PowerPlanSync reste ouvert ».
 
@@ -135,7 +248,7 @@ L'ordre de tabulation suit la lecture et le focus est un anneau visible de 2 px.
 menus et dialogues portent noms, rôles et états. Une ligne s'annonce par exemple « 1. Battlefield 6,
 plan Haute performance, appliqué », avec le chemin complet en description. Tab atteint chaque
 ligne avant ses contrôles ; ↑ et ↓ passent d'une ligne à l'autre, Origine et Fin à la première et
-à la dernière. Les textes de la page sont lus, et les entrées de la barre latérale annoncent leur
+à la dernière. Les textes de la page sont lus, et les onglets de la barre de titre annoncent leur
 raccourci. En démonstration, la barre de titre porte le badge « Démo », lu « Démonstration ». Le Narrateur annonce
 une modification de statut sans déplacer le focus. Après **Monter** ou **Descendre**, il annonce
 « Blender déplacé en position 1 sur 3. Plan actif : Performances optimales. » (la seconde phrase
@@ -150,23 +263,33 @@ explique le champ à corriger et conserve sa saisie.
 
 Les thèmes suivent Windows, y compris les thèmes de contraste : les jetons sont alors remplacés par
 les couleurs système et l'état reste porté par l'icône et le mot. Les parcours passent à 100 %,
-150 % et 200 % de mise à l'échelle et avec texte agrandi. Une fenêtre étroite réduit la barre
-latérale à ses icônes et défile plutôt que de serrer les contrôles. Le texte agrandi de Windows
-grandit les textes, les contrôles qui les portent, la barre latérale et les seuils de mise en page ;
-les icônes gardent leur taille. Une fenêtre trop étroite pour eux masque les capuchons des
+150 % et 200 % de mise à l'échelle et avec texte agrandi. Une fenêtre étroite place les
+onglets sous la barre de titre et défile plutôt que de serrer les contrôles. Le texte agrandi de
+Windows grandit les textes, les contrôles qui les portent, les onglets et les seuils de mise en
+page ; les icônes gardent leur taille. En thème de contraste, le schéma et les pastilles prennent
+les couleurs système : les initiales, les étiquettes et la coupure entre deux plans suffisent à le
+lire. Une fenêtre trop étroite pour eux masque les capuchons des
 raccourcis, toujours annoncés.
 
 ## Mouvement
 
-Le mouvement reste rare et court. Il suit la section Mouvement du design system Bientôt GPUI (PRESS 140 ms,
-MENU 200 ms, DIALOG 250 ms, poses `slide_in` et `slide_over`). Quatre transitions seulement sont
-animées, plus un retour de contrôle décrit ensuite :
+Le mouvement reste rare et court. Ses durées et ses poses sont celles de `src/interface/motion.rs`
+(PRESS 140 ms, MENU 200 ms, DIALOG 250 ms, poses `slide_in` et `slide_over`, D15). Cinq
+transitions seulement sont animées, plus un retour de contrôle décrit ensuite :
 
-1. le message de retrait annulable, qui entre en glissant de 4 px, seulement si le retrait vient
-   d'être fait fenêtre ouverte ;
+1. le message de retrait annulable et le message « autre fichier », qui entrent une seule fois en
+   glissant de 4 px, seulement si l'événement vient d'arriver fenêtre ouverte ;
 2. l'échange de deux lignes après **Monter** ou **Descendre** à la souris ;
 3. l'ouverture au clic du dialogue **Ajouter un logiciel** ;
-4. la pastille (coche) d'une étape validée dans « Pour commencer ».
+4. la coche d'une étape validée dans « Pour commencer » ;
+5. la déviation qui s'ouvre dans le schéma, en DIALOG (250 ms) avec `ease_in_out`.
+
+La cinquième joue seulement quand l'ouverture d'un logiciel suivi fait passer l'automatisation
+d'en attente à active, page **Logiciels** affichée. Le nom du plan, les étiquettes et la suite
+changent dès la première image ; seule la station avance sur la voie. Elle ne joue ni au lancement,
+ni au retour sur la page, ni après une pause, une action sur la liste ou une touche, ni en fenêtre
+étroite. Si l'état change pendant le trajet, le nouvel état s'affiche aussitôt. La fin d'un cycle et
+le passage d'un logiciel à un autre ne sont pas animés.
 
 Le retour de contrôle se limite à la pastille des interrupteurs : **Suivre** sur chaque ligne de
 **Logiciels associés** et les interrupteurs de **Réglages**. Basculée au pointeur, la pastille

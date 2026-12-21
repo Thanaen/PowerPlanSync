@@ -1,6 +1,96 @@
-# Maquettes de l'interface GPUI
+# Maquettes de l'interface
 
-Ces maquettes préparent la migration de l'interface vers GPUI. Elles reprennent le design system
+L'identité de référence est **Aiguillage** (D19 de [research.md](../research.md)). Les libellés et
+les comportements qui font foi sont dans
+[contracts/user-interface.md](../contracts/user-interface.md). Les captures ci-dessous sont des
+copies figées des maquettes, qui ont été relues sur le design, les textes, le rendu et le
+mouvement. Tant que les phases 16 et 17 de [tasks.md](../tasks.md) ne sont pas faites, l'application
+suit l'[interface précédente](#interface-précédente).
+
+## Aiguillage
+
+Le plan de retour est la voie principale. Un logiciel suivi ouvre une déviation. Windows rejoint la
+voie principale quand le dernier logiciel suivi se ferme.
+
+| Écran | Capture |
+| --- | --- |
+| Design system | [icône, lignes, couleurs, typographie, composants, règles](aiguillage/design-system.png) |
+| Page Logiciels | [cycle actif](aiguillage/actif.png), [thème sombre](aiguillage/sombre.png), [en attente](aiguillage/attente.png), [suspendu](aiguillage/suspendu.png), [noms longs](aiguillage/noms-longs.png), [fenêtre étroite](aiguillage/etroit.png) |
+| Premier lancement | [Pour commencer](aiguillage/premier-lancement.png) |
+| Ajouter un logiciel | [jeux installés](aiguillage/ajouter-jeux.png), [plusieurs fichiers possibles](aiguillage/ajouter-fichier.png), [aucun jeu trouvé](aiguillage/ajouter-aucun-jeu.png), [application ouverte](aiguillage/ajouter-application.png), [fenêtre étroite](aiguillage/ajouter-etroit.png) |
+| Messages | [autre fichier d'un jeu](aiguillage/autre-fichier.png) |
+| Réglages | [Réglages](aiguillage/reglages.png) |
+| Mouvement | [transitions et images intermédiaires](aiguillage/mouvement.png) |
+
+Les autres écrans (aide, palette, erreurs, modification) gardent la composition de l'interface
+précédente et prennent les jetons d'Aiguillage.
+
+### Couleurs
+
+| Rôle | Clair | Sombre |
+| --- | --- | --- |
+| Barre de titre | `#0F2A4A` | `#081424` |
+| Fond | `#F1F4F7` | `#0D1C30` |
+| Surface | `#FFFFFF` | `#14273F` |
+| Texte, contrôle activé | `#0F2340` | `#EEF3F9` |
+| Texte secondaire | `#4A5C76` | `#A9B9CD` |
+| Contour des contrôles | `#7C8CA3` | `#7489A5` |
+| Filet | `#D3DBE5` | `#294260` |
+| Voie non empruntée | `#C9D2DE` | `#314863` |
+| Survol, ligne choisie | `#E6EBF1` | `#1C334F` |
+| Utilisation normale | `#1C5FC4` | `#6AA5FF` |
+| Haute performance | `#CF1B5B` | `#FF6C9B` |
+| Performances optimales | `#7439BF` | `#BB94FF` |
+| Économies d'énergie | `#17794B` | `#4CC38A` |
+| Personnalisé 1 | `#0B7180` | `#4FC7D6` |
+| Personnalisé 2 | `#5E6A14` | `#B9C65A` |
+| Suspendu | `#8A5200` | `#FFC163` |
+| Erreur | `#B3261E` | `#FF9A8F` |
+
+L'icône garde les mêmes couleurs dans les deux thèmes. Ses tracés sont dans
+[aiguillage/icones](aiguillage/icones) : [application](aiguillage/icones/application.svg),
+[application jusqu'à 24 px](aiguillage/icones/application-petite.svg), puis la zone de notification avec
+[plan de logiciel appliqué](aiguillage/icones/applique.svg) (`#0F2A4A`),
+[aucun plan de logiciel](aiguillage/icones/repos.svg) (`#51647E`),
+[automatisation suspendue](aiguillage/icones/suspendu.svg) (`#FFB73D`) et
+[action nécessaire](aiguillage/icones/action.svg) (`#B3261E`).
+
+Les couleurs vives sont réservées aux plans, sauf l'ocre (suspension) et le rouge (erreur). Les
+contrôles et le focus restent neutres.
+
+### Typographie
+
+Barlow et Barlow Semi Condensed, sous licence OFL 1.1. Tailles et interlignes en pixels à 100 %.
+
+| Usage | Style |
+| --- | --- |
+| Plan actif | Barlow 700, 38/44 ; 30/36 en fenêtre étroite ; 28/44 pour un nom qui ne tient pas à côté des actions |
+| Titre de dialogue | Barlow 700, 21/28 |
+| Titre de section | Barlow 700, 18/24 |
+| Nom d'un logiciel | Barlow 600, 16/21 |
+| Statut et contrôles | Barlow 500 et 700, 15/20 |
+| Texte secondaire | Barlow 400, 14/19 |
+| Chemin | Barlow 400, 13/18 |
+| Badge et capuchon de raccourci | Barlow Semi Condensed 600, 12/20 |
+
+### Tracé
+
+Traits de 10 px, à l'horizontale ou à 45° seulement, stations rondes. La partie déjà parcourue est
+pleine, la suite est atténuée, une voie non empruntée est grise.
+
+### Transitions ajoutées
+
+| Transition | Recette |
+| --- | --- |
+| La déviation s'ouvre | La station parcourt la voie, la montée puis la déviation en DIALOG (250 ms), `ease_in_out`. Le titre, les étiquettes et la suite changent à la première image. Conditions dans la section Mouvement du contrat. |
+| Message « autre fichier » | Même entrée que le retrait annulable : `slide_in(MENU, 4 px)`, une seule fois. |
+
+Le dialogue d'ajout, l'échange de lignes, la coche et la pastille des interrupteurs gardent les
+recettes de la section [Mouvement](#mouvement).
+
+## Interface précédente
+
+Ces maquettes ont préparé la migration vers GPUI. Elles reprennent le design system
 **Bientôt GPUI** (anciennement WorkTime GPUI) : thème WorkTime One clair et sombre, IBM Plex Sans et Mono, composants GPUI Kit.
 Les originaux se trouvent sur la toile Claude Design « PowerPlanSync GPUI · maquettes »
 (https://claude.ai/artifact/Lzw5kCJu484qb26Tk6V9ni, privée). Les captures ci-dessous en
@@ -11,7 +101,7 @@ Deux boucles de revue indépendantes ont validé ces maquettes. La première en 
 trois relecteurs : design, textes et captures. La seconde en trois tours, avec un quatrième
 relecteur consacré au mouvement.
 
-## Écrans
+### Écrans
 
 | Écran | Capture |
 | --- | --- |
@@ -24,7 +114,7 @@ relecteur consacré au mouvement.
 | Clavier | [focus dans la liste](ecrans/Focus.png), [focus dans le dialogue](ecrans/FocusDialog.png) |
 | Zone de notification | [icônes, menu, notification, infobulle](ecrans/Tray.png) |
 
-## Mouvement
+### Mouvement
 
 Le mouvement suit les skills d'Emil Kowalski (`animate`, `find-animation-opportunities`,
 `review-animations`) et la section Mouvement du design system, qui décrit le module
@@ -53,7 +143,7 @@ sur l'horloge de l'exécuteur : `with_spring` et `with_animation` lisent l'horlo
 de vue ne peuvent pas avancer. Pendant un échange, les deux lignes gardent leur ancien ordre jusqu'au
 repos : la ligne qui monte est ainsi dessinée par-dessus l'autre.
 
-## Écarts avec le design system
+### Écarts avec le design system
 
 Le design system s'appelle désormais **Bientôt GPUI** et reflète le code de Bientôt. Il n'est donc
 pas modifié depuis PowerPlanSync : les écarts ci-dessous restent propres à PowerPlanSync, dans son

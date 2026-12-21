@@ -1,7 +1,7 @@
 # Implementation Plan: Associer un plan d'alimentation à un logiciel
 
 **Branch**: `main`, premier lot intégré, migration GPUI planifiée | **Date**: 2026-09-20,
-mise à jour le 2026-10-25 et le 2026-10-31 | **Spec**: [spec.md](spec.md)
+mise à jour le 2026-10-25, le 2026-10-31 et le 2026-12-22 | **Spec**: [spec.md](spec.md)
 
 **Input**: `specs/001-app-power-profiles/spec.md`
 
@@ -25,6 +25,10 @@ processus séparé, `power-plan-sync.exe --window`, qui s'arrête à sa fermetur
 suivi garde le coordinateur, le contrôle unique, les notifications Windows et l'icône, sans
 initialiser GPUI. SC-004 et SC-007 restent inchangés. La conception est D18.
 
+Le 2026-12-22, le responsable produit a validé l'identité **Aiguillage** et l'ajout des jeux
+installés. L'interface change d'apparence sans changer de cadre ni de moteur (D19, phase 16). La
+détection lit les fichiers locaux et le registre des lanceurs (D20, phase 17).
+
 ## Technical Context
 
 **Language/Version**: Rust stable, édition 2024, cible `x86_64-pc-windows-msvc`.
@@ -37,7 +41,9 @@ versionnés. Interface GPUI : `gpui` `=0.3.9` (paquet `gpui-pre`) et `gpui_platf
 (`ico`, `png`), `futures` 0.3 et `raw-window-handle` 0.6. La fonctionnalité `screenshots` ajoute
 `gpui/test-support`, `gpui_platform/test-support` et `gpui_wgpu` `=0.3.9` (paquet `gpui-pre-wgpu`)
 sous Linux. Versions reprises de Bientôt (D12), épinglées en T046. `slint` 1.18.0 et `slint-build`
-ont été retirés en T071. Bibliothèque standard pour le thread de surveillance, les
+ont été retirés en T071. La détection des jeux (D20) réutilise `windows` pour le
+registre et `serde_json` pour les manifestes d'Epic. Le format VDF de Steam demande un petit lecteur
+local ou `keyvalues-parser` ; T091 tranche selon la taille ajoutée au binaire. Bibliothèque standard pour le thread de surveillance, les
 canaux et les horloges. L'exécuteur de GPUI sert la seule interface ; aucun runtime asynchrone
 général n'est ajouté au moteur.
 
@@ -106,6 +112,12 @@ issues. Décision du 2026-10-31 : option 1, la fenêtre dans un processus sépar
 du processus de suivi sans GPUI occupe 3,6 Mio (T073). Le principe III reste conforme sur
 conception ; T081 le vérifie sur le binaire release. Aucune exception constitutionnelle.
 
+Réévaluation du 2026-12-22 (D19, D20) : les cinq principes restent conformes sur conception. Principe
+II : la détection est en lecture seule et ne décide d'aucun plan. Principe III : la mémoire fenêtre
+ouverte, 95,1 Mio pour 100 Mio, est mesurée de nouveau en T090 et T100. Principe IV : le schéma a un
+nom accessible complet et l'état reste porté par des mots. Principe V : aucun droit supplémentaire,
+aucun réseau, aucune liste de jeux enregistrée. Aucune exception constitutionnelle.
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -124,6 +136,7 @@ specs/001-app-power-profiles/
 ├── design/
 │   ├── README.md
 │   ├── guide-gpui.md
+│   ├── aiguillage/
 │   ├── ecrans/
 │   └── mouvement/
 ├── checklists/
@@ -142,8 +155,8 @@ Cargo.toml
 Cargo.lock
 rust-toolchain.toml
 assets/
-├── fonts/            IBM Plex Sans et Mono
-└── tray/             icônes bleue, grise, orange et rouge
+├── fonts/            Barlow et Barlow Semi Condensed (IBM Plex jusqu'à la phase 16)
+└── tray/             icônes des quatre états
 src/
 ├── main.rs
 ├── lib.rs
@@ -159,6 +172,7 @@ src/
 ├── tracker.rs        processus de suivi : boucle Win32, icône, hôte du processus de fenêtre
 ├── window_protocol.rs trames versionnées entre les deux processus
 ├── window_process.rs processus de fenêtre `--window`
+├── launchers/        jeux installés : un module par lanceur, fichiers candidats (D20)
 ├── bin/
 │   └── screenshots.rs
 ├── interface/
@@ -168,7 +182,8 @@ src/
 │   ├── motion.rs
 │   ├── widgets.rs
 │   ├── text_input.rs
-│   ├── window.rs     barre de titre, barre latérale et barre d'état
+│   ├── window.rs     barre de titre à onglets et barre d'état
+│   ├── route.rs      schéma du trajet (D19)
 │   ├── tray.rs
 │   ├── software_page.rs
 │   ├── first_launch.rs
@@ -250,7 +265,11 @@ seul processus de fenêtre (D18).
     disparaissent. Le responsable produit a décidé le 2026-11-01 de retirer Slint avant T070,
     qui vérifie le binaire sans Slint. Le guide GPUI remplace `docs/guide-utilisateur.md` à la livraison.
 15. **Validation, T039 à T045.** Ressources, essais d'usage, exécutable témoin, conditionnement et
-    revue finale, sur le binaire GPUI.
+    revue finale, sur le binaire GPUI, après les phases 16 et 17.
+16. **Identité Aiguillage, T082 à T090.** Sonde du tracé, thème, barre de titre, schéma, premier
+    lancement, icône et cinquième transition. T082 arrête la phase si le tracé ne convient pas.
+17. **Jeux installés, T091 à T100.** Lecture des lanceurs, fichiers candidats, dialogue à onglets et
+    message « autre fichier », puis vérification sur une machine avec de vrais lanceurs.
 
 Les tâches Slint terminées restent cochées comme historique et portent la mention de leur
 remplacement dans [tasks.md](tasks.md). Les tâches non UI terminées restent valables.
