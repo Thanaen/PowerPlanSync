@@ -101,7 +101,8 @@ de PowerPlanSync déjà ouverte.
 - [Parcours de validation Windows](specs/001-app-power-profiles/quickstart.md).
 - [Constitution du projet](.specify/memory/constitution.md).
 
-La conception suit GitHub spec-kit 1.4.5. Les skills Codex officiels sont dans `.agents/skills`.
+La conception suit GitHub spec-kit 1.4.5. Les skills officiels sont dans `.agents/skills` pour Codex
+et dans `.claude/skills` pour Claude Code.
 La fonctionnalité active est `specs/001-app-power-profiles`, enregistrée dans `.specify/feature.json`,
 fichier local absent d'un clone neuf.
 
