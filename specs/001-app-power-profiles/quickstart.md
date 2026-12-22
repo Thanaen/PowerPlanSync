@@ -67,6 +67,26 @@ et vérifier le [contrat d'interface](contracts/user-interface.md). Vérifier au
 3. Avec « Effets d'animation » désactivé dans Windows, l'état final s'affiche directement, y
    compris après un changement du réglage pendant que l'application est ouverte.
 
+## Vérifier les jeux installés
+
+Ne lancer aucun jeu. Compter d'abord les jeux de ce PC, sans afficher leur nom :
+
+```powershell
+cargo test --release --locked --lib windows::launchers -- --ignored --nocapture
+```
+
+1. Comparer les nombres à ceux de chaque lanceur installé. Noter « non exécuté » pour un lanceur absent.
+2. En démo, ajouter plusieurs jeux au clavier, dont un avec **Choisir le fichier**.
+3. Dans une séance où les bascules sont autorisées, lancer sans `--demo`, avec un `--data-dir` isolé
+   et l'automatisation activée : la démo n'observe aucun processus réel. Relever le plan initial.
+   Ouvrir un `demo_target` déclaré comme autre fichier d'une règle, attendre dix secondes, puis
+   vérifier **Garder** et **Remplacer** dans deux essais. Le plan ne doit pas changer avant
+   **Remplacer**. Restaurer le plan initial dans un bloc de nettoyage et vérifier la restauration.
+4. Mesurer la mémoire fenêtre ouverte avec la liste affichée, puis fenêtre fermée.
+
+Conserver les résultats dans [evidence/installed-games.md](evidence/installed-games.md), sans nom de
+compte ni chemin personnel.
+
 ## Prouver le cycle complet
 
 Après T019, lancer l'application avec un répertoire isolé, sans `--demo`.

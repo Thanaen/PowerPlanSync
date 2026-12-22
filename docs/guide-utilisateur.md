@@ -22,7 +22,7 @@ La démonstration utilise ses propres données et n'applique pas de plan Windows
 
 Au premier lancement, la page **Logiciels** affiche **Pour commencer**, en trois étapes placées sur une même ligne.
 
-1. Cliquez sur **Ajouter un logiciel** (Ctrl+N). Choisissez **Parcourir…** pour sélectionner le fichier `.exe` du logiciel, ou **Application ouverte** pour choisir une application en cours dont le chemin est vérifiable. Vérifiez le nom affiché et le fichier. Deux fichiers portant le même nom dans des dossiers différents sont des logiciels distincts. Choisissez **Plan pendant l'exécution**, puis cliquez sur **Ajouter**.
+1. Ajoutez un logiciel. Si PowerPlanSync trouve des jeux, l'étape en nomme jusqu'à trois : cliquez sur **Choisir parmi ces jeux** (ou **Choisir ce jeu** s'il n'y en a qu'un), cochez les vôtres, choisissez **Plan pendant l'exécution**, puis cliquez sur **Ajouter**. Pour un autre logiciel, cliquez sur **Ajouter un autre logiciel**. Si aucun jeu n'est trouvé, l'étape n'a qu'un bouton, **Ajouter un logiciel**.
 2. Vérifiez le plan proposé dans **Confirmer le plan de retour**, puis cliquez sur **Confirmer**. C'est le plan appliqué quand le dernier logiciel suivi se ferme. Si le plan Utilisation normale n'existe pas sur votre PC, aucun plan n'est choisi à votre place.
 3. Cliquez sur **Activer l'automatisation**.
 
@@ -33,6 +33,18 @@ Chaque logiciel a un interrupteur **Suivre**. Un logiciel qui n'est pas suivi es
 Si un logiciel ne peut pas être identifié, l'application ne cherche pas à contourner ses protections. Il apparaît comme « Fichier inaccessible · impossible à suivre ». Si un logiciel a été déplacé, **Modifier** permet de choisir son nouveau fichier sans perdre le plan associé.
 
 La palette de commandes (Ctrl+Maj+P ou bouton **Commandes**, réduit à sa loupe quand la fenêtre est étroite) donne accès aux actions principales au clavier.
+
+### Ajouter des jeux installés
+
+**Ajouter un logiciel** (Ctrl+N) ouvre l'onglet **Jeux installés**. PowerPlanSync cherche les jeux de Steam, Epic Games, GOG, EA app, Ubisoft Connect et Battle.net dans les fichiers et le registre de votre PC. La recherche n'utilise pas Internet, et la liste n'est ni enregistrée ni envoyée. Seuls les jeux que vous ajoutez sont gardés.
+
+Cochez un ou plusieurs jeux : ils reçoivent le même plan. Si un jeu a plusieurs fichiers possibles, cliquez sur **Choisir le fichier**. Dans le doute, prenez le premier.
+
+Si le jeu ouvre ensuite un autre fichier que celui suivi, le plan ne change pas et un message s'affiche sous la liste des logiciels. **Remplacer** suit ce nouveau fichier. **Garder** conserve le fichier actuel et ne signale plus l'autre.
+
+### Ajouter un autre logiciel
+
+L'onglet **Applications ouvertes** liste les applications en cours dont le chemin est vérifiable. **Parcourir…** permet de sélectionner le fichier `.exe` d'un logiciel fermé. Vérifiez le nom affiché et le fichier, puis choisissez le plan. Deux fichiers portant le même nom dans des dossiers différents sont des logiciels distincts.
 
 ## Mettre en pause ou quitter
 
