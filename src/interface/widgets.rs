@@ -10,12 +10,12 @@ use gpui::accesskit::Live;
 use gpui::{
     AnyElement, App, BoxShadow, ClickEvent, Context, ElementId, EventEmitter, FocusHandle,
     Focusable, FontWeight, Hsla, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, Rems,
-    Role, SharedString, StyleRefinement, Subscription, Svg, Toggled, Window, actions, anchored,
-    deferred, div, point, prelude::*, px, svg, transparent_black,
+    Role, ScrollHandle, SharedString, StyleRefinement, Subscription, Svg, Toggled, Window, actions,
+    anchored, deferred, div, point, prelude::*, px, svg, transparent_black,
 };
 
 use crate::interface::motion;
-use crate::interface::reveal::reveal;
+use crate::interface::reveal::{reveal, scrolling};
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
 use crate::interface::theme::{
@@ -1131,6 +1131,7 @@ pub struct Select {
     /// Où une pression hors de la liste ouverte l'a fermée : si c'était sur le bouton, le clic
     /// qui suit ne la rouvre pas.
     dismissed_at: Option<Point<Pixels>>,
+    menu_scroll: ScrollHandle,
     _focus_out: Subscription,
     /// Bordure d'erreur et description lue au focus ; le même texte se pose dessous avec
     /// [`field_error`].
@@ -1153,6 +1154,7 @@ impl Select {
             choice: Choice::default(),
             width: rem(280.),
             dismissed_at: None,
+            menu_scroll: ScrollHandle::new(),
             _focus_out: focus_out,
             error: None,
             backdrop: None,
@@ -1378,6 +1380,7 @@ impl Render for Select {
                     .aria_label(option.label.clone())
                     .aria_selected(chosen)
                     .aria_position_in_set(index)
+                    .flex_none()
                     .h(token::BUTTON)
                     .px(BASE_04)
                     .flex()
@@ -1386,7 +1389,10 @@ impl Render for Select {
                     .rounded(radius::SM)
                     .cursor_pointer()
                     .when(index == highlighted, |option| {
-                        option.bg(highlight).text_color(highlight_text)
+                        option
+                            .bg(highlight)
+                            .text_color(highlight_text)
+                            .child(reveal())
                     })
                     .when(index != highlighted, |option| {
                         option.hover(move |style| style.bg(hover))
@@ -1413,8 +1419,7 @@ impl Render for Select {
             });
             deferred(
                 anchored().snap_to_window_with_margin(BASE_08).child(
-                    div()
-                        .id("options")
+                    scrolling("options", &self.menu_scroll)
                         .role(Role::ListBox)
                         .aria_label(self.name.clone())
                         .aria_size_of_set(self.options.len())
@@ -1422,6 +1427,7 @@ impl Render for Select {
                         .mt(BASE_04)
                         .w(self.width)
                         .max_w(window.viewport_size().width - BASE_08 * 2.)
+                        .max_h(window.viewport_size().height - BASE_08 * 2.)
                         .p(BASE_04)
                         .flex()
                         .flex_col()

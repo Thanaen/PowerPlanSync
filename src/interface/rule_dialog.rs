@@ -357,7 +357,7 @@ impl RuleDialog {
     }
 
     /// Les plans de Windows ; en modification, un plan disparu reste affiché à la fin, signalé.
-    fn set_plans(
+    pub fn set_plans(
         &mut self,
         plans: Vec<PlanDisplay>,
         selected: Option<usize>,
@@ -461,8 +461,8 @@ impl RuleDialog {
     }
 
     #[cfg(test)]
-    pub fn list_focus(&self) -> &FocusHandle {
-        &self.list_focus
+    pub fn running_filter(&self, cx: &App) -> FocusHandle {
+        self.filter.focus_handle(cx)
     }
 
     pub fn set_running_apps(&mut self, apps: Vec<RunningAppDisplay>, cx: &mut Context<Self>) {
@@ -798,6 +798,7 @@ impl RuleDialog {
         let ring = FocusRing::on(theme, Some(theme.background));
         let mut rows = Vec::with_capacity(visible.len());
         let count = visible.len();
+        let shows_chosen = self.chosen_app.is_some_and(|app| visible.contains(&app));
         for (position, index) in visible.into_iter().enumerate() {
             let app = &apps[index];
             let chosen = self.chosen_app == Some(index);
@@ -888,14 +889,20 @@ impl RuleDialog {
         } else {
             strings::NO_RUNNING_MATCH
         };
-        scrolling("running-apps", &self.list_scroll)
+        // Sans ligne choisie à montrer, c'est la liste qui porte le focus.
+        let reached = focused && !shows_chosen;
+        let list_ring = FocusRing::on(theme, None);
+        let list = scrolling("running-apps", &self.list_scroll)
             .key_context(LIST_CONTEXT)
             .track_focus(&self.list_focus)
             .role(Role::ListBox)
             .aria_label(strings::RUNNING_APPS)
             .aria_size_of_set(count)
             .flex_1()
-            .min_h(LIST_MINIMUM)
+            .min_h_0()
+            .when(reached, |list| {
+                list.focus_visible(move |style| list_ring.apply(style))
+            })
             .rounded(radius::LG)
             .border_1()
             .border_color(theme.border_variant)
@@ -908,7 +915,16 @@ impl RuleDialog {
             .children(rows)
             .when(empty, |list| {
                 list.child(note("running-note", message, theme))
-            })
+            });
+        // Autour de la zone qui défile : dedans, la demande suivrait son contenu.
+        div()
+            .id("running-place")
+            .flex_1()
+            .min_h(LIST_MINIMUM)
+            .flex()
+            .flex_col()
+            .child(list)
+            .children(reached.then(reveal))
     }
 
     fn file(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {

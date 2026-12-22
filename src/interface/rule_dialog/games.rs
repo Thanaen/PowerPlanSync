@@ -458,6 +458,7 @@ impl GamesTab {
             return game.a11y_synthetic_children(|children| children.parent_node().set_disabled());
         }
         game.key_context(GAME_CONTEXT)
+            .children(row.check_focus.is_focused(window).then(reveal))
             .track_focus(&row.check_focus)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(index, cx)))
@@ -503,6 +504,7 @@ impl GamesTab {
                 .aria_value(announced)
                 .aria_expanded(open.is_some())
                 .key_context(SELECT_CONTEXT)
+                .children(row.file_focus.is_focused(window).then(reveal))
                 .track_focus(&row.file_focus)
                 .h(FILE_BUTTON)
                 .max_w(FILE_BUTTON_MAX)
@@ -718,10 +720,8 @@ impl GamesTab {
         let button = row
             .picks_file()
             .then(|| self.file_button(index, narrow, theme, window, cx));
-        let focused = row.check_focus.is_focused(window) || row.file_focus.is_focused(window);
         div()
             .id(("game-row", index))
-            .children(focused.then(reveal))
             .role(Role::ListItem)
             .aria_label(row.game.name.clone())
             .aria_position_in_set(position)
