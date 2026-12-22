@@ -114,9 +114,9 @@ fn narrow_at(width: Pixels, rem_size: Pixels) -> bool {
     width < NARROW_WIDTH.to_pixels(rem_size)
 }
 
-/// Une erreur attend l'utilisateur. Sans contrôle, le refus d'une autre session a son message
+/// L'automatisation attend l'utilisateur. Sans contrôle, le refus d'une autre session a son message
 /// rouge mais l'automatisation, elle, attend ; des réglages illisibles ou un coordinateur qui
-/// n'a pas démarré l'arrêtent.
+/// n'a pas démarré l'arrêtent. Une action qui a échoué sans la suspendre a seulement son message.
 pub fn needs_action(model: &UiDisplayModel) -> bool {
     if model.read_only {
         matches!(
@@ -124,7 +124,7 @@ pub fn needs_action(model: &UiDisplayModel) -> bool {
             Some(Notice::SettingsUnreadable | Notice::Stopped(_))
         )
     } else {
-        model.error_message.is_some() || model.blocked
+        model.has_lasting_error() || model.blocked
     }
 }
 
@@ -909,6 +909,11 @@ mod tests {
                 ..model(Automation::Active)
             };
             assert_eq!(status_color(&refused, &theme), theme.error);
+            let failed_action = UiDisplayModel {
+                notice: Some(Notice::Problem("échec".into())),
+                ..refused
+            };
+            assert_eq!(status_color(&failed_action, &theme), theme.text);
         }
     }
 
