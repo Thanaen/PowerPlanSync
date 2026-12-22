@@ -3,8 +3,6 @@
 [CmdletBinding()]
 param(
     [string]$ApplicationPath = (Join-Path $PSScriptRoot '../target/release/power-plan-sync.exe'),
-    [string]$NoticesPath = (Join-Path $PSScriptRoot '../THIRD_PARTY_NOTICES.md'),
-    [string]$LicenseTextsPath = (Join-Path $PSScriptRoot '../notices/THIRD_PARTY_LICENSES.txt'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '../dist')
 )
 
@@ -25,8 +23,8 @@ $sources = @(
     [pscustomobject]@{ Source = [IO.Path]::GetFullPath($ApplicationPath); Destination = 'power-plan-sync.exe' },
     [pscustomobject]@{ Source = Join-Path $repo 'docs/guide-utilisateur.md'; Destination = 'README.md' },
     [pscustomobject]@{ Source = Join-Path $repo 'LICENSE'; Destination = 'LICENSE' },
-    [pscustomobject]@{ Source = [IO.Path]::GetFullPath($NoticesPath); Destination = 'THIRD_PARTY_NOTICES.md' },
-    [pscustomobject]@{ Source = [IO.Path]::GetFullPath($LicenseTextsPath); Destination = 'notices/THIRD_PARTY_LICENSES.txt' },
+    [pscustomobject]@{ Source = Join-Path $repo 'THIRD_PARTY_NOTICES.md'; Destination = 'THIRD_PARTY_NOTICES.md' },
+    [pscustomobject]@{ Source = Join-Path $repo 'notices/THIRD_PARTY_LICENSES.txt'; Destination = 'notices/THIRD_PARTY_LICENSES.txt' },
     [pscustomobject]@{ Source = Join-Path $repo 'assets/fonts/OFL.txt'; Destination = 'notices/OFL-Barlow.txt' },
     [pscustomobject]@{ Source = Join-Path $repo 'assets/icons/LICENSE'; Destination = 'notices/LICENSE-Lucide.txt' }
 )
