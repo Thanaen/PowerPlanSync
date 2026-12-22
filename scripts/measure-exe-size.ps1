@@ -25,7 +25,20 @@ $variants = [ordered]@{
     'lto-fat'  = @{ LTO = 'fat'; CODEGEN_UNITS = '1' }
 }
 
-$results = foreach ($name in $Variant) {
+# Mêmes options que scripts/build-release.ps1, pour mesurer l'exe publié.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+$rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+$flags = @(
+    "--remap-path-prefix=$([IO.Path]::GetFullPath($cargoHome))=cargo",
+    "--remap-path-prefix=$([IO.Path]::GetFullPath($rustupHome))=rustup",
+    "--remap-path-prefix=$repo=PowerPlanSync",
+    '-Clink-arg=/PDBALTPATH:%_PDB%'
+)
+$previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1F
+Push-Location -LiteralPath $repo
+try {
+$results = @(foreach ($name in $Variant) {
     if (-not $variants.Contains($name)) { throw "Variante inconnue : $name" }
     $settings = $variants[$name]
     $saved = @{}
@@ -42,7 +55,7 @@ $results = foreach ($name in $Variant) {
         $watch.Stop()
     } finally {
         foreach ($variable in $saved.Keys) {
-            [Environment]::SetEnvironmentVariable($variable, $saved[$variable])
+            [Environment]::SetEnvironmentVariable($variable, $saved[$variable] ?? [NullString]::Value)
         }
     }
     $exe = Get-Item -LiteralPath (Join-Path $targetDir 'release/power-plan-sync.exe')
@@ -53,10 +66,14 @@ $results = foreach ($name in $Variant) {
         sha256 = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash
         buildSeconds = [Math]::Round($watch.Elapsed.TotalSeconds)
     }
+})
+} finally {
+    Pop-Location
+    [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', $previousFlags ?? [NullString]::Value)
 }
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutputPath) | Out-Null
-$results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $OutputPath -Encoding utf8
+ConvertTo-Json -InputObject $results -Depth 4 | Set-Content -LiteralPath $OutputPath -Encoding utf8
 
 $reference = $results[0].bytes
 $lines = @('| Variante | Taille (octets) | Écart | Construction (s) |', '| --- | ---: | ---: | ---: |')
