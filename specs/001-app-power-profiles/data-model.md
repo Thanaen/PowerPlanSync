@@ -1,8 +1,8 @@
 # Modèle de données et transitions
 
 Ce document décrit les types du domaine. Ils sont livrés dans `src/domain.rs` (T007) et ne
-dépendent d'aucune interface. La migration vers GPUI ne les change pas. `alternatives` (T094) et
-`InstalledGame` (T091) restent à livrer.
+dépendent d'aucune interface. La migration vers GPUI ne les change pas. `InstalledGame` est dans
+`src/launchers/` (T091) ; la liste envoyée à la fenêtre, dans `src/game_list.rs` (T095).
 
 ## Identités et configuration
 

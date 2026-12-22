@@ -2,21 +2,23 @@ use crate::{
     app_args::Options,
     coordinator::{Controller, PowerPort},
     domain::*,
+    game_list::{self, Listing},
     interface::strings::error_message,
+    other_file::{OtherFileAnswer, OtherFiles},
     presentation::{self, GuideSection, RunningAppDisplay, UiAction, UiCommand, UiDisplayModel},
     runtime_power::RuntimePower,
     storage::{FileStore, Store as _},
     windows::{
         self,
         notifications::{NativeNotification, NativeNotifications},
+        processes::{ExpectedFiles, FileObservation},
         session::{self, ControlLease, OpenWindowSignal},
     },
 };
 use std::{
     collections::HashMap,
-    ffi::OsString,
     fs::{File, OpenOptions},
-    os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, process::CommandExt as _},
+    os::windows::{fs::OpenOptionsExt, process::CommandExt as _},
     path::PathBuf,
     sync::{
         Arc, OnceLock,
@@ -33,6 +35,10 @@ enum AppEvent {
     Shutdown(mpsc::SyncSender<()>),
     /// Le processus de fenêtre a été perdu : la raison va au journal de diagnostic.
     WindowLost(&'static str),
+    /// Un processus de fenêtre s'est arrêté, quelle qu'en soit la raison.
+    WindowClosed,
+    /// Le thread temporaire a fini de lire les lanceurs : la liste, et sa ligne de journal.
+    GamesRead(Listing, String),
     Open,
     Stop,
 }
@@ -91,6 +97,7 @@ pub fn run(options: Options) -> Result<(), String> {
     let worker = std::thread::spawn(move || worker(options, worker_tx, rx));
     let ui_tx = tx.clone();
     let lost_tx = tx.clone();
+    let closed_tx = tx.clone();
     crate::tracker::run(
         start_minimized,
         session::current_owner().ok(),
@@ -107,10 +114,49 @@ pub fn run(options: Options) -> Result<(), String> {
         move |reason| {
             let _ = lost_tx.send(AppEvent::WindowLost(reason));
         },
+        move || {
+            let _ = closed_tx.send(AppEvent::WindowClosed);
+        },
     );
     let _ = tx.send(AppEvent::Stop);
     let _ = worker.join();
     Ok(())
+}
+
+/// Les jeux installés demandés par la fenêtre, gardés jusqu'à sa fermeture (D20).
+#[derive(Default)]
+struct Games {
+    /// Un seul thread lit à la fois : sa liste répond à toutes les demandes faites entre-temps.
+    reading: bool,
+    /// Faux si la fenêtre qui attendait la liste s'est fermée.
+    wanted: bool,
+    /// Le numéro de `listing` ; il ne redescend jamais.
+    number: u32,
+    listing: Option<Listing>,
+}
+
+/// Lit les lanceurs de ce PC, ou les jeux fictifs d'une démonstration. Peut être lent.
+fn read_games(demo: bool) -> (Listing, String) {
+    let catalogue = if demo {
+        game_list::demo_catalogue()
+    } else {
+        windows::launchers::installed_games()
+    };
+    let line = game_list::diagnostic(&catalogue);
+    let listing = Listing::new(catalogue.games, |path| {
+        windows::processes::normalized_path_units(path)
+            .ok()
+            .map(ExecutablePath)
+    });
+    (listing, line)
+}
+
+fn next_rule_id(rules: &[AppRule]) -> Result<RuleId, String> {
+    let last = rules.iter().map(|r| r.id.0).max().unwrap_or(0);
+    last.checked_add(1)
+        .filter(|id| *id <= i32::MAX as u64)
+        .map(RuleId)
+        .ok_or_else(|| "Le nombre maximal de règles est atteint.".into())
 }
 
 struct Worker {
@@ -137,6 +183,10 @@ struct Worker {
     sender: Option<Sender<AppEvent>>,
     /// Vrai tant qu'un sélecteur de fichier est ouvert.
     choosing: Arc<AtomicBool>,
+    games: Games,
+    /// Refait seulement quand les règles changent, avec `other_files`.
+    expected: ExpectedFiles,
+    other_files: OtherFiles,
 }
 impl Worker {
     fn acquire(&mut self) -> Result<(), String> {
@@ -221,7 +271,10 @@ impl Worker {
             },
         )
         .map_err(|e| error_message(&e))?;
-        let snapshot = self.snapshot(&controller.view().configuration, true);
+        let view = controller.view();
+        // Le plan de départ d'abord : le découvrir plus tard passerait pour un changement.
+        self.refresh_other_files(&view);
+        let snapshot = self.snapshot(&view.configuration, true);
         let _ = controller.handle(Command::Observe(snapshot));
         let startup_error = if self.options.demo {
             None
@@ -260,7 +313,7 @@ impl Worker {
             self.options.data_directory.clone()
         }
     }
-    fn snapshot(&self, config: &Configuration, include_processes: bool) -> Snapshot {
+    fn snapshot(&mut self, config: &Configuration, include_processes: bool) -> Snapshot {
         let now_ms = self.started.elapsed().as_millis().min(u64::MAX as u128) as u64;
         if self.options.demo {
             return Snapshot {
@@ -289,12 +342,6 @@ impl Worker {
                 session_active: true,
             };
         }
-        let paths = config
-            .rules
-            .iter()
-            .filter(|r| r.enabled)
-            .map(|r| PathBuf::from(OsString::from_wide(&r.executable.0)))
-            .collect::<Vec<_>>();
         let mut result = Snapshot {
             now_ms,
             session_active: session::is_active_interactive_session(&self.owner),
@@ -302,28 +349,123 @@ impl Worker {
             complete: true,
             ..Default::default()
         };
-        if include_processes && !paths.is_empty() {
-            match windows::processes::observe_paths(&paths, self.owner.session_id) {
-                Ok(snapshot) => {
-                    result.uncertain_pids = snapshot.uncertain.iter().map(|p| p.pid).collect();
-                    for p in snapshot.verified {
-                        match windows::processes::normalized_path_units(&p.executable_path) {
-                            Ok(path) => result.verified.push(ProcessInstance {
-                                key: ProcessKey {
-                                    pid: p.key.pid,
-                                    creation_time: p.key.creation_time,
-                                    session_id: p.key.session_id,
-                                },
-                                executable: ExecutablePath(path),
-                            }),
-                            Err(_) => result.uncertain_pids.push(p.key.pid),
-                        }
-                    }
-                }
-                Err(_) => result.complete = false,
-            }
+        if include_processes && config.rules.iter().any(|r| r.enabled) {
+            self.watch_rules(&config.rules);
+            let files = windows::processes::observe_files(&self.expected, self.owner.session_id);
+            // Une lecture échouée ne dit rien des fichiers ouverts.
+            self.record_files(&mut result, files.unwrap_or_default());
         }
         result
+    }
+    /// Sépare ce qui décide du plan de ce qui est seulement signalé (FR-030).
+    fn record_files(&mut self, result: &mut Snapshot, files: FileObservation) {
+        let FileObservation {
+            verified,
+            uncertain_pids,
+            seen,
+        } = files;
+        self.other_files
+            .observe(result.now_ms, &seen, windows::processes::name_on_disk);
+        result.complete = seen.complete;
+        result.verified = verified;
+        result.uncertain_pids = uncertain_pids;
+    }
+    fn watch_rules(&mut self, rules: &[AppRule]) {
+        if self.other_files.set_rules(rules) {
+            self.expected = ExpectedFiles::new(rules);
+        }
+    }
+    /// Met le message « autre fichier » en accord avec les règles et le plan du moment.
+    fn refresh_other_files(&mut self, view: &ViewState) {
+        self.watch_rules(&view.configuration.rules);
+        self.other_files.set_plan((
+            view.cycle.as_ref().map(|cycle| cycle.id),
+            view.observed_plan,
+        ));
+        if !view.poll_processes {
+            self.other_files.stop_counting();
+        }
+    }
+    fn request_games(&mut self) {
+        self.games.wanted = true;
+        let Some(sender) = self.sender.clone().filter(|_| !self.games.reading) else {
+            return;
+        };
+        self.games.reading = true;
+        let demo = self.options.demo;
+        std::thread::spawn(move || {
+            // La fenêtre attend une réponse, même si la lecture d'un fichier inattendu échoue.
+            let (listing, line) = std::panic::catch_unwind(|| read_games(demo))
+                .unwrap_or_else(|_| (Listing::default(), "lecture interrompue".into()));
+            let _ = sender.send(AppEvent::GamesRead(listing, line));
+        });
+    }
+    fn games_read(&mut self, listing: Listing, line: &str) {
+        self.games.reading = false;
+        if let Some(log) = &mut self.diagnostics {
+            let _ = log.record("jeux", line);
+        }
+        if !std::mem::take(&mut self.games.wanted) {
+            return;
+        }
+        self.games.number += 1;
+        self.games.listing = Some(listing);
+        self.send_games();
+    }
+    fn send_games(&mut self) {
+        let Some(listing) = &self.games.listing else {
+            return;
+        };
+        let games = listing.display(&self.view().configuration.rules);
+        let (parts, omitted) = game_list::split(self.games.number, games);
+        if omitted > 0
+            && let Some(log) = &mut self.diagnostics
+        {
+            let _ = log.record("jeux", &format!("{omitted} jeux trop longs à transmettre"));
+        }
+        for part in parts {
+            send_ui(UiCommand::Games(part));
+        }
+    }
+    fn window_closed(&mut self) {
+        self.games.listing = None;
+        self.games.wanted = false;
+    }
+    /// Les règles à ajouter pour ces jeux, ou la raison du refus de tous.
+    fn game_rules(
+        &self,
+        rules: &[AppRule],
+        choices: Vec<game_list::GameChoice>,
+        plan: PlanId,
+    ) -> Result<Vec<AppRule>, String> {
+        let listing = self.games.listing.as_ref().ok_or(game_list::STALE_LIST)?;
+        if choices.is_empty() {
+            return Err("Choisissez au moins un jeu.".into());
+        }
+        let mut all = rules.to_vec();
+        for choice in &choices {
+            let game = listing.choose(
+                choice,
+                // Les jeux d'une démonstration n'existent pas.
+                |path| self.options.demo || path.is_file(),
+                |text| self.selected_path(text),
+            )?;
+            if all.iter().any(|r| r.executable == game.executable) {
+                return Err(format!(
+                    "Le fichier choisi pour {} est déjà dans la liste.",
+                    game.name
+                ));
+            }
+            all.push(AppRule {
+                id: next_rule_id(&all)?,
+                label: game.name,
+                executable: game.executable,
+                plan,
+                enabled: true,
+                alternatives: game.alternatives,
+            });
+        }
+        Ok(all)
     }
     fn power_notification(&mut self, notification: windows::power::PowerNotification) {
         match notification {
@@ -342,7 +484,8 @@ impl Worker {
     }
     fn observe(&mut self, include_processes: bool) {
         if let Some(controller) = &self.controller {
-            let snapshot = self.snapshot(&controller.view().configuration, include_processes);
+            let configuration = controller.view().configuration;
+            let snapshot = self.snapshot(&configuration, include_processes);
             self.command(Command::Observe(snapshot));
         }
     }
@@ -564,6 +707,10 @@ impl Worker {
                 send_ui(UiCommand::RunningApps(display));
                 return Ok(());
             }
+            UiAction::RequestGames => {
+                self.request_games();
+                return Ok(());
+            }
             UiAction::SelectRunningApplication { index } => {
                 if let Some(path) = self.running.get(index).cloned() {
                     self.select(path);
@@ -620,10 +767,11 @@ impl Worker {
         };
         let editing = matches!(
             action,
-            UiAction::AddRule { .. } | UiAction::UpdateRule { .. }
+            UiAction::AddRule { .. } | UiAction::UpdateRule { .. } | UiAction::AddGames { .. }
         );
         let mut startup_change = None;
         let mut removed = None;
+        let mut file_replaced = false;
         match action {
             UiAction::AddRule {
                 label,
@@ -631,23 +779,38 @@ impl Worker {
                 plan_id,
             } => {
                 let executable = self.selected_path(&path)?;
-                let id = config
-                    .rules
-                    .iter()
-                    .map(|r| r.id.0)
-                    .max()
-                    .unwrap_or(0)
-                    .checked_add(1)
-                    .filter(|id| *id <= i32::MAX as u64)
-                    .ok_or("Le nombre maximal de règles est atteint.")?;
+                let id = next_rule_id(&config.rules)?;
                 config.rules.push(AppRule {
-                    id: RuleId(id),
+                    id,
                     label,
                     executable,
                     plan: plan(&plan_id)?,
                     enabled: true,
                     alternatives: vec![],
                 });
+            }
+            UiAction::AddGames {
+                list,
+                games,
+                plan_id,
+            } => {
+                if list != self.games.number {
+                    self.send_games();
+                    return Err(game_list::STALE_LIST.into());
+                }
+                config.rules = self.game_rules(&config.rules, games, plan(&plan_id)?)?;
+            }
+            UiAction::AnswerOtherFile { id, answer } => {
+                // Le message a disparu pendant le clic : rien ne reste à répondre.
+                let Some((rule, file)) = self.other_files.reported(id) else {
+                    return Ok(());
+                };
+                let index = position(rule.0 as i32)?;
+                match answer {
+                    OtherFileAnswer::Keep => config.rules[index].keep_instead_of(&file),
+                    OtherFileAnswer::Replace => config.rules[index].replace_with(&file),
+                }
+                file_replaced = answer == OtherFileAnswer::Replace;
             }
             UiAction::UpdateRule {
                 rule_id,
@@ -722,6 +885,10 @@ impl Worker {
         // Tout autre enregistrement rend le retrait définitif.
         if saved {
             self.removed = removed;
+        }
+        // L'observation précédente cherchait encore l'ancien fichier.
+        if saved && file_replaced {
+            self.observe(true);
         }
         if !saved
             && self.view().configuration.start_at_login == view.configuration.start_at_login
@@ -860,6 +1027,9 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
         notifications_ready: true,
         sender: None,
         choosing: Arc::default(),
+        games: Games::default(),
+        expected: ExpectedFiles::default(),
+        other_files: OtherFiles::default(),
     };
     worker.sender = Some(worker_sender);
     worker.notifications_ready = notifications.is_ok();
@@ -907,6 +1077,8 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
             display = presentation::after_failed_quit(display, &view);
         }
         if worker.controller.is_some() {
+            worker.refresh_other_files(&view);
+            display.other_file = worker.other_files.display();
             display.removed = worker
                 .removed
                 .as_ref()
@@ -970,6 +1142,8 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                     let _ = log.record("fenêtre", reason);
                 }
             }
+            Some(AppEvent::WindowClosed) => worker.window_closed(),
+            Some(AppEvent::GamesRead(listing, line)) => worker.games_read(listing, &line),
             Some(AppEvent::Native(NativeNotification::PreferencesChanged)) => {
                 send_ui(UiCommand::PreferencesChanged)
             }
@@ -1077,6 +1251,9 @@ mod tests {
             notifications_ready: true,
             sender: None,
             choosing: Arc::default(),
+            games: Games::default(),
+            expected: ExpectedFiles::default(),
+            other_files: OtherFiles::default(),
         }
     }
     fn cleanup(mut worker: Worker) {
@@ -1471,5 +1648,380 @@ mod tests {
             assert_eq!(worker.data_lock.is_some(), worker.settings_unreadable);
             cleanup(worker);
         }
+    }
+
+    fn choice(game: u32, file: u32) -> game_list::GameChoice {
+        game_list::GameChoice {
+            game,
+            file: game_list::GameFile::Candidate(file),
+        }
+    }
+
+    fn add_games(list: u32, games: &[(u32, u32)]) -> UiAction {
+        UiAction::AddGames {
+            list,
+            games: games.iter().map(|(g, f)| choice(*g, *f)).collect(),
+            plan_id: PlanId(2).to_string(),
+        }
+    }
+
+    /// Une démonstration dont la liste de jeux a été lue.
+    fn demo_with_games() -> Worker {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        worker.action(UiAction::RequestGames).unwrap();
+        let (listing, line) = read_games(true);
+        worker.games_read(listing, &line);
+        worker
+    }
+
+    #[test]
+    fn chosen_games_are_added_in_order_with_their_other_files() {
+        let mut worker = demo_with_games();
+        worker.action(add_games(1, &[(0, 0), (3, 1)])).unwrap();
+        let rules = worker.view().configuration.rules;
+        let labels: Vec<_> = rules.iter().map(|rule| rule.label.as_str()).collect();
+        assert_eq!(labels, ["Cendres du Nord", "Le Dernier Phare"]);
+        assert_ne!(rules[0].id, rules[1].id);
+        assert!(
+            rules
+                .iter()
+                .all(|rule| rule.enabled && rule.plan == PlanId(2))
+        );
+        assert_eq!(rules[0].alternatives, []);
+        assert!(
+            rules[1]
+                .executable
+                .display()
+                .ends_with(r"\PHARE_VULKAN.EXE")
+        );
+        assert_eq!(rules[1].alternatives.len(), 2);
+        let mut store = FileStore::new(worker.data_folder()).unwrap();
+        assert_eq!(store.load_configuration().unwrap().rules, rules);
+
+        // Modifier le nom garde les autres fichiers ; changer de fichier les oublie.
+        let update = |path: String| UiAction::UpdateRule {
+            rule_id: rules[1].id.0 as i32,
+            label: "Phare".into(),
+            path,
+            plan_id: PlanId(1).to_string(),
+        };
+        worker
+            .action(update(rules[1].executable.display()))
+            .unwrap();
+        assert_eq!(worker.view().configuration.rules[1].alternatives.len(), 2);
+        let other = std::env::current_exe().unwrap();
+        worker
+            .action(update(other.to_string_lossy().into_owned()))
+            .unwrap();
+        assert_eq!(worker.view().configuration.rules[1].alternatives, []);
+        cleanup(worker);
+    }
+
+    #[test]
+    fn games_are_all_saved_or_none() {
+        let mut worker = demo_with_games();
+        worker.action(add_games(1, &[(0, 0)])).unwrap();
+        let saved = worker.view().configuration;
+        let missing = UiAction::AddGames {
+            list: 1,
+            games: vec![
+                choice(2, 0),
+                game_list::GameChoice {
+                    game: 4,
+                    file: game_list::GameFile::Other(r"C:\Absent\jeu.exe".into()),
+                },
+            ],
+            plan_id: PlanId(2).to_string(),
+        };
+        for refused in [
+            add_games(1, &[]),
+            add_games(1, &[(2, 0), (0, 0)]),
+            add_games(1, &[(2, 0), (2, 0)]),
+            add_games(1, &[(2, 0), (99, 0)]),
+            missing,
+        ] {
+            assert!(worker.action(refused).is_err());
+            assert_eq!(worker.view().configuration, saved);
+        }
+        let path = worker.data_folder().join("config.json");
+        std::fs::write(&path, b"illisible").unwrap();
+        assert!(worker.action(add_games(1, &[(2, 0), (5, 0)])).is_err());
+        assert_eq!(worker.view().configuration, saved);
+        assert_eq!(std::fs::read(&path).unwrap(), b"illisible");
+        cleanup(worker);
+    }
+
+    #[test]
+    fn a_replaced_or_released_list_is_refused() {
+        let mut worker = demo_with_games();
+        worker.action(UiAction::RequestGames).unwrap();
+        let (listing, line) = read_games(true);
+        worker.games_read(listing, &line);
+        let stale = Err(game_list::STALE_LIST.to_string());
+        assert_eq!(worker.action(add_games(1, &[(0, 0)])), stale);
+        worker.window_closed();
+        assert!(worker.games.listing.is_none());
+        assert_eq!(worker.action(add_games(2, &[(0, 0)])), stale);
+        assert!(worker.view().configuration.rules.is_empty());
+        cleanup(worker);
+    }
+
+    #[test]
+    fn one_thread_reads_the_games_and_a_closed_window_keeps_none() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let (sender, events) = mpsc::channel();
+        worker.sender = Some(sender);
+        let read = |worker: &mut Worker| {
+            let AppEvent::GamesRead(listing, line) =
+                events.recv_timeout(Duration::from_secs(10)).unwrap()
+            else {
+                panic!()
+            };
+            worker.games_read(listing, &line);
+            assert!(events.try_recv().is_err());
+        };
+        worker.action(UiAction::RequestGames).unwrap();
+        worker.action(UiAction::RequestGames).unwrap();
+        worker.window_closed();
+        read(&mut worker);
+        assert!(worker.games.listing.is_none());
+
+        // La fenêtre rouverte pendant une lecture en reçoit la liste.
+        worker.action(UiAction::RequestGames).unwrap();
+        worker.window_closed();
+        worker.action(UiAction::RequestGames).unwrap();
+        read(&mut worker);
+        assert!(worker.games.listing.is_some());
+        assert_eq!(worker.games.number, 1);
+        cleanup(worker);
+    }
+
+    fn stored(path: &str) -> ExecutablePath {
+        let path = std::path::Path::new(path);
+        ExecutablePath(windows::processes::normalized_path_units(path).unwrap())
+    }
+
+    /// Deux jeux suivis, dont le premier a deux autres fichiers, automatisation activée.
+    fn following_games() -> Worker {
+        let mut worker = demo();
+        let rule = |id, path: &str, plan, alternatives: &[&str]| AppRule {
+            id: RuleId(id),
+            label: format!("Jeu {id}"),
+            executable: stored(path),
+            plan: PlanId(plan),
+            enabled: true,
+            alternatives: alternatives.iter().map(|path| stored(path)).collect(),
+        };
+        let configuration = Configuration {
+            rules: vec![
+                rule(1, r"C:\Jeu\a.exe", 2, &[r"C:\Jeu\b.exe", r"C:\Jeu\c.exe"]),
+                rule(2, r"C:\Autre\x.exe", 2, &[]),
+            ],
+            return_plan: Some(PlanId(1)),
+            automation_enabled: true,
+            ..Default::default()
+        };
+        FileStore::new(worker.data_folder())
+            .unwrap()
+            .save_configuration(&configuration)
+            .unwrap();
+        worker.acquire().unwrap();
+        worker
+    }
+
+    /// Une observation où ces fichiers sont ouverts et où ces noms sont illisibles, suivie de ce
+    /// que fait la boucle du coordinateur.
+    fn observed(worker: &mut Worker, seconds: u64, open: &[&str], unreadable: &[&str]) {
+        use crate::windows::processes as p;
+        let snapshot = p::ProcessSnapshot {
+            verified: open
+                .iter()
+                .enumerate()
+                .map(|(index, path)| p::ProcessInstance {
+                    key: p::ProcessKey {
+                        pid: index as u32 + 1,
+                        creation_time: 1,
+                        session_id: 1,
+                    },
+                    image_name: std::path::Path::new(path).file_name().unwrap().into(),
+                    executable_path: path.into(),
+                })
+                .collect(),
+            uncertain: unreadable
+                .iter()
+                .map(|name| p::ProcessIssue {
+                    pid: 90,
+                    image_name: name.into(),
+                    reason: String::new(),
+                })
+                .collect(),
+        };
+        let files = worker.expected.sort(snapshot);
+        let mut result = Snapshot {
+            now_ms: seconds * 1_000,
+            power_source: PowerSource::Ac,
+            session_active: true,
+            ..Default::default()
+        };
+        worker.record_files(&mut result, files);
+        worker.command(Command::Observe(result));
+        let view = worker.view();
+        worker.refresh_other_files(&view);
+    }
+
+    #[test]
+    fn another_file_of_a_game_is_reported_without_changing_the_plan() {
+        let mut worker = following_games();
+        for (seconds, open, unreadable) in [
+            (100, vec![r"C:\Jeu\b.exe"], vec![]),
+            (110, vec![r"C:\Jeu\b.exe"], vec![]),
+            (121, vec![r"C:\Jeu\b.exe", r"C:\Jeu\c.exe"], vec!["c.exe"]),
+            (140, vec![], vec!["b.exe", "a.exe"]),
+            (200, vec![], vec!["a.exe"]),
+        ] {
+            observed(&mut worker, seconds, &open, &unreadable);
+            let view = worker.view();
+            assert_eq!(view.observed_plan, Some(PlanId(1)));
+            assert_eq!((view.status, view.cycle), (Status::Idle, None));
+            assert!(view.open_rules.is_empty());
+        }
+        let shown = worker.other_files.display().unwrap();
+        assert_eq!(shown.label, "Jeu 1");
+        assert_eq!((&*shown.followed, &*shown.opened), ("A.EXE", "B.EXE"));
+        assert!(shown.plan_unchanged);
+
+        observed(&mut worker, 201, &[r"C:\Autre\x.exe"], &[]);
+        assert_eq!(worker.view().observed_plan, Some(PlanId(2)));
+        assert!(!worker.other_files.display().unwrap().plan_unchanged);
+        // Un autre fichier illisible ne met pas en doute le logiciel qui décide.
+        for seconds in 202..=230 {
+            observed(&mut worker, seconds, &[r"C:\Autre\x.exe"], &["b.exe"]);
+            assert_eq!(worker.view().status, Status::Active);
+        }
+        cleanup(worker);
+    }
+
+    #[test]
+    fn keeping_or_replacing_the_file_answers_the_message_once() {
+        let mut worker = following_games();
+        let report = |worker: &mut Worker, seconds, path: &str| {
+            observed(worker, seconds, &[path], &[]);
+            observed(worker, seconds + 10, &[path], &[]);
+            worker.other_files.display().unwrap().id
+        };
+        let answer = |id, answer| UiAction::AnswerOtherFile { id, answer };
+        let files = |worker: &Worker| {
+            let rule = worker.view().configuration.rules.remove(0);
+            (rule.executable, rule.alternatives)
+        };
+
+        let first = report(&mut worker, 100, r"C:\Jeu\b.exe");
+        worker.action(answer(first, OtherFileAnswer::Keep)).unwrap();
+        let view = worker.view();
+        worker.refresh_other_files(&view);
+        assert_eq!(worker.other_files.display(), None);
+        let kept = (stored(r"C:\Jeu\a.exe"), vec![stored(r"C:\Jeu\c.exe")]);
+        assert_eq!(files(&worker), kept);
+        observed(&mut worker, 120, &[r"C:\Jeu\b.exe"], &[]);
+        observed(&mut worker, 140, &[r"C:\Jeu\b.exe"], &[]);
+        assert_eq!(worker.other_files.display(), None);
+
+        let second = report(&mut worker, 200, r"C:\Jeu\c.exe");
+        // Une réponse à l'ancien message n'agit pas sur le nouveau.
+        worker
+            .action(answer(first, OtherFileAnswer::Replace))
+            .unwrap();
+        assert_eq!(files(&worker), kept);
+        worker
+            .action(answer(second, OtherFileAnswer::Replace))
+            .unwrap();
+        let view = worker.view();
+        worker.refresh_other_files(&view);
+        assert_eq!(worker.other_files.display(), None);
+        let replaced = (stored(r"C:\Jeu\c.exe"), vec![stored(r"C:\Jeu\a.exe")]);
+        assert_eq!(files(&worker), replaced);
+        observed(&mut worker, 220, &[r"C:\Jeu\c.exe"], &[]);
+        assert_eq!(worker.view().observed_plan, Some(PlanId(2)));
+        cleanup(worker);
+    }
+
+    #[test]
+    fn diagnostics_never_name_a_game_or_its_files() {
+        let mut worker = demo_with_games();
+        assert!(worker.action(add_games(1, &[(2, 0), (2, 0)])).is_err());
+        worker.action(add_games(1, &[(3, 0)])).unwrap();
+        std::fs::write(worker.data_folder().join("config.json"), b"illisible").unwrap();
+        assert!(worker.action(add_games(1, &[(2, 0)])).is_err());
+        let log = std::fs::read_to_string(worker.data_folder().join("activity.log")).unwrap();
+        assert!(log.contains("\tjeux\t6 jeux lus\n"), "{log}");
+        for game in game_list::demo_catalogue().games {
+            assert!(!log.contains(&game.name), "{log}");
+        }
+        assert!(!log.to_lowercase().contains(".exe"), "{log}");
+        cleanup(worker);
+    }
+
+    /// De vrais processus témoins : la même copie d'un outil Windows sous deux noms.
+    #[test]
+    fn real_processes_of_another_file_are_reported_with_their_name_on_disk() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let directory = worker.options.data_directory.clone();
+        let ping =
+            PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\PING.EXE");
+        let [followed, other] = ["Suivi.exe", "Suivi_dx11.exe"].map(|name| {
+            let path = directory.join(name);
+            std::fs::copy(&ping, &path).unwrap();
+            path
+        });
+        let configuration = Configuration {
+            rules: vec![AppRule {
+                id: RuleId(1),
+                label: "Témoin".into(),
+                executable: stored(followed.to_str().unwrap()),
+                plan: PlanId(2),
+                enabled: true,
+                alternatives: vec![stored(other.to_str().unwrap())],
+            }],
+            ..Default::default()
+        };
+        // La lecture des processus est réelle ; les plans restent ceux de la démonstration.
+        worker.options.demo = false;
+        worker.owner.session_id = session::current_owner().unwrap().session_id;
+        let start = |path: &PathBuf| {
+            std::process::Command::new(path)
+                .args(["-n", "60", "127.0.0.1"])
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let mut other_process = start(&other);
+        let first = worker.snapshot(&configuration, true);
+        worker.started -= Duration::from_secs(10);
+        let second = worker.snapshot(&configuration, true);
+        let shown = worker.other_files.display();
+        let mut followed_process = start(&followed);
+        let third = worker.snapshot(&configuration, true);
+        let after = worker.other_files.display();
+        for process in [&mut other_process, &mut followed_process] {
+            let _ = process.kill();
+            let _ = process.wait();
+        }
+        worker.options.demo = true;
+        assert!(first.verified.is_empty() && second.verified.is_empty());
+        let shown = shown.expect("message");
+        assert_eq!(
+            (&*shown.followed, &*shown.opened),
+            ("Suivi.exe", "Suivi_dx11.exe")
+        );
+        assert_eq!(third.verified.len(), 1);
+        assert_eq!(
+            third.verified[0].executable,
+            configuration.rules[0].executable
+        );
+        assert_eq!(after, None);
+        cleanup(worker);
     }
 }

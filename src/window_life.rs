@@ -145,6 +145,12 @@ impl Outbox {
             });
             return true;
         }
+        // Une nouvelle liste de jeux remplace la précédente, comme un modèle.
+        if let UiCommand::Games(part) = &command {
+            self.commands.retain(
+                |pending| !matches!(pending, UiCommand::Games(old) if old.list != part.list),
+            );
+        }
         let others = self
             .commands
             .iter()
@@ -375,6 +381,25 @@ mod tests {
             panic!()
         };
         assert!(alert, "le dernier modèle garde l'alerte qu'il remplace");
+    }
+
+    #[test]
+    fn a_new_game_list_replaces_the_parts_of_the_previous_one() {
+        let part = |list, last| {
+            UiCommand::Games(crate::game_list::GamesPart {
+                list,
+                games: vec![],
+                last,
+            })
+        };
+        let mut outbox = Outbox::default();
+        for command in [part(1, false), UiCommand::Open, part(1, true)] {
+            assert!(outbox.push(command));
+        }
+        assert!(outbox.push(part(2, false)));
+        assert!(outbox.push(part(2, true)));
+        let sent: Vec<_> = std::iter::from_fn(|| outbox.pop()).collect();
+        assert_eq!(sent, [UiCommand::Open, part(2, false), part(2, true)]);
     }
 
     #[test]

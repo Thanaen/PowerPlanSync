@@ -1,8 +1,11 @@
-use std::ffi::OsString;
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use crate::domain::{self, AppRule, ExecutablePath};
+use crate::other_file::SeenFiles;
 use windows::Win32::Foundation::{CloseHandle, ERROR_NO_MORE_FILES, FILETIME, HANDLE};
 use windows::Win32::Globalization::{
     CSTR_EQUAL, CompareStringOrdinal, LCMAP_UPPERCASE, LCMapStringEx, LOCALE_NAME_INVARIANT,
@@ -85,6 +88,18 @@ pub fn snapshot_named_in_session(
     names: &[OsString],
     session_id: Option<u32>,
 ) -> Result<ProcessSnapshot, SnapshotError> {
+    snapshot_matching(session_id, |image_name| {
+        names.is_empty()
+            || names
+                .iter()
+                .any(|candidate| os_eq_ignore_case(candidate, image_name))
+    })
+}
+
+fn snapshot_matching(
+    session_id: Option<u32>,
+    expected: impl Fn(&OsString) -> bool,
+) -> Result<ProcessSnapshot, SnapshotError> {
     let handle = OwnedHandle(
         unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.map_err(SnapshotError)?,
     );
@@ -102,11 +117,7 @@ pub fn snapshot_named_in_session(
     }
     loop {
         let image_name = nul_terminated_os_string(&entry.szExeFile);
-        if names.is_empty()
-            || names
-                .iter()
-                .any(|candidate| os_eq_ignore_case(candidate, &image_name))
-        {
+        if expected(&image_name) {
             let process_session = process_session_id(entry.th32ProcessID);
             let belongs_to_session = !matches!(
                 (session_id, &process_session),
@@ -135,18 +146,142 @@ pub fn snapshot_named_in_session(
     Ok(result)
 }
 
-pub fn observe_paths(paths: &[PathBuf], session_id: u32) -> Result<ProcessSnapshot, SnapshotError> {
-    let names: Vec<OsString> = paths
-        .iter()
-        .filter_map(|path| path.file_name().map(OsString::from))
-        .collect();
-    let mut snapshot = snapshot_named_in_session(&names, Some(session_id))?;
-    snapshot.verified.retain(|process| {
-        paths
-            .iter()
-            .any(|path| paths_equal(path, &process.executable_path))
-    });
-    Ok(snapshot)
+/// Les fichiers des règles activées, préparés une fois par configuration : normaliser un chemin
+/// ouvre le fichier, et 20 logiciels peuvent en avoir 340 (D20).
+#[derive(Default)]
+pub struct ExpectedFiles {
+    /// Du chemin normalisé vers celui de la règle, que compare le moteur.
+    followed: HashMap<Vec<u16>, ExecutablePath>,
+    others: HashMap<Vec<u16>, ExecutablePath>,
+    /// Les noms attendus et les fichiers suivis qui les portent, aucun pour un autre fichier.
+    names: HashMap<Vec<u16>, Vec<ExecutablePath>>,
+}
+
+/// Une observation, prête pour le moteur et pour le message « autre fichier ».
+#[derive(Debug, Default)]
+pub struct FileObservation {
+    /// Les seuls processus que voit le moteur : ceux d'un fichier suivi.
+    pub verified: Vec<domain::ProcessInstance>,
+    pub uncertain_pids: Vec<u32>,
+    pub seen: SeenFiles,
+}
+
+enum Expected {
+    Followed(ExecutablePath),
+    Other(ExecutablePath),
+}
+
+impl ExpectedFiles {
+    pub fn new(rules: &[AppRule]) -> Self {
+        let mut files = Self::default();
+        for rule in rules.iter().filter(|rule| rule.enabled) {
+            let (path, name) = prepared(&rule.executable);
+            files
+                .names
+                .entry(name)
+                .or_default()
+                .push(rule.executable.clone());
+            // Deux écritures d'un même fichier : la première règle décide.
+            files
+                .followed
+                .entry(path)
+                .or_insert_with(|| rule.executable.clone());
+            for alternative in &rule.alternatives {
+                let (path, name) = prepared(alternative);
+                files.names.entry(name).or_default();
+                files
+                    .others
+                    .entry(path)
+                    .or_insert_with(|| alternative.clone());
+            }
+        }
+        files
+    }
+
+    fn find(&self, path: &Path) -> std::io::Result<Option<Expected>> {
+        let lookup = |units: &[u16]| {
+            let followed = self.followed.get(units).cloned().map(Expected::Followed);
+            followed.or_else(|| self.others.get(units).cloned().map(Expected::Other))
+        };
+        // Windows donne presque toujours l'écriture normalisée : le fichier n'est ouvert que
+        // pour un homonyme.
+        let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+        if let Some(found) = fold(&units).ok().and_then(|units| lookup(&units)) {
+            return Ok(Some(found));
+        }
+        Ok(lookup(&normalized_path_units(path)?))
+    }
+
+    fn named(&self, image_name: &OsStr) -> Option<&Vec<ExecutablePath>> {
+        let units: Vec<u16> = image_name.encode_wide().collect();
+        self.names.get(&fold(&units).ok()?)
+    }
+
+    /// Range les processus dont le nom est attendu. Un processus illisible ne compte que s'il
+    /// porte le nom d'un fichier suivi (FR-023).
+    pub fn sort(&self, snapshot: ProcessSnapshot) -> FileObservation {
+        let mut result = FileObservation::default();
+        result.seen.complete = true;
+        let mut uncertain: Vec<_> = snapshot
+            .uncertain
+            .into_iter()
+            .map(|issue| (issue.pid, issue.image_name))
+            .collect();
+        for process in snapshot.verified {
+            match self.find(&process.executable_path) {
+                Ok(Some(Expected::Followed(executable))) => {
+                    result.seen.followed.push(executable.clone());
+                    result.verified.push(domain::ProcessInstance {
+                        key: domain::ProcessKey {
+                            pid: process.key.pid,
+                            creation_time: process.key.creation_time,
+                            session_id: process.key.session_id,
+                        },
+                        executable,
+                    });
+                }
+                Ok(Some(Expected::Other(file))) => result.seen.others.push(file),
+                Ok(None) => {}
+                Err(_) => uncertain.push((process.key.pid, process.image_name)),
+            }
+        }
+        for (pid, image_name) in uncertain {
+            if let Some(files) = self.named(&image_name).filter(|files| !files.is_empty()) {
+                result.uncertain_pids.push(pid);
+                result.seen.uncertain.extend(files.iter().cloned());
+            }
+        }
+        result
+    }
+}
+
+/// Le chemin normalisé et le nom d'un fichier de la configuration. Un chemin que Windows refuse
+/// reste tel quel et ne correspondra à aucun processus.
+fn prepared(file: &ExecutablePath) -> (Vec<u16>, Vec<u16>) {
+    let path = PathBuf::from(OsString::from_wide(&file.0));
+    let units = normalized_path_units(&path).unwrap_or_else(|_| file.0.clone());
+    let start = units.iter().rposition(|unit| *unit == u16::from(b'\\'));
+    let name = units[start.map_or(0, |start| start + 1)..].to_vec();
+    (units, name)
+}
+
+/// Lit le chemin des seuls processus dont le nom est attendu.
+pub fn observe_files(
+    expected: &ExpectedFiles,
+    session_id: u32,
+) -> Result<FileObservation, SnapshotError> {
+    snapshot_matching(Some(session_id), |name| expected.named(name).is_some())
+        .map(|snapshot| expected.sort(snapshot))
+}
+
+/// Le nom d'un fichier tel qu'il s'écrit sur le disque : les règles le gardent en majuscules.
+pub fn name_on_disk(file: &ExecutablePath) -> String {
+    let path = PathBuf::from(OsString::from_wide(&file.0));
+    let path = std::fs::canonicalize(&path).unwrap_or(path);
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Une entrée par exécutable vérifiable de la session, puis les noms de ceux qui ne le sont
@@ -271,12 +406,17 @@ pub fn normalized_path_units(path: &std::path::Path) -> std::io::Result<Vec<u16>
             "le chemin contient un caractère nul",
         ));
     }
+    fold(&source)
+}
+
+/// Les majuscules de Windows, pour comparer deux noms sans tenir compte de la casse.
+fn fold(source: &[u16]) -> std::io::Result<Vec<u16>> {
     let mut folded = vec![0_u16; source.len()];
     let written = unsafe {
         LCMapStringEx(
             LOCALE_NAME_INVARIANT,
             LCMAP_UPPERCASE,
-            &source,
+            source,
             Some(&mut folded),
             None,
             None,
@@ -373,6 +513,84 @@ mod tests {
                 .kind(),
             std::io::ErrorKind::InvalidInput
         );
+    }
+
+    fn rule(id: u64, executable: &str, alternatives: &[&str]) -> AppRule {
+        let stored = |path: &str| ExecutablePath(normalized_path_units(Path::new(path)).unwrap());
+        AppRule {
+            id: domain::RuleId(id),
+            label: String::new(),
+            executable: stored(executable),
+            plan: domain::PlanId(1),
+            enabled: true,
+            alternatives: alternatives.iter().map(|path| stored(path)).collect(),
+        }
+    }
+
+    fn running(pid: u32, path: &str) -> ProcessInstance {
+        ProcessInstance {
+            key: ProcessKey {
+                pid,
+                creation_time: 1,
+                session_id: 1,
+            },
+            image_name: Path::new(path).file_name().unwrap().into(),
+            executable_path: path.into(),
+        }
+    }
+
+    fn unreadable(pid: u32, name: &str) -> ProcessIssue {
+        ProcessIssue {
+            pid,
+            image_name: name.into(),
+            reason: "accès refusé".into(),
+        }
+    }
+
+    #[test]
+    fn only_followed_files_reach_the_engine() {
+        let rules = [
+            rule(1, r"C:\Absent\jeu.exe", &[r"C:\Absent\jeu_dx11.exe"]),
+            rule(2, r"C:\Absent\autre.exe", &[r"C:\Absent\jeu.exe"]),
+        ];
+        let expected = ExpectedFiles::new(&rules);
+        let result = expected.sort(ProcessSnapshot {
+            verified: vec![
+                running(1, r"c:\absent\JEU.exe"),
+                running(2, r"C:\Absent\Jeu_DX11.exe"),
+                running(3, r"C:\Ailleurs\jeu.exe"),
+            ],
+            uncertain: vec![],
+        });
+        assert_eq!(result.verified.len(), 1);
+        assert_eq!(result.verified[0].key.pid, 1);
+        assert_eq!(result.verified[0].executable, rules[0].executable);
+        assert_eq!(result.seen.followed, [rules[0].executable.clone()]);
+        assert_eq!(result.seen.others, rules[0].alternatives);
+        assert!(result.uncertain_pids.is_empty() && result.seen.complete);
+    }
+
+    #[test]
+    fn an_unreadable_process_counts_only_with_the_name_of_a_followed_file() {
+        let rules = [rule(1, r"C:\Absent\jeu.exe", &[r"C:\Absent\jeu_dx11.exe"])];
+        let expected = ExpectedFiles::new(&rules);
+        assert!(expected.named(OsStr::new("Jeu_dx11.exe")).is_some());
+        assert!(expected.named(OsStr::new("inconnu.exe")).is_none());
+        let result = expected.sort(ProcessSnapshot {
+            verified: vec![],
+            uncertain: vec![unreadable(7, "JEU_DX11.EXE"), unreadable(8, "jeu.EXE")],
+        });
+        assert_eq!(result.uncertain_pids, [8]);
+        assert_eq!(result.seen.uncertain, [rules[0].executable.clone()]);
+        assert!(result.seen.others.is_empty());
+    }
+
+    #[test]
+    fn files_of_a_disabled_rule_are_not_expected() {
+        let mut off = rule(1, r"C:\Absent\jeu.exe", &[r"C:\Absent\jeu_dx11.exe"]);
+        off.enabled = false;
+        let expected = ExpectedFiles::new(&[off]);
+        assert!(expected.names.is_empty() && expected.followed.is_empty());
     }
 
     #[test]

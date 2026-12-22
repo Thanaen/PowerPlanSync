@@ -1,3 +1,5 @@
+use crate::game_list::{GameChoice, GamesPart};
+use crate::other_file::{OtherFileAnswer, OtherFileDisplay};
 use crate::{domain::*, interface::strings};
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +89,8 @@ pub struct UiDisplayModel {
     pub notice: Option<Notice>,
     /// Le nom du dernier logiciel retiré, tant que **Annuler** peut le remettre.
     pub removed: Option<String>,
+    /// Un autre fichier d'un jeu suivi s'est ouvert (FR-030).
+    pub other_file: Option<OtherFileDisplay>,
 }
 
 impl UiDisplayModel {
@@ -212,6 +216,19 @@ pub enum UiAction {
     UndoDelete,
     /// × sur le message de retrait : le retrait devient définitif.
     DismissRemoval,
+    /// Relit les jeux installés ; la réponse vient en un ou plusieurs [`UiCommand::Games`].
+    RequestGames,
+    /// Ajoute les jeux choisis dans la liste `list`, tous ou aucun.
+    AddGames {
+        list: u32,
+        games: Vec<GameChoice>,
+        plan_id: String,
+    },
+    /// La réponse au message [`OtherFileDisplay`] de ce numéro.
+    AnswerOtherFile {
+        id: u32,
+        answer: OtherFileAnswer,
+    },
     WindowOpened,
 }
 
@@ -232,6 +249,8 @@ pub enum UiCommand {
     EditorError(String),
     FinishEditorSave,
     RunningApps(Vec<RunningAppDisplay>),
+    /// Un morceau de la liste des jeux installés, à réunir par `GameSearch::receive`.
+    Games(GamesPart),
     PreferencesChanged,
 }
 
@@ -404,6 +423,7 @@ pub fn display(
             .collect(),
         notice,
         removed: None,
+        other_file: None,
     }
 }
 
