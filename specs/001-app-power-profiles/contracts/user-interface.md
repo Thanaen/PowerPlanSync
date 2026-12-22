@@ -212,7 +212,9 @@ dans une boîte de dialogue bloquante :
   **Ouvrir les options d'alimentation**. PowerPlanSync ne réessaie pas seul.
 - **Le plan de retour n'est plus installé** : aucun cycle ne commence et le plan actif ne change
   pas. À l'ouverture d'un logiciel suivi, le message « Le plan de retour n’est plus disponible.
-  Choisissez-en un autre dans Réglages, puis réessayez. » propose **Réessayer**.
+  Choisissez-en un autre dans Réglages, puis réessayez. » propose **Réessayer**. S'il disparaît
+  pendant un cycle, son retour est déjà réservé : à la fermeture, le message demande de choisir un
+  plan dans Windows.
 - **Le retour au plan Utilisation normale a échoué** (en quittant) : actions **Réessayer**,
   **Ouvrir les options d'alimentation** et **Quitter quand même**.
 - **Sur batterie** : « Automatisation en attente · sur batterie, aucun plan ne sera changé ».

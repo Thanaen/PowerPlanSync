@@ -197,7 +197,10 @@ pub enum Error {
     Power(String),
     Storage(String),
     MissingPlan(PlanId),
+    /// Le retour configuré manque, avant tout cycle.
     MissingReturnPlan(PlanId),
+    /// Le retour réservé a disparu pendant le cycle : un autre choix dans **Réglages** n'y change rien.
+    LostReturnPlan(PlanId),
     InvalidConfiguration(String),
     ObservationUncertain,
     ForeignOwner,

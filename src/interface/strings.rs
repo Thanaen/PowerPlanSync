@@ -320,6 +320,7 @@ pub fn error_message(error: &Error) -> String {
         Error::Storage(_) => "La configuration ou le journal ne peut pas être lu ou enregistré. Les fichiers sont conservés. Vérifiez le dossier de données puis réessayez.".into(),
         Error::MissingPlan(_) => "Le plan demandé n’est plus disponible. Choisissez un plan installé.".into(),
         Error::MissingReturnPlan(_) => "Le plan de retour n’est plus disponible. Choisissez-en un autre dans Réglages, puis réessayez.".into(),
+        Error::LostReturnPlan(_) => "Le plan de retour de ce cycle n’est plus disponible. Choisissez un plan dans Windows, puis réessayez.".into(),
         Error::InvalidConfiguration(message) => message.clone(),
         Error::ObservationUncertain => "Ce logiciel ne peut pas être identifié. L’automatisation est suspendue.".into(),
         Error::ForeignOwner => "Le journal appartient à un autre utilisateur. Aucun plan n’a été modifié.".into(),
