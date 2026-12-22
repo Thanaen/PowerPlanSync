@@ -25,8 +25,8 @@ vérification de l'empreinte de l'archive, sont dans
 ## Utiliser l'application
 
 Depuis une construction locale, lancer `target/release/power-plan-sync.exe`, puis suivre « Pour commencer » : **Ajouter un
-logiciel** avec **Parcourir…** ou **Application ouverte** et choisir son plan, **Confirmer le plan
-de retour**, puis **Activer l'automatisation**.
+logiciel** depuis **Jeux installés**, **Applications ouvertes** ou **Parcourir…** et choisir son
+plan, **Confirmer le plan de retour**, puis **Activer l'automatisation**.
 L'application utilise uniquement les plans déjà disponibles sur le PC.
 
 Le premier logiciel suivi de la liste a priorité. Fermer la fenêtre conserve le suivi

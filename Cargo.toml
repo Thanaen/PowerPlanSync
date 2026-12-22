@@ -12,6 +12,8 @@ screenshots = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_wgpu
 [dependencies]
 anyhow = { version = "1", optional = true }
 gpui = { package = "gpui-pre", version = "=0.3.9" }
+# Les extrémités et les angles des traits de GPUI, qu'il ne réexporte pas.
+lyon_tessellation = "1.0"
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.9" }
 image = { version = "0.25", default-features = false, features = ["ico", "png"] }
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -55,6 +57,9 @@ gpui_wgpu = { package = "gpui-pre-wgpu", version = "=0.3.9", optional = true }
 [[bin]]
 name = "screenshots"
 required-features = ["screenshots"]
+
+[build-dependencies]
+embed-resource = "3"
 
 [dev-dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.9", features = ["test-support"] }

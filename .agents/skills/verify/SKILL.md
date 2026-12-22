@@ -31,7 +31,7 @@ $ppsStarted = $ppsProcess.StartTime.ToUniversalTime()
 Write-Output $ppsEvidence
 ```
 
-Le mode démo conserve ses fichiers dans `$ppsData/simulation`. `--data-dir` seul ne simule pas les plans. Aucun essai ne lance Battlefield. La fenêtre prête porte le badge **Démo**, le message **Démonstration** et, sur des données neuves, les étapes **Pour commencer**. **Lancer le logiciel simulé** n'apparaît qu'après **Activer l’automatisation**. Confirmer cette disponibilité par une capture native, pas par un délai fixe.
+Le mode démo conserve ses fichiers dans `$ppsData/simulation`. `--data-dir` seul ne simule pas les plans. Aucun essai ne lance Battlefield. La fenêtre prête porte le badge **Démo**, le message **Démonstration** et, sur des données neuves, les étapes **Pour commencer**. **Lancer les logiciels simulés** n'apparaît qu'après **Activer l’automatisation**. Confirmer cette disponibilité par une capture native, pas par un délai fixe.
 
 ## Doctor
 
@@ -100,7 +100,7 @@ nodeRepl.write(ppsState.accessibility?.tree || 'Arbre indisponible');
 
 Pour un champ éditable observé, utiliser `sky.set_value({window: ppsWindow, element_index: ppsIndex, value: ppsText})`, puis capturer immédiatement l'état. Pour le clavier, utiliser `sky.press_key({window: ppsWindow, key: 'Tab'})`, puis observer le focus. `Return`, `Escape` et `Control_L+a` sont des touches prises en charge. Avec `type_text`, vérifier le focus dans l'observation précédente.
 
-Seuls ces mouvements sont animés, et seulement à la souris : le message de retrait annulable, l'échange de deux lignes après **Monter** ou **Descendre**, l'ouverture de **Ajouter un logiciel**, la coche d'une étape de **Pour commencer** et la pastille des interrupteurs (section Mouvement de `contracts/user-interface.md`). Ils durent au plus 250 ms environ (`src/interface/motion.rs`). Une action au clavier n'est jamais animée, et les fermetures sont instantanées. Si la première capture montre un état transitoire observé, attendre 300 ms puis recapturer. Ce délai ne prouve pas la disponibilité. La capture suivante doit montrer le contrôle attendu avant son activation.
+Seuls ces mouvements sont animés, et seulement à la souris : le message de retrait annulable, l'échange de deux lignes après **Monter** ou **Descendre**, l'ouverture de **Ajouter un logiciel**, la coche d'une étape de **Pour commencer** et la pastille des interrupteurs. S'y ajoute, sans geste, l'ouverture de la déviation du schéma quand un logiciel suivi s'ouvre ; un geste, une pause ou un réglage changé dans les deux secondes précédentes la rend instantanée (section Mouvement de `contracts/user-interface.md`). Ils durent au plus 250 ms environ (`src/interface/motion.rs`). Une action au clavier n'est jamais animée, et les fermetures sont instantanées. Si la première capture montre un état transitoire observé, attendre 300 ms puis recapturer. Ce délai ne prouve pas la disponibilité. La capture suivante doit montrer le contrôle attendu avant son activation.
 
 Sans le plugin Computer Use, par exemple sous Claude Code, piloter avec `agent-desktop` (lire `agent-desktop skills get desktop` puis `platform`) et les scripts du dépôt, sans autre client UI Automation :
 
@@ -144,7 +144,7 @@ Le rapport `result.md` liste les fonctionnalités et leurs entrées réellement 
 
 ## Cleanup
 
-Utiliser **Quitter** en bas de la barre latérale (Ctrl+Q) ou **Quitter PowerPlanSync** dans le menu de l'icône. **Fermer** dans la barre de titre arrête seulement le processus de fenêtre et laisse le suivi actif. Vérifier la sortie des deux processus, suivi et fenêtre, puis le plan Windows après sortie. Sur retour échoué, conserver le journal et suivre le parcours de reprise. Ne pas assimiler **Quitter quand même** à une restauration réussie.
+Utiliser **Quitter** à droite de la barre d'état, en bas de la fenêtre (Ctrl+Q), ou **Quitter PowerPlanSync** dans le menu de l'icône. **Fermer** dans la barre de titre arrête seulement le processus de fenêtre et laisse le suivi actif. Vérifier la sortie des deux processus, suivi et fenêtre, puis le plan Windows après sortie. Sur retour échoué, conserver le journal et suivre le parcours de reprise. Ne pas assimiler **Quitter quand même** à une restauration réussie.
 
 Si la démo créée par cet essai est bloquée, relever les preuves, revérifier PID, parent, chemin et heure de création, puis arrêter seulement ces PID : le processus de fenêtre, puis le processus de suivi. Ne pas utiliser un arrêt par nom. Un processus réel ayant un cycle n'est pas un processus démo à tuer pour gagner du temps.
 

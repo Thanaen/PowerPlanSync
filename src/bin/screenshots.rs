@@ -24,7 +24,7 @@ mod shots {
     use std::time::Duration;
 
     use gpui::{
-        AnyWindowHandle, AppContext as _, Context, Entity, HeadlessAppContext, IntoElement,
+        AnyWindowHandle, App, AppContext as _, Context, Entity, HeadlessAppContext, IntoElement,
         Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
         PlatformInput, Render, Styled, Window, WindowAppearance, div, point, px, size,
     };
@@ -33,12 +33,13 @@ mod shots {
         AppRule, Configuration, Cycle, Error, ExecutablePath, PlanId, PowerPlan, RuleId, Status,
         ViewState,
     };
+    use power_plan_sync::game_list::{GameDisplay, GameSearch, GamesPart, Listing, demo_catalogue};
     use power_plan_sync::interface::assets::Assets;
     use power_plan_sync::interface::first_launch::note_validating_input;
     use power_plan_sync::interface::help_page::HelpPage;
-    use power_plan_sync::interface::rule_dialog::{RuleDialog, RuleDialogMode};
+    use power_plan_sync::interface::rule_dialog::{AddTab, RuleDialog, RuleDialogMode};
     use power_plan_sync::interface::settings_page::SettingsPage;
-    use power_plan_sync::interface::software_page::SoftwarePage;
+    use power_plan_sync::interface::software_page::{OtherFileBar, SoftwarePage};
     use power_plan_sync::interface::strings;
     use power_plan_sync::interface::text_input::TextInput;
     use power_plan_sync::interface::theme::{
@@ -48,18 +49,25 @@ mod shots {
         self, Button, ButtonStyle, Message, MessageKind, Select, SelectOption, Switch,
     };
     use power_plan_sync::interface::window::{MainWindow, Page};
+    use power_plan_sync::other_file::OtherFileDisplay;
     use power_plan_sync::presentation::{
-        Badge, Notice, RunningAppDisplay, UiDisplayModel, after_failed_quit, display,
+        BALANCED, Badge, HIGH_PERFORMANCE, Notice, POWER_SAVER, PlanMark, PlanTint,
+        RunningAppDisplay, ULTIMATE_PERFORMANCE, UiDisplayModel, after_failed_quit, display,
         settings_unreadable, without_control,
     };
 
-    fn rule(id: u64, label: &str, path: &str, plan: u128, enabled: bool) -> AppRule {
+    fn executable(path: &str) -> ExecutablePath {
+        ExecutablePath(path.encode_utf16().collect())
+    }
+
+    fn rule(id: u64, label: &str, path: &str, plan: PlanId, enabled: bool) -> AppRule {
         AppRule {
             id: RuleId(id),
             label: label.into(),
-            executable: ExecutablePath(path.encode_utf16().collect()),
-            plan: PlanId(plan),
+            executable: executable(path),
+            plan,
             enabled,
+            alternatives: vec![],
         }
     }
 
@@ -72,45 +80,45 @@ mod shots {
                         1,
                         "Battlefield 6",
                         r"C:\Jeux\EA\Battlefield 6\bf6.exe",
-                        2,
+                        HIGH_PERFORMANCE,
                         true,
                     ),
                     rule(
                         2,
                         "Blender",
                         r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe",
-                        3,
+                        ULTIMATE_PERFORMANCE,
                         true,
                     ),
                     rule(
                         3,
                         "Hollow Bloom",
                         r"D:\Jeux\Steam\Hollow Bloom\HollowBloom.exe",
-                        2,
+                        HIGH_PERFORMANCE,
                         false,
                     ),
                 ],
-                return_plan: Some(PlanId(1)),
+                return_plan: Some(BALANCED),
                 automation_enabled: true,
                 ..Default::default()
             },
             plans: [
-                (1, "Utilisation normale"),
-                (2, "Haute performance"),
-                (3, "Performances optimales"),
+                (BALANCED, "Utilisation normale"),
+                (HIGH_PERFORMANCE, "Haute performance"),
+                (ULTIMATE_PERFORMANCE, "Performances optimales"),
             ]
             .map(|(id, name)| PowerPlan {
-                id: PlanId(id),
+                id,
                 name: name.into(),
             })
             .to_vec(),
-            observed_plan: Some(PlanId(2)),
+            observed_plan: Some(HIGH_PERFORMANCE),
             status: Status::Active,
             cycle: Some(Cycle {
                 id: 1,
-                initial: PlanId(1),
-                return_plan: PlanId(1),
-                last_confirmed: PlanId(2),
+                initial: BALANCED,
+                return_plan: BALANCED,
+                last_confirmed: HIGH_PERFORMANCE,
                 winner: RuleId(1),
                 acquired: true,
             }),
@@ -126,26 +134,49 @@ mod shots {
     fn reserved_return() -> ViewState {
         let mut view = active();
         view.plans.push(PowerPlan {
-            id: PlanId(4),
+            id: POWER_SAVER,
             name: "Économies d'énergie".into(),
         });
-        view.configuration.return_plan = Some(PlanId(4));
+        view.configuration.return_plan = Some(POWER_SAVER);
         view
     }
 
     fn demo() -> ViewState {
-        let mut view = active();
+        let mut view = waiting();
         view.configuration.rules = vec![rule(
             1,
             "Logiciel simulé",
             r"C:\Outils\PowerPlanSync\temoin.exe",
-            2,
+            HIGH_PERFORMANCE,
             true,
         )];
-        view.observed_plan = Some(PlanId(1));
+        view
+    }
+
+    fn waiting() -> ViewState {
+        let mut view = active();
+        view.observed_plan = Some(BALANCED);
         view.status = Status::Idle;
         view.cycle = None;
         view.open_rules = Vec::new();
+        view
+    }
+
+    /// En attente, avec un autre plan que le plan de retour.
+    fn waiting_aside() -> ViewState {
+        ViewState {
+            observed_plan: Some(ULTIMATE_PERFORMANCE),
+            ..waiting()
+        }
+    }
+
+    /// Un seul logiciel ouvert, des noms qui ne tiennent pas.
+    fn long_names() -> ViewState {
+        let mut view = active();
+        view.configuration.rules[0].label =
+            "Microsoft Flight Simulator 2024 : édition anniversaire".into();
+        view.plans[1].name = "Haute performance pour les simulateurs de vol".into();
+        view.plans[0].name = "Utilisation normale des jours de semaine".into();
         view
     }
 
@@ -154,7 +185,7 @@ mod shots {
         view.configuration.paused = true;
         view.status = Status::Paused;
         view.cycle = None;
-        view.observed_plan = Some(PlanId(1));
+        view.observed_plan = Some(BALANCED);
         view
     }
 
@@ -162,7 +193,7 @@ mod shots {
         let mut view = active();
         view.status = Status::Idle;
         view.cycle = None;
-        view.observed_plan = Some(PlanId(1));
+        view.observed_plan = Some(BALANCED);
         view.power_source = PowerSource::Battery;
         view.open_rules = vec![RuleId(1)];
         view
@@ -173,10 +204,10 @@ mod shots {
     fn external() -> ViewState {
         let mut view = active();
         view.plans.push(PowerPlan {
-            id: PlanId(4),
+            id: POWER_SAVER,
             name: "Économies d’énergie".into(),
         });
-        view.observed_plan = Some(PlanId(4));
+        view.observed_plan = Some(POWER_SAVER);
         view.status = Status::ManualOverride;
         view
     }
@@ -184,10 +215,10 @@ mod shots {
     /// Windows garde Utilisation normale au lieu de Haute performance pour Battlefield 6.
     fn refused() -> ViewState {
         let mut view = active();
-        view.observed_plan = Some(PlanId(1));
+        view.observed_plan = Some(BALANCED);
         view.status = Status::Blocked(Error::Power("refus".into()));
         if let Some(cycle) = &mut view.cycle {
-            cycle.last_confirmed = PlanId(1);
+            cycle.last_confirmed = BALANCED;
         }
         view
     }
@@ -221,7 +252,7 @@ mod shots {
     fn unreadable() -> UiDisplayModel {
         let view = ViewState {
             configuration: Default::default(),
-            observed_plan: Some(PlanId(1)),
+            observed_plan: Some(BALANCED),
             status: Status::Blocked(Error::InvalidConfiguration("illisible".into())),
             cycle: None,
             open_rules: vec![],
@@ -234,17 +265,16 @@ mod shots {
 
     /// « Pour commencer » : rien d'ajouté, avec ou sans le plan normal, puis prêt à activer.
     fn first_launch(normal_plan: bool, ready: bool) -> ViewState {
-        let normal = PlanId(0x381b4222_f694_41f0_9685_ff5bb260df2e);
         let mut view = active();
         let first = if normal_plan {
-            (normal, "Utilisation normale")
+            (BALANCED, "Utilisation normale")
         } else {
-            (PlanId(4), "Équilibré")
+            (PlanId(0xcafe), "Équilibré")
         };
         view.plans = [
             first,
-            (PlanId(2), "Haute performance"),
-            (PlanId(3), "Performances optimales"),
+            (HIGH_PERFORMANCE, "Haute performance"),
+            (ULTIMATE_PERFORMANCE, "Performances optimales"),
         ]
         .map(|(id, name)| PowerPlan {
             id,
@@ -253,7 +283,7 @@ mod shots {
         .to_vec();
         view.observed_plan = Some(first.0);
         view.configuration.automation_enabled = false;
-        view.configuration.return_plan = ready.then_some(normal);
+        view.configuration.return_plan = ready.then_some(BALANCED);
         view.configuration.rules.truncate(if ready { 1 } else { 0 });
         view.status = if ready {
             Status::Idle
@@ -270,7 +300,7 @@ mod shots {
     fn unavailable() -> UiDisplayModel {
         let view = ViewState {
             configuration: Default::default(),
-            observed_plan: Some(PlanId(2)),
+            observed_plan: Some(HIGH_PERFORMANCE),
             status: Status::Blocked(Error::InvalidConfiguration(strings::CONTROL_HELD.into())),
             cycle: None,
             open_rules: vec![],
@@ -316,10 +346,62 @@ mod shots {
         Dialog(DialogCase),
     }
 
+    /// La recherche terminée des jeux fictifs, dont Hollow Bloom est déjà suivi si `rules` le dit.
+    fn found_games(rules: &[AppRule]) -> GameSearch {
+        let listing = Listing::new(demo_catalogue().games, |path| {
+            Some(executable(path.to_str()?))
+        });
+        received(listing.display(rules))
+    }
+
+    fn received(games: Vec<GameDisplay>) -> GameSearch {
+        let mut search = GameSearch::default();
+        search.receive(GamesPart {
+            list: 1,
+            games,
+            last: true,
+        });
+        search
+    }
+
+    /// Un jeu suivi a ouvert son autre fichier.
+    fn other_file() -> UiDisplayModel {
+        let mut model = display(&waiting(), false, false, None);
+        model.other_file = Some(OtherFileDisplay {
+            id: 1,
+            label: "Hollow Bloom".into(),
+            followed: "HollowBloom.exe".into(),
+            opened: "HollowBloom_dx11.exe".into(),
+            plan_unchanged: true,
+        });
+        model
+    }
+
+    fn software_page(model: &UiDisplayModel, cx: &mut App) -> Entity<SoftwarePage> {
+        let games = cx.new(|_| found_games(&[]));
+        cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}).with_games(games))
+    }
+
+    fn show_software(
+        main: &mut MainWindow,
+        page: Entity<SoftwarePage>,
+        cx: &mut Context<MainWindow>,
+    ) {
+        main.set_page_view(Page::Software, page.clone().into(), cx);
+        let bar = cx.new(|cx| OtherFileBar::new(page, cx));
+        main.set_software_bar(bar.into(), cx);
+    }
+
     /// Les dialogues de T059 sur la page **Logiciels**, dans l'état de leur maquette.
     #[derive(Clone, Copy)]
     enum DialogCase {
-        /// **Application ouverte** : Battlefield 6 choisi, une application inaccessible.
+        /// Trois jeux choisis, dont un avec un de ses deux fichiers.
+        Games,
+        /// La liste des fichiers d'un jeu coché, ouverte.
+        GamesFile,
+        GamesSearching,
+        NoGames,
+        /// **Applications ouvertes** : Battlefield 6 choisi, une application inaccessible.
         Add,
         /// Rien de choisi puis Entrée : chaque champ dit quoi corriger.
         AddInvalid,
@@ -335,13 +417,44 @@ mod shots {
         cx: &mut Context<RuleDialog>,
     ) -> RuleDialog {
         let mode = match case {
-            DialogCase::Add | DialogCase::AddInvalid => RuleDialogMode::Add,
+            DialogCase::Add | DialogCase::AddInvalid => RuleDialogMode::Add(AddTab::Applications),
+            DialogCase::Games
+            | DialogCase::GamesFile
+            | DialogCase::GamesSearching
+            | DialogCase::NoGames => RuleDialogMode::Add(AddTab::Games),
             DialogCase::EditMissing => RuleDialogMode::Edit {
-                rule: model.rules[2].clone(),
+                rule: Box::new(model.rules[2].clone()),
                 missing: true,
             },
         };
-        let mut dialog = RuleDialog::new(mode, model, animate, |_, _| {}, window, cx);
+        let search = match case {
+            DialogCase::GamesSearching => GameSearch::default(),
+            DialogCase::NoGames => received(vec![]),
+            _ => found_games(&[rule(
+                1,
+                "Hollow Bloom",
+                r"D:\Jeux\Steam\steamapps\common\Hollow Bloom\HollowBloom.exe",
+                HIGH_PERFORMANCE,
+                true,
+            )]),
+        };
+        let search = cx.new(|_| search);
+        let results = search.clone();
+        let mut dialog = RuleDialog::new(mode, model, search, animate, |_, _| {}, window, cx);
+        if !matches!(case, DialogCase::GamesSearching) {
+            results.update(cx, |search, cx| {
+                search.searching = false;
+                cx.notify();
+            });
+        }
+        let toggle = |dialog: &mut RuleDialog, games: &[usize], cx: &mut Context<RuleDialog>| {
+            dialog.games().clone().update(cx, |tab, cx| {
+                for game in games {
+                    tab.toggle(*game, cx);
+                }
+            });
+            dialog.select_plan(1, cx);
+        };
         match case {
             DialogCase::Add => {
                 let bf6 = r"C:\Jeux\EA\Battlefield 6\bf6.exe";
@@ -357,14 +470,25 @@ mod shots {
                     cx,
                 );
                 dialog.choose(0, cx);
-                dialog.set_executable(bf6.into(), "Battlefield 6".into(), cx);
+                dialog.show_file(bf6.into(), "Battlefield 6".into(), cx);
                 dialog.select_plan(1, cx);
             }
             DialogCase::AddInvalid => {
                 dialog.set_running_apps(Vec::new(), cx);
                 dialog.confirm(window, cx);
             }
-            DialogCase::EditMissing => {}
+            DialogCase::Games => {
+                toggle(&mut dialog, &[0, 1, 5], cx);
+                dialog
+                    .games()
+                    .clone()
+                    .update(cx, |tab, cx| tab.choose_file(1, 0, cx));
+            }
+            DialogCase::GamesFile => {
+                toggle(&mut dialog, &[0, 1, 5], cx);
+                dialog.games().clone().update(cx, |tab, _| tab.open_menu(1));
+            }
+            DialogCase::GamesSearching | DialogCase::NoGames | DialogCase::EditMissing => {}
         }
         dialog
     }
@@ -380,12 +504,16 @@ mod shots {
         fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
             let options = || {
                 [
-                    "Utilisation normale",
-                    "Haute performance",
-                    "Performances optimales",
+                    ("Utilisation normale", PlanTint::Normal),
+                    ("Haute performance", PlanTint::High),
+                    ("Performances optimales", PlanTint::Ultimate),
                 ]
-                .map(|label| SelectOption {
+                .map(|(label, tint)| SelectOption {
                     label: label.into(),
+                    mark: Some(PlanMark {
+                        tint,
+                        initials: label[..1].into(),
+                    }),
                 })
                 .to_vec()
             };
@@ -416,10 +544,14 @@ mod shots {
     impl Render for Gallery {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let theme = Theme::of(window, cx);
+            let mark = PlanMark {
+                tint: PlanTint::High,
+                initials: "H".into(),
+            };
             let row = || div().flex().flex_wrap().items_center().gap(px(12.));
             div()
                 .size_full()
-                .bg(theme.editor)
+                .bg(theme.background)
                 .font_family(theme::FONT_FAMILY)
                 .text_color(theme.text)
                 .p(px(24.))
@@ -429,21 +561,21 @@ mod shots {
                 .child(
                     row()
                         .child(
-                            Button::new("add", "Ajouter un logiciel", ButtonStyle::Tinted)
+                            Button::new("add", "Ajouter un logiciel", ButtonStyle::Primary)
                                 .icon("plus")
                                 .keys(["Ctrl", "N"])
-                                .backdrop(theme.editor),
+                                .backdrop(theme.background),
                         )
                         .child(
                             Button::new("pause", "Mettre en pause", ButtonStyle::Subtle)
                                 .icon("pause")
                                 .keys(["Ctrl", "Alt", "P"])
-                                .backdrop(theme.editor),
+                                .backdrop(theme.background),
                         )
-                        .child(Button::new("browse", "Parcourir…", ButtonStyle::Filled))
+                        .child(Button::new("browse", "Parcourir…", ButtonStyle::Chosen))
                         .child(Button::new("confirm", "Confirmer", ButtonStyle::Outlined))
                         .child(
-                            Button::new("off", "Activer l’automatisation", ButtonStyle::Tinted)
+                            Button::new("off", "Activer l’automatisation", ButtonStyle::Primary)
                                 .disabled(true),
                         )
                         .child(Button::icon_only("edit", "pencil", "Modifier")),
@@ -452,10 +584,10 @@ mod shots {
                     row()
                         .child(Switch::new("on", "Suivre Blender", true))
                         .child(Switch::new("off-switch", "Suivre Hollow Bloom", false))
-                        .child(widgets::badge(Badge::Applied, &theme))
-                        .child(widgets::badge(Badge::Open, &theme))
-                        .child(widgets::badge(Badge::Suspended, &theme))
-                        .child(widgets::badge(Badge::Refused, &theme))
+                        .child(widgets::badge(Badge::Applied, Some(&mark), &theme))
+                        .child(widgets::badge(Badge::Open, Some(&mark), &theme))
+                        .child(widgets::badge(Badge::Suspended, Some(&mark), &theme))
+                        .child(widgets::badge(Badge::Refused, Some(&mark), &theme))
                         .child(widgets::keys(["Ctrl", "Z"], &theme)),
                 )
                 .child(row().child(self.select.clone()).child(self.invalid.clone()))
@@ -545,12 +677,12 @@ mod shots {
     fn motion(cx: &mut HeadlessAppContext, output: &Path) -> anyhow::Result<()> {
         cx.update(|cx| cx.set_global(ForcedAppearance(WindowAppearance::Dark)));
         let main_window = |cx: &mut HeadlessAppContext, model: UiDisplayModel| {
-            let page = cx.update(|cx| cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {})));
+            let page = cx.update(|cx| software_page(&model, cx));
             let shown = page.clone();
-            let window = cx.open_window(size(px(880.), px(620.)), move |window, cx| {
+            let window = cx.open_window(size(px(960.), px(660.)), move |window, cx| {
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model, window, cx);
-                    main.set_page_view(Page::Software, shown.into(), cx);
+                    show_software(&mut main, shown, cx);
                     main
                 })
             })?;
@@ -581,6 +713,11 @@ mod shots {
         set_model(cx, &page, display(&followed, false, false, None));
         capture_motion(cx, window, output, "switch", Duration::from_millis(70))?;
 
+        // À mi-course, la station est à 60 % de son trajet.
+        let (page, window) = main_window(cx, display(&waiting(), false, false, None))?;
+        set_model(cx, &page, display(&active(), false, false, None));
+        capture_motion(cx, window, output, "route", Duration::from_millis(125))?;
+
         let mut pending = first_launch(true, true);
         pending.configuration.return_plan = None;
         let (page, window) = main_window(cx, display(&pending, false, false, None))?;
@@ -599,13 +736,13 @@ mod shots {
         )?;
 
         let model = display(&active(), false, false, None);
-        let window = cx.open_window(size(px(880.), px(620.)), |window, cx| {
-            let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+        let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
+            let page = software_page(&model, cx);
             let dialog = cx.new(|cx| dialog(DialogCase::Add, &model, true, window, cx));
             cx.new(|cx| {
                 let mut main = MainWindow::new(model.clone(), window, cx);
-                main.set_page_view(Page::Software, page.into(), cx);
-                main.set_dialog(Some(dialog.into()), cx);
+                show_software(&mut main, page, cx);
+                main.set_dialog(dialog, cx);
                 main
             })
         })?;
@@ -618,8 +755,8 @@ mod shots {
         )
     }
 
-    /// **Commandes**, les trois pages, **Quitter**, **Ajouter un logiciel** et **Mettre en pause**.
-    const TABS_TO_FIRST_ROW: usize = 8;
+    /// Les trois onglets, **Commandes**, **Ajouter un logiciel** et **Mettre en pause**.
+    const TABS_TO_FIRST_ROW: usize = 7;
 
     pub fn run() -> anyhow::Result<()> {
         let output = PathBuf::from(std::env::args().nth(1).unwrap_or("out".into()));
@@ -646,15 +783,15 @@ mod shots {
             (
                 "main-dark",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&active(), false, false, None),
             ),
             (
                 "main-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&active(), false, false, None),
             ),
             (
@@ -665,45 +802,122 @@ mod shots {
                 display(&active(), false, false, None),
             ),
             (
+                "waiting",
+                WindowAppearance::Light,
+                960.,
+                660.,
+                display(&waiting(), false, false, None),
+            ),
+            (
+                "waiting-dark",
+                WindowAppearance::Dark,
+                960.,
+                660.,
+                display(&waiting(), false, false, None),
+            ),
+            (
+                "waiting-aside",
+                WindowAppearance::Light,
+                960.,
+                660.,
+                display(&waiting_aside(), false, false, None),
+            ),
+            (
+                "waiting-narrow",
+                WindowAppearance::Light,
+                420.,
+                760.,
+                display(&waiting(), false, false, None),
+            ),
+            (
+                "external-narrow",
+                WindowAppearance::Light,
+                420.,
+                900.,
+                display(&external(), false, false, None),
+            ),
+            (
+                "refused-narrow",
+                WindowAppearance::Dark,
+                420.,
+                900.,
+                display(&refused(), false, false, None),
+            ),
+            (
+                "external-light",
+                WindowAppearance::Light,
+                960.,
+                660.,
+                display(&external(), false, false, None),
+            ),
+            (
+                "long-names",
+                WindowAppearance::Light,
+                960.,
+                660.,
+                display(&long_names(), false, false, None),
+            ),
+            (
+                "long-names-narrow",
+                WindowAppearance::Light,
+                420.,
+                900.,
+                display(&long_names(), false, false, None),
+            ),
+            (
+                "minimum-wide",
+                WindowAppearance::Light,
+                840.,
+                660.,
+                display(&active(), false, false, None),
+            ),
+            (
+                "maximized",
+                WindowAppearance::Light,
+                1600.,
+                900.,
+                display(&active(), false, false, None),
+            ),
+            (
                 "paused",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&paused(), false, false, None),
             ),
             (
                 "battery",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&battery(), false, false, None),
             ),
             (
                 "first-launch",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&first_launch(true, false), false, false, None),
             ),
             (
                 "first-launch-missing",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&first_launch(false, false), false, false, None),
             ),
             (
                 "first-launch-ready",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&first_launch(true, true), false, false, None),
             ),
             (
                 "first-launch-unfollowed",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(
                     &{
                         let mut view = first_launch(true, true);
@@ -718,9 +932,30 @@ mod shots {
             (
                 "first-launch-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&first_launch(true, false), false, false, None),
+            ),
+            (
+                "other-file",
+                WindowAppearance::Light,
+                960.,
+                660.,
+                other_file(),
+            ),
+            (
+                "other-file-narrow",
+                WindowAppearance::Dark,
+                420.,
+                760.,
+                other_file(),
+            ),
+            (
+                "other-file-minimum",
+                WindowAppearance::Light,
+                360.,
+                420.,
+                other_file(),
             ),
             (
                 "first-launch-narrow",
@@ -732,29 +967,29 @@ mod shots {
             (
                 "external",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&external(), false, false, None),
             ),
             (
                 "refused",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&refused(), false, false, None),
             ),
             (
                 "refused-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&refused(), false, false, None),
             ),
             (
                 "quit-failed",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 quit_failed(),
             ),
             (
@@ -767,23 +1002,23 @@ mod shots {
             (
                 "demo",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&demo(), true, false, None),
             ),
             (
                 "demo-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 display(&demo(), true, false, None),
             ),
-            ("removed", WindowAppearance::Dark, 880., 620., removed()),
+            ("removed", WindowAppearance::Dark, 960., 660., removed()),
             (
                 "removed-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 removed(),
             ),
             (
@@ -796,46 +1031,46 @@ mod shots {
             (
                 "removed-last",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 removed_last(),
             ),
             (
                 "settings-unreadable",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 unreadable(),
             ),
             (
                 "settings-unreadable-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 unreadable(),
             ),
             (
                 "unavailable-dark",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 unavailable(),
             ),
             (
                 "unavailable-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 unavailable(),
             ),
         ];
         for (name, appearance, width, height, model) in cases {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     main
                 })
             })?;
@@ -847,11 +1082,11 @@ mod shots {
         ] {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = display(&active(), false, false, None);
-            let window = cx.open_window(size(px(880.), px(620.)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+            let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
+                let page = software_page(&model, cx);
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     main
                 })
             })?;
@@ -874,22 +1109,22 @@ mod shots {
             (
                 "settings",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 shown(reserved_return()),
             ),
             (
                 "settings-light",
                 WindowAppearance::Light,
-                880.,
-                620.,
+                960.,
+                660.,
                 shown(reserved_return()),
             ),
             (
                 "settings-idle",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 shown(paused()),
             ),
             (
@@ -902,8 +1137,8 @@ mod shots {
             (
                 "settings-refused",
                 WindowAppearance::Dark,
-                880.,
-                700.,
+                960.,
+                760.,
                 refused.clone(),
             ),
             (
@@ -916,8 +1151,8 @@ mod shots {
             (
                 "settings-read-only",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 unavailable(),
             ),
             (
@@ -930,8 +1165,8 @@ mod shots {
             (
                 "settings-read-only-unreadable",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 unreadable(),
             ),
         ];
@@ -949,8 +1184,8 @@ mod shots {
             capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
         }
         let help = [
-            ("help", WindowAppearance::Dark, 880., 620.),
-            ("help-light", WindowAppearance::Light, 880., 620.),
+            ("help", WindowAppearance::Dark, 960., 660.),
+            ("help-light", WindowAppearance::Light, 960., 660.),
             ("help-narrow", WindowAppearance::Dark, 420., 1100.),
         ];
         for (name, appearance, width, height) in help {
@@ -968,14 +1203,14 @@ mod shots {
             capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
         }
         let palettes = [
-            ("palette", WindowAppearance::Dark, 880., 620., ""),
-            ("palette-light", WindowAppearance::Light, 880., 620., ""),
-            ("palette-filtered", WindowAppearance::Dark, 880., 620., "ou"),
+            ("palette", WindowAppearance::Dark, 960., 660., ""),
+            ("palette-light", WindowAppearance::Light, 960., 660., ""),
+            ("palette-filtered", WindowAppearance::Dark, 960., 660., "ou"),
             (
                 "palette-no-match",
                 WindowAppearance::Dark,
-                880.,
-                620.,
+                960.,
+                660.,
                 "blender",
             ),
             ("palette-narrow", WindowAppearance::Dark, 420., 760., ""),
@@ -984,10 +1219,10 @@ mod shots {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = shown(active());
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     main
                 })
             })?;
@@ -1007,51 +1242,59 @@ mod shots {
             view.status = Status::Unconfigured;
             view.cycle = None;
             view.open_rules.clear();
-            view.observed_plan = Some(PlanId(1));
+            view.observed_plan = Some(BALANCED);
             display(&view, false, false, None)
         };
+        let games = display(&waiting(), false, false, None);
+        let (dark, light) = (WindowAppearance::Dark, WindowAppearance::Light);
+        let (wide, narrow) = ((960., 660.), (420., 760.));
         let dialogs = [
+            ("add-games", dark, wide, DialogCase::Games, &games),
+            ("add-games-light", light, wide, DialogCase::Games, &games),
+            ("add-games-file", light, wide, DialogCase::GamesFile, &games),
             (
-                "add-rule",
-                WindowAppearance::Dark,
-                DialogCase::Add,
-                empty.clone(),
+                "add-games-searching",
+                light,
+                wide,
+                DialogCase::GamesSearching,
+                &games,
             ),
-            (
-                "add-rule-light",
-                WindowAppearance::Light,
-                DialogCase::Add,
-                empty.clone(),
-            ),
+            ("add-games-none", light, wide, DialogCase::NoGames, &games),
+            ("add-games-narrow", light, narrow, DialogCase::Games, &games),
+            ("add-rule", dark, wide, DialogCase::Add, &empty),
+            ("add-rule-light", light, wide, DialogCase::Add, &empty),
+            ("add-rule-narrow", light, narrow, DialogCase::Add, &empty),
             (
                 "add-rule-invalid",
-                WindowAppearance::Dark,
+                dark,
+                wide,
                 DialogCase::AddInvalid,
-                empty,
+                &empty,
             ),
             (
                 "edit-rule",
-                WindowAppearance::Dark,
+                dark,
+                wide,
                 DialogCase::EditMissing,
-                display(&active(), false, false, None),
+                &shown(active()),
             ),
         ];
-        for (name, appearance, case, model) in dialogs {
+        for (name, appearance, (width, height), case, model) in dialogs {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
-            let window = cx.open_window(size(px(880.), px(620.)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
-                let dialog = cx.new(|cx| dialog(case, &model, false, window, cx));
+            let window = cx.open_window(size(px(width), px(height)), |window, cx| {
+                let page = software_page(model, cx);
+                let dialog = cx.new(|cx| dialog(case, model, false, window, cx));
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
-                    main.set_dialog(Some(dialog.into()), cx);
+                    show_software(&mut main, page, cx);
+                    main.set_dialog(dialog, cx);
                     main
                 })
             })?;
             capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
         }
         let shot =
-            |name, contrast, text, view, model| (name, contrast, text, (880., 620.), view, model);
+            |name, contrast, text, view, model| (name, contrast, text, (960., 660.), view, model);
         let night = Some(NIGHT_SKY);
         let accessibility = [
             shot("text-125", None, 125, View::Software, shown(active())),
@@ -1114,8 +1357,22 @@ mod shots {
                 "text-200-add-rule-plan",
                 None,
                 200,
-                (880., 1500.),
+                (960., 1500.),
                 View::Dialog(DialogCase::Add),
+                shown(active()),
+            ),
+            shot(
+                "text-200-add-games",
+                None,
+                200,
+                View::Dialog(DialogCase::Games),
+                shown(active()),
+            ),
+            shot(
+                "contrast-add-games",
+                night,
+                100,
+                View::Dialog(DialogCase::GamesFile),
                 shown(active()),
             ),
             shot("contrast-dark", night, 100, View::Software, shown(active())),
@@ -1163,7 +1420,7 @@ mod shots {
                 cx.set_global(TextScale::from_percent(text));
             });
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 let help = matches!(view, View::Help).then(|| cx.new(|_| HelpPage::new(|_, _| {})));
                 let settings = matches!(view, View::Settings)
                     .then(|| cx.new(|cx| SettingsPage::new(model.clone(), |_, _| {}, window, cx)));
@@ -1175,7 +1432,7 @@ mod shots {
                 };
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     if let Some(settings) = settings {
                         main.set_page_view(Page::Settings, settings.into(), cx);
                         main.show_page(Page::Settings, cx);
@@ -1184,7 +1441,9 @@ mod shots {
                         main.set_page_view(Page::Help, help.into(), cx);
                         main.show_page(Page::Help, cx);
                     }
-                    main.set_dialog(dialog.map(Into::into), cx);
+                    if let Some(dialog) = dialog {
+                        main.set_dialog(dialog, cx);
+                    }
                     main
                 })
             })?;
@@ -1202,7 +1461,7 @@ mod shots {
             ("widgets-light", WindowAppearance::Light),
         ] {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
-            let window = cx.open_window(size(px(880.), px(520.)), |window, cx| {
+            let window = cx.open_window(size(px(960.), px(560.)), |window, cx| {
                 cx.new(|cx| Gallery::new(window, cx))
             })?;
             capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;

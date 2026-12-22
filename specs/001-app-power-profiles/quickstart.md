@@ -45,6 +45,8 @@ cargo run --locked --release -- --demo --data-dir .audit/demo-data
 ```
 
 Ajouter une règle, choisir le retour, activer le suivi, simuler un lancement et une fermeture.
+La démonstration simule trois plans et deux logiciels : **Lancer les logiciels simulés** montre
+aussi l'étape « Ensuite » du schéma.
 Vérifier les noms et les explications affichés. Le mode demo ne doit écrire aucun plan réel.
 Fermer la fenêtre puis la rouvrir depuis la notification.
 
@@ -54,16 +56,36 @@ une fenêtre de faible hauteur et un déplacement entre écrans de DPI différen
 Conserver les captures, l'arbre inspecté et les résultats dans `evidence/accessibility/`, et ceux
 de l'interface GPUI dans `evidence/accessibility/gpui/`.
 
-Pour l'interface GPUI, comparer chaque écran aux captures de [design/aiguillage](design/aiguillage),
-ou de [design/ecrans](design/ecrans) tant que la phase 16 n'est pas faite, et vérifier le [contrat d'interface](contracts/user-interface.md). Vérifier aussi le mouvement :
+Pour l'interface GPUI, comparer chaque écran aux captures de [design/aiguillage](design/aiguillage)
+et vérifier le [contrat d'interface](contracts/user-interface.md). Vérifier aussi le mouvement :
 
 1. Les transitions du contrat s'animent à la souris, jamais au clavier. La déviation, elle, s'ouvre au
-   lancement d'un logiciel suivi (phase 16).
+   lancement d'un logiciel suivi, même sans geste.
 2. En build debug, `POWERPLANSYNC_MOTION_SLOWDOWN=4` ralentit chaque animation quatre fois pour
    la juger au ressenti face aux images de [design/mouvement](design/mouvement), par exemple avec
    `$env:POWERPLANSYNC_MOTION_SLOWDOWN=4; cargo run --locked -- --demo` (sans `--release`).
 3. Avec « Effets d'animation » désactivé dans Windows, l'état final s'affiche directement, y
    compris après un changement du réglage pendant que l'application est ouverte.
+
+## Vérifier les jeux installés
+
+Ne lancer aucun jeu. Compter d'abord les jeux de ce PC, sans afficher leur nom :
+
+```powershell
+cargo test --release --locked --lib windows::launchers -- --ignored --nocapture
+```
+
+1. Comparer les nombres à ceux de chaque lanceur installé. Noter « non exécuté » pour un lanceur absent.
+2. En démo, ajouter plusieurs jeux au clavier, dont un avec **Choisir le fichier**.
+3. Dans une séance où les bascules sont autorisées, lancer sans `--demo`, avec un `--data-dir` isolé
+   et l'automatisation activée : la démo n'observe aucun processus réel. Relever le plan initial.
+   Ouvrir un `demo_target` déclaré comme autre fichier d'une règle, attendre dix secondes, puis
+   vérifier **Garder** et **Remplacer** dans deux essais. Le plan ne doit pas changer avant
+   **Remplacer**. Restaurer le plan initial dans un bloc de nettoyage et vérifier la restauration.
+4. Mesurer la mémoire fenêtre ouverte avec la liste affichée, puis fenêtre fermée.
+
+Conserver les résultats dans [evidence/installed-games.md](evidence/installed-games.md), sans nom de
+compte ni chemin personnel.
 
 ## Prouver le cycle complet
 

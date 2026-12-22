@@ -11,6 +11,7 @@ fn rule(id: u64, label: &str, plan: u128) -> AppRule {
         executable: ExecutablePath(format!(r"C:\Jeux\{label}.exe").encode_utf16().collect()),
         plan: PlanId(plan),
         enabled: true,
+        alternatives: vec![],
     }
 }
 
@@ -54,7 +55,7 @@ fn tray(view: &ViewState) -> power_plan_sync::interface::tray::TrayModel {
 }
 
 #[test]
-fn applied_rule_turns_the_icon_blue_and_names_plan_and_reason() {
+fn applied_rule_shows_the_whole_p_and_names_plan_and_reason() {
     let tray = tray(&applied());
     assert_eq!(tray.icon, TrayIconState::Applied);
     assert_eq!(
@@ -66,7 +67,7 @@ fn applied_rule_turns_the_icon_blue_and_names_plan_and_reason() {
 }
 
 #[test]
-fn no_applied_rule_keeps_the_icon_grey() {
+fn no_applied_rule_shows_the_bar_alone() {
     let mut view = applied();
     view.status = Status::Idle;
     view.cycle = None;
@@ -83,7 +84,7 @@ fn no_applied_rule_keeps_the_icon_grey() {
 }
 
 #[test]
-fn a_choice_made_in_windows_turns_the_icon_orange() {
+fn a_choice_made_in_windows_interrupts_the_p() {
     let mut view = applied();
     view.status = Status::ManualOverride;
     let tray = tray(&view);
@@ -101,16 +102,15 @@ fn without_control_the_menu_cannot_pause() {
 }
 
 #[test]
-fn a_blocked_automation_or_an_error_turns_the_icon_red() {
+fn only_an_error_that_stops_the_automation_shows_the_cross() {
     let mut view = applied();
     view.status = Status::Blocked(Error::Power("refus".into()));
     view.cycle.as_mut().unwrap().last_confirmed = PlanId(1);
     assert_eq!(tray(&view).icon, TrayIconState::ActionNeeded);
-    let error = model(&display(
-        &applied(),
-        false,
-        false,
-        Some("Les notifications Windows sont indisponibles.".into()),
-    ));
-    assert_eq!(error.icon, TrayIconState::ActionNeeded);
+    let warning = Some("Les notifications Windows sont indisponibles.".to_string());
+    let failed_action = model(&display(&applied(), false, false, warning.clone()));
+    assert_eq!(failed_action.icon, TrayIconState::Applied);
+    view.status = Status::ManualOverride;
+    let suspended = model(&display(&view, false, false, warning));
+    assert_eq!(suspended.icon, TrayIconState::Suspended);
 }

@@ -4,8 +4,9 @@ L'identité de référence est **Aiguillage** (D19 de [research.md](../research.
 les comportements qui font foi sont dans
 [contracts/user-interface.md](../contracts/user-interface.md). Les captures ci-dessous sont des
 copies figées des maquettes, qui ont été relues sur le design, les textes, le rendu et le
-mouvement. Tant que les phases 16 et 17 de [tasks.md](../tasks.md) ne sont pas faites, l'application
-suit l'[interface précédente](#interface-précédente).
+mouvement. L'application suit Aiguillage depuis les phases 16 et 17 de [tasks.md](../tasks.md).
+L'[interface
+précédente](#interface-précédente) reste décrite plus bas pour l'historique.
 
 ## Aiguillage
 
@@ -24,6 +25,10 @@ voie principale quand le dernier logiciel suivi se ferme.
 
 Les autres écrans (aide, palette, erreurs, modification) gardent la composition de l'interface
 précédente et prennent les jetons d'Aiguillage.
+
+L'ajout de jeux et le message « autre fichier » précisent les maquettes sur trois points. Le pied du
+dialogue dit « Choisissez un plan. » quand il ne manque que le plan. Un nom de fichier long est
+raccourci au milieu dans **Garder** et **Remplacer**. Choisir un fichier ne coche pas le jeu.
 
 ### Couleurs
 
@@ -68,9 +73,10 @@ Barlow et Barlow Semi Condensed, sous licence OFL 1.1. Tailles et interlignes en
 | Titre de dialogue | Barlow 700, 21/28 |
 | Titre de section | Barlow 700, 18/24 |
 | Nom d'un logiciel | Barlow 600, 16/21 |
-| Statut et contrôles | Barlow 500 et 700, 15/20 |
+| Statut, étape du schéma et message | Barlow 500 et 700, 15/20 |
+| Bouton, onglet, champ et nom de plan | Barlow 500, 14/19 ; 600 pour un bouton et l'onglet choisi |
 | Texte secondaire | Barlow 400, 14/19 |
-| Chemin | Barlow 400, 13/18 |
+| Chemin, repère du schéma et barre d'état | Barlow 400, 13/18 ; 500 pour l'état |
 | Badge et capuchon de raccourci | Barlow Semi Condensed 600, 12/20 |
 
 ### Tracé
@@ -87,6 +93,19 @@ pleine, la suite est atténuée, une voie non empruntée est grise.
 
 Le dialogue d'ajout, l'échange de lignes, la coche et la pastille des interrupteurs gardent les
 recettes de la section [Mouvement](#mouvement).
+
+### Écarts avec les maquettes
+
+- Le voile d'un dialogue s'arrête sous la barre de titre, qui garde ses boutons de fenêtre utilisables.
+- Les flèches des capuchons **↑** et **↓** sont dessinées : Barlow ne les contient pas.
+- La table OS/2 de Barlow Semi Condensed est modifiée. DirectWrite la rangeait sinon sous Barlow, en
+  largeur réduite, que GPUI ne sait pas demander (voir `THIRD_PARTY_NOTICES.md`).
+- Un nom de plan trop long se termine par des points de suspension dans le schéma, l'en-tête et la
+  liste. Le nom complet reste dans le nom accessible.
+- La dernière ligne visible du dialogue **Ajouter un logiciel** peut être coupée à 660 px de haut : elle
+  signale que le corps défile. La phase 17 refait ce dialogue.
+- L'infobulle de l'icône reprend la ligne d'état entière, comme la première ligne du menu.
+- **Aide et limites** ne dépasse pas 680 px de large, pour garder des lignes lisibles.
 
 ## Interface précédente
 
@@ -158,7 +177,7 @@ thème, jusqu'à ce que Bientôt les adopte.
 - liste déroulante ouverte sans `slide_over` : elle s'ouvre aussi au clavier ;
 - boutons de fenêtre comme ceux de Windows : glyphes de 10 px, glyphe blanc sur le rouge de **Fermer** survolé (`#c42b1c` dans le thème sombre, HighlightText sur Highlight en contraste élevé) et glyphe de restauration quand la fenêtre est agrandie ;
 - infobulles de la barre latérale étroite affichées sans le fondu `tooltip` de 150 ms : GPUI les montre au survol sans animation d'entrée.
-- liste **Application ouverte** sans barre de défilement visible, que GPUI ne dessine pas : la troisième ligne coupée signale le défilement ;
+- liste des applications ouvertes sans barre de défilement visible, que GPUI ne dessine pas : la troisième ligne coupée signale le défilement ;
 - voile du dialogue posé sous la barre de titre, qui garde ses boutons de fenêtre utilisables.
 - texte agrandi de Windows, que Bientôt ne traite pas : les styles de texte, les hauteurs des contrôles qui portent du texte (`button-*`, barre de titre, barre d'état, badge, capuchon), la barre latérale, les listes et colonnes de largeur fixe et les seuils de mise en page sont convertis en rems (16 px à 100 %), et la fenêtre pose le rem à 16 px × la taille du texte. Les icônes, les espacements et les interrupteurs gardent leurs pixels, comme dans les applications Windows. À 100 %, le rendu est identique au pixel près ;
 - lignes de **Logiciels** sur plusieurs niveaux sous 840 px × la taille du texte, même barre latérale entière, et capuchons des raccourcis masqués sous 400 px × la taille du texte ;

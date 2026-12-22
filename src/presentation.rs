@@ -1,7 +1,13 @@
+use crate::game_list::{GameChoice, GamesPart};
+use crate::other_file::{OtherFileAnswer, OtherFileDisplay};
 use crate::{domain::*, interface::strings};
 use serde::{Deserialize, Serialize};
 
-const BALANCED: PlanId = PlanId(0x381b4222_f694_41f0_9685_ff5bb260df2e);
+/// Les quatre plans fournis par Windows, reconnus à leur GUID et jamais à leur nom (FR-001).
+pub const BALANCED: PlanId = PlanId(0x381b4222_f694_41f0_9685_ff5bb260df2e);
+pub const HIGH_PERFORMANCE: PlanId = PlanId(0x8c5e7fda_e8bf_4a96_9a85_a6e23a8c635c);
+pub const ULTIMATE_PERFORMANCE: PlanId = PlanId(0xe9a42b02_d5df_448d_aa00_03f14749eb61);
+pub const POWER_SAVER: PlanId = PlanId(0xa1841308_3541_4fab_bc81_f71556f20b4a);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Automation {
@@ -30,6 +36,8 @@ pub struct RuleDisplay {
     pub path: String,
     pub short_path: String,
     pub plan: String,
+    /// Absent quand le plan a disparu de Windows.
+    pub mark: Option<PlanMark>,
     pub plan_index: i32,
     pub enabled: bool,
     pub badge: Option<Badge>,
@@ -41,6 +49,169 @@ pub struct RuleDisplay {
 pub struct PlanDisplay {
     pub id: String,
     pub name: String,
+    pub mark: PlanMark,
+}
+
+/// La teinte d'un plan. Un GUID inconnu, y compris celui d'une copie, prend une des deux teintes
+/// personnalisées, en alternance dans l'ordre du catalogue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlanTint {
+    Normal,
+    High,
+    Ultimate,
+    Saver,
+    CustomOne,
+    CustomTwo,
+}
+
+/// La pastille d'un plan : sa teinte et l'initiale de son nom affiché.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanMark {
+    pub tint: PlanTint,
+    pub initials: String,
+}
+
+/// Les pastilles du catalogue, dans son ordre. Des plans de même initiale en prennent deux.
+pub fn plan_marks(plans: &[PowerPlan]) -> Vec<PlanMark> {
+    let mut customs = [PlanTint::CustomOne, PlanTint::CustomTwo]
+        .into_iter()
+        .cycle();
+    let firsts: Vec<String> = plans.iter().map(|plan| initials(&plan.name, 1)).collect();
+    plans
+        .iter()
+        .zip(&firsts)
+        .map(|(plan, first)| PlanMark {
+            tint: match plan.id {
+                BALANCED => PlanTint::Normal,
+                HIGH_PERFORMANCE => PlanTint::High,
+                ULTIMATE_PERFORMANCE => PlanTint::Ultimate,
+                POWER_SAVER => PlanTint::Saver,
+                _ => customs.next().unwrap_or(PlanTint::CustomOne),
+            },
+            initials: if firsts.iter().filter(|other| *other == first).count() > 1 {
+                initials(&plan.name, 2)
+            } else {
+                first.clone()
+            },
+        })
+        .collect()
+}
+
+/// Les initiales des `count` premiers mots, ou les premières lettres d'un nom d'un seul mot.
+fn initials(name: &str, count: usize) -> String {
+    let words: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let letters: String = if words.len() >= count {
+        words
+            .iter()
+            .filter_map(|word| word.chars().next())
+            .take(count)
+            .collect()
+    } else {
+        words.concat().chars().take(count).collect()
+    };
+    if letters.is_empty() {
+        "?".into()
+    } else {
+        letters.to_uppercase()
+    }
+}
+
+/// Un plan nommé par le schéma. Sa pastille manque quand il a disparu de Windows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutePlan {
+    pub name: String,
+    pub mark: Option<PlanMark>,
+}
+
+/// Une étape du schéma : « Maintenant », « Battlefield 6 », Haute performance.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteStep {
+    pub when: String,
+    /// Vide pour le plan de retour et « Aucun retour prévu ».
+    pub what: String,
+    pub plan: Option<RoutePlan>,
+    /// Le plan s'écrit sous l'étape. Sinon il est déjà le titre de la page et n'est que lu.
+    pub shows_plan: bool,
+}
+
+/// La voie où se trouve Windows quand un changement a été refusé.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RouteTrack {
+    Main,
+    Branch,
+    Aside,
+}
+
+/// Le schéma du trajet (contrat, « Schéma du trajet »), sans position ni couleur. La voie principale est le plan de retour, la
+/// déviation est le plan d'un logiciel.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Route {
+    /// Un logiciel suivi décide du plan, puis peut-être un autre, puis le retour.
+    Cycle {
+        now: RouteStep,
+        next: Option<RouteStep>,
+        back: RouteStep,
+    },
+    /// Aucun logiciel ne décide. `aside` : le plan actif n'est pas le plan de retour. `next`
+    /// manque quand aucune ouverture ne changera le plan.
+    Waiting {
+        now: RouteStep,
+        aside: bool,
+        next: Option<RouteStep>,
+        main: RoutePlan,
+    },
+    /// Un plan choisi dans Windows a remplacé celui du logiciel.
+    Suspended {
+        before: RouteStep,
+        now: RouteStep,
+        back: RouteStep,
+        main: RoutePlan,
+    },
+    /// Windows a gardé le plan observé ; `refused` est la voie fermée.
+    Refused {
+        now: RouteStep,
+        track: RouteTrack,
+        refused: RouteStep,
+        main: RoutePlan,
+    },
+}
+
+impl Route {
+    pub fn steps(&self) -> Vec<&RouteStep> {
+        match self {
+            Self::Cycle { now, next, back } => {
+                std::iter::once(now).chain(next).chain([back]).collect()
+            }
+            Self::Waiting { now, next, .. } => std::iter::once(now).chain(next).collect(),
+            Self::Suspended {
+                before, now, back, ..
+            } => vec![before, now, back],
+            Self::Refused { now, refused, .. } => vec![now, refused],
+        }
+    }
+
+    /// Le nom de l'image, lu par le Narrateur : toutes les étapes, en phrases.
+    pub fn accessible_name(&self) -> String {
+        self.steps()
+            .into_iter()
+            .map(|step| {
+                let plan = step
+                    .plan
+                    .as_ref()
+                    .map(|plan| strings::plan_name(&plan.name));
+                let details: Vec<&str> = Some(step.what.as_str())
+                    .filter(|what| !what.is_empty())
+                    .into_iter()
+                    .chain(plan.as_deref())
+                    .collect();
+                strings::route_step(&step.when, &details.join(", "))
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,13 +226,17 @@ pub struct RunningAppDisplay {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UiDisplayModel {
     pub observed_plan: String,
+    /// Absent quand le plan actif est illisible.
+    pub observed_mark: Option<PlanMark>,
+    /// Absent quand le schéma est masqué.
+    pub route: Option<Route>,
+    /// Délai de grâce ou changement en cours : la page garde le schéma précédent, s'il y en a un.
+    pub route_settling: bool,
     pub reason: String,
     pub automation: Automation,
     pub status: String,
     /// La phrase de [`Self::status`] après le mot-clé de l'automatisation.
     pub status_detail: String,
-    /// Ce que fera le plan de retour, sous l'état ; vide quand il n'y en a pas encore.
-    pub return_line: String,
     pub followed: String,
     pub power_source: String,
     pub power: PowerSource,
@@ -87,6 +262,8 @@ pub struct UiDisplayModel {
     pub notice: Option<Notice>,
     /// Le nom du dernier logiciel retiré, tant que **Annuler** peut le remettre.
     pub removed: Option<String>,
+    /// Un autre fichier d'un jeu suivi s'est ouvert (FR-030).
+    pub other_file: Option<OtherFileDisplay>,
 }
 
 impl UiDisplayModel {
@@ -94,8 +271,18 @@ impl UiDisplayModel {
     pub fn stop(&mut self, reason: String) {
         self.notice = Some(Notice::Stopped(reason.clone()));
         self.error_message = Some(reason);
-        self.return_line.clear();
+        self.route = None;
         self.read_only = true;
+    }
+
+    /// Une erreur arrête l'automatisation. L'échec d'une action ne l'arrête pas ; un choix fait
+    /// dans Windows la suspend, et passe devant l'avertissement qui resterait.
+    pub fn has_lasting_error(&self) -> bool {
+        self.error_message.is_some()
+            && !matches!(
+                self.notice,
+                Some(Notice::Problem(_) | Notice::ChosenInWindows { .. })
+            )
     }
 
     /// **Annuler** est offert : un retrait vient d'avoir lieu et le contrôle est là.
@@ -178,13 +365,15 @@ pub enum UiAction {
     MoveRuleDown {
         rule_id: i32,
     },
+    /// Ouvre le sélecteur de fichier. Il se ferme sans réponse si l'utilisateur renonce.
     BrowseForExecutable {
-        editing_rule_id: Option<i32>,
+        request: u32,
     },
     ChooseRunningApplication {
         editing_rule_id: Option<i32>,
     },
     SelectRunningApplication {
+        request: u32,
         index: usize,
     },
     SetReturnPlan {
@@ -212,6 +401,19 @@ pub enum UiAction {
     UndoDelete,
     /// × sur le message de retrait : le retrait devient définitif.
     DismissRemoval,
+    /// Relit les jeux installés ; la réponse vient en un ou plusieurs [`UiCommand::Games`].
+    RequestGames,
+    /// Ajoute les jeux choisis dans la liste `list`, tous ou aucun.
+    AddGames {
+        list: u32,
+        games: Vec<GameChoice>,
+        plan_id: String,
+    },
+    /// La réponse au message [`OtherFileDisplay`] de ce numéro.
+    AnswerOtherFile {
+        id: u32,
+        answer: OtherFileAnswer,
+    },
     WindowOpened,
 }
 
@@ -225,13 +427,17 @@ pub enum UiCommand {
     Open,
     Quit,
     QuitFailure(String),
+    /// Le fichier demandé par `request` : le sélecteur reste ouvert pendant d'autres demandes.
     EditorExecutable {
+        request: u32,
         text: String,
         label: String,
     },
     EditorError(String),
     FinishEditorSave,
     RunningApps(Vec<RunningAppDisplay>),
+    /// Un morceau de la liste des jeux installés, à réunir par `GameSearch::receive`.
+    Games(GamesPart),
     PreferencesChanged,
 }
 
@@ -271,7 +477,7 @@ pub fn display(
     };
     let return_index = config
         .return_plan
-        .or(Some(if demo { PlanId(1) } else { BALANCED }))
+        .or(Some(BALANCED))
         .and_then(|id| view.plans.iter().position(|p| p.id == id));
     let return_plan_note = match (&view.cycle, config.return_plan) {
         (Some(cycle), Some(next)) if cycle.return_plan != next => {
@@ -301,35 +507,31 @@ pub fn display(
         }),
         _ => error.clone().map(Notice::Problem),
     };
-    let return_line = if view.status == Status::ManualOverride {
-        strings::NO_RETURN.into()
-    } else if matches!(notice, Some(Notice::Refused { .. })) {
-        strings::NO_AUTOMATIC_RETRY.into()
-    } else if !return_plan_note.is_empty() {
-        return_plan_note.clone()
-    } else {
-        let plan = view
-            .cycle
-            .as_ref()
-            .map(|cycle| cycle.return_plan)
-            .or(config.return_plan.filter(|id| plan_exists(*id)));
-        match plan {
-            Some(plan) if config.paused => strings::return_on_pause(&name(plan)),
-            Some(plan) if detail == strings::ON_BATTERY => strings::return_on_battery(&name(plan)),
-            Some(plan) => strings::return_when_closed(&name(plan)),
-            None => String::new(),
-        }
+    let marks = plan_marks(&view.plans);
+    let mark = |id: PlanId| {
+        let index = view.plans.iter().position(|p| p.id == id)?;
+        marks.get(index).cloned()
     };
     UiDisplayModel {
         observed_plan: view
             .observed_plan
             .map(name)
             .unwrap_or_else(|| strings::OBSERVATION_UNAVAILABLE.into()),
+        observed_mark: view.observed_plan.and_then(mark),
+        route: route(view, winner, |id| RoutePlan {
+            name: name(id),
+            mark: mark(id),
+        }),
+        route_settling: match view.status {
+            Status::ExitGrace { .. } | Status::Applying => true,
+            // Le logiciel qui décidait vient d'être retiré : le retour suit.
+            Status::Active => winner.is_none(),
+            _ => false,
+        },
         reason,
         automation,
         status: strings::status_line(automation, &detail),
         status_detail: detail,
-        return_line,
         followed: strings::followed(
             config.rules.iter().filter(|r| r.enabled).count(),
             config.rules.len(),
@@ -388,6 +590,7 @@ pub fn display(
                         state,
                     ),
                     plan,
+                    mark: mark(r.plan),
                     enabled: r.enabled,
                     badge,
                     state: state.into(),
@@ -397,13 +600,16 @@ pub fn display(
         plans: view
             .plans
             .iter()
-            .map(|p| PlanDisplay {
+            .zip(&marks)
+            .map(|(p, mark)| PlanDisplay {
                 id: p.id.to_string(),
                 name: p.name.clone(),
+                mark: mark.clone(),
             })
             .collect(),
         notice,
         removed: None,
+        other_file: None,
     }
 }
 
@@ -434,7 +640,7 @@ fn status(view: &ViewState, winner: Option<&AppRule>) -> (Automation, String) {
         (Status::SessionInactive, _) => (Automation::Waiting, strings::SESSION_INACTIVE),
         (Status::Exited, _) => (Automation::Stopped, strings::STOPPED),
         (Status::Idle | Status::Unconfigured, _) if !config.automation_enabled => {
-            (Automation::Disabled, strings::NO_CHANGE)
+            (Automation::Disabled, strings::NOTHING_BEFORE_ACTIVATION)
         }
         (Status::Idle, _) if config.allow_on_battery => {
             (Automation::Waiting, strings::NOTHING_OPEN)
@@ -452,6 +658,106 @@ fn status(view: &ViewState, winner: Option<&AppRule>) -> (Automation, String) {
     (automation, detail.into())
 }
 
+/// Les étapes du schéma, ou `None` quand il est masqué.
+fn route(
+    view: &ViewState,
+    winner: Option<&AppRule>,
+    plan: impl Fn(PlanId) -> RoutePlan,
+) -> Option<Route> {
+    let config = &view.configuration;
+    if !config.automation_enabled {
+        return None;
+    }
+    let observed = view.observed_plan?;
+    let step = |when: &str, what: &str, id: PlanId, shows_plan: bool| RouteStep {
+        when: when.into(),
+        what: what.into(),
+        plan: Some(plan(id)),
+        shows_plan,
+    };
+    Some(match (&view.status, &view.cycle, winner) {
+        (Status::Active | Status::ExitGrace { .. }, Some(cycle), Some(rule)) => {
+            let next = config.rules.iter().find(|other| {
+                other.enabled && other.id != rule.id && view.open_rules.contains(&other.id)
+            });
+            Route::Cycle {
+                now: step(strings::ROUTE_NOW, &rule.label, rule.plan, false),
+                back: step(
+                    if next.is_some() {
+                        strings::ROUTE_ALL_CLOSED
+                    } else {
+                        strings::ROUTE_CLOSED
+                    },
+                    "",
+                    cycle.return_plan,
+                    true,
+                ),
+                next: next.map(|next| step(strings::ROUTE_NEXT, &next.label, next.plan, true)),
+            }
+        }
+        (Status::ManualOverride, Some(cycle), Some(rule)) => Route::Suspended {
+            before: step(strings::ROUTE_BEFORE, &rule.label, rule.plan, true),
+            now: step(strings::ROUTE_NOW, strings::ROUTE_CHOSEN, observed, false),
+            back: RouteStep {
+                when: strings::ROUTE_NO_RETURN.into(),
+                what: String::new(),
+                plan: None,
+                shows_plan: false,
+            },
+            main: plan(cycle.return_plan),
+        },
+        (Status::Blocked(_), Some(cycle), Some(rule)) if refused(view, rule) => {
+            let holder = config.rules.iter().find(|other| {
+                other.enabled
+                    && other.id != rule.id
+                    && other.plan == observed
+                    && view.open_rules.contains(&other.id)
+            });
+            let (track, what) = match holder {
+                _ if observed == cycle.return_plan => (RouteTrack::Main, strings::RETURN_PLAN),
+                Some(holder) => (RouteTrack::Branch, holder.label.as_str()),
+                None => (RouteTrack::Aside, strings::ROUTE_OTHER_PLAN),
+            };
+            Route::Refused {
+                now: step(strings::ROUTE_NOW, what, observed, false),
+                track,
+                refused: step(strings::ROUTE_REFUSED, &rule.label, rule.plan, false),
+                main: plan(cycle.return_plan),
+            }
+        }
+        (Status::Idle | Status::Paused, _, _) => {
+            let main = config
+                .return_plan
+                .filter(|id| view.plans.iter().any(|p| p.id == *id))?;
+            let aside = observed != main;
+            let opens = view.status == Status::Idle
+                && !config.paused
+                && (config.allow_on_battery || view.power_source == PowerSource::Ac);
+            Route::Waiting {
+                now: step(
+                    strings::ROUTE_NOW,
+                    if aside {
+                        strings::ROUTE_OTHER_PLAN
+                    } else {
+                        strings::RETURN_PLAN
+                    },
+                    observed,
+                    false,
+                ),
+                aside,
+                next: opens.then(|| RouteStep {
+                    when: strings::ROUTE_NEXT_OPENING.into(),
+                    what: strings::ROUTE_SOFTWARE_PLAN.into(),
+                    plan: None,
+                    shows_plan: false,
+                }),
+                main: plan(main),
+            }
+        }
+        _ => return None,
+    })
+}
+
 /// Une autre session détient le contrôle : rien n'est géré ici, l'automatisation attend que
 /// le contrôle se libère. Le refus reste dans `error_message` pour le message de la page.
 pub fn without_control(model: UiDisplayModel) -> UiDisplayModel {
@@ -467,7 +773,7 @@ pub fn without_control(model: UiDisplayModel) -> UiDisplayModel {
         automation: Automation::Waiting,
         status: strings::status_line(Automation::Waiting, detail),
         status_detail: detail.into(),
-        return_line: String::new(),
+        route: None,
         notice: Some(notice),
         ..model
     }
@@ -482,7 +788,7 @@ pub fn settings_unreadable(model: UiDisplayModel) -> UiDisplayModel {
         automation: Automation::Stopped,
         status: strings::status_line(Automation::Stopped, detail),
         status_detail: detail.into(),
-        return_line: strings::SETTINGS_UNREADABLE_NOTE.into(),
+        route: None,
         notice: Some(Notice::SettingsUnreadable),
         ..model
     }
@@ -503,11 +809,7 @@ pub fn after_failed_quit(model: UiDisplayModel, view: &ViewState) -> UiDisplayMo
     UiDisplayModel {
         status: strings::status_line(model.automation, &detail),
         status_detail: detail,
-        return_line: strings::return_plan(
-            return_plan
-                .as_deref()
-                .unwrap_or(strings::RETURN_PLAN_UNAVAILABLE),
-        ),
+        route: None,
         notice: Some(Notice::ReturnFailed {
             active: model.observed_plan.clone(),
             return_plan,

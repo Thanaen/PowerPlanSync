@@ -10,7 +10,7 @@ PowerPlanSync est livré dans une archive portable : aucun programme d'installat
 2. Extrayez entièrement l'archive dans un dossier de votre choix, par exemple `%LOCALAPPDATA%\Programs\PowerPlanSync`. Choisissez un dossier où l'application pourra rester : **Démarrer avec Windows** retient cet emplacement.
 3. Ouvrez `power-plan-sync.exe`. Conservez les fichiers de notices fournis à côté de l'application.
 
-La page **Logiciels** affiche **Plan actif dans Windows**, puis un statut qui dit ce que fait l'automatisation, par exemple « Automatisation active · Battlefield 6 est ouvert ». Au premier lancement, l'automatisation est désactivée et rien ne change dans Windows. Pour explorer l'interface avec des plans simulés, ouvrez un terminal dans le dossier extrait et exécutez cette commande facultative.
+La page **Logiciels** affiche **Plan actif dans Windows**, puis un statut qui dit ce que fait l'automatisation, par exemple « Automatisation active · Battlefield 6 est ouvert ». Sous le statut, un schéma montre la suite : le plan de retour est la voie principale, et un logiciel suivi ouvre une déviation. La grande station marque **Maintenant**. Les suivantes disent quel logiciel prendra le relais et quel plan reviendra quand tous seront fermés. Chaque plan garde sa couleur et son initiale dans toute l'application. Au premier lancement, l'automatisation est désactivée et rien ne change dans Windows. Pour explorer l'interface avec des plans simulés, ouvrez un terminal dans le dossier extrait et exécutez cette commande facultative.
 
 ```powershell
 .\power-plan-sync.exe --demo
@@ -20,9 +20,9 @@ La démonstration utilise ses propres données et n'applique pas de plan Windows
 
 ## Associer un logiciel à un plan
 
-Au premier lancement, la page **Logiciels** affiche **Pour commencer**, en trois étapes.
+Au premier lancement, la page **Logiciels** affiche **Pour commencer**, en trois étapes placées sur une même ligne.
 
-1. Cliquez sur **Ajouter un logiciel** (Ctrl+N). Choisissez **Parcourir…** pour sélectionner le fichier `.exe` du logiciel, ou **Application ouverte** pour choisir une application en cours dont le chemin est vérifiable. Vérifiez le nom affiché et le fichier. Deux fichiers portant le même nom dans des dossiers différents sont des logiciels distincts. Choisissez **Plan pendant l'exécution**, puis cliquez sur **Ajouter**.
+1. Ajoutez un logiciel. Si PowerPlanSync trouve des jeux, l'étape en nomme jusqu'à trois : cliquez sur **Choisir parmi ces jeux** (ou **Choisir ce jeu** s'il n'y en a qu'un), cochez les vôtres, choisissez **Plan pendant l'exécution**, puis cliquez sur **Ajouter**. Pour un autre logiciel, cliquez sur **Ajouter un autre logiciel**. Si aucun jeu n'est trouvé, l'étape n'a qu'un bouton, **Ajouter un logiciel**.
 2. Vérifiez le plan proposé dans **Confirmer le plan de retour**, puis cliquez sur **Confirmer**. C'est le plan appliqué quand le dernier logiciel suivi se ferme. Si le plan Utilisation normale n'existe pas sur votre PC, aucun plan n'est choisi à votre place.
 3. Cliquez sur **Activer l'automatisation**.
 
@@ -32,15 +32,27 @@ Chaque logiciel a un interrupteur **Suivre**. Un logiciel qui n'est pas suivi es
 
 Si un logiciel ne peut pas être identifié, l'application ne cherche pas à contourner ses protections. Il apparaît comme « Fichier inaccessible · impossible à suivre ». Si un logiciel a été déplacé, **Modifier** permet de choisir son nouveau fichier sans perdre le plan associé.
 
-La palette de commandes (Ctrl+Maj+P ou bouton **Commandes**) donne accès aux actions principales au clavier.
+La palette de commandes (Ctrl+Maj+P ou bouton **Commandes**, réduit à sa loupe quand la fenêtre est étroite) donne accès aux actions principales au clavier.
+
+### Ajouter des jeux installés
+
+**Ajouter un logiciel** (Ctrl+N) ouvre l'onglet **Jeux installés**. PowerPlanSync cherche les jeux de Steam, Epic Games, GOG, EA app, Ubisoft Connect et Battle.net dans les fichiers et le registre de votre PC. La recherche n'utilise pas Internet, et la liste n'est ni enregistrée ni envoyée. Seuls les jeux que vous ajoutez sont gardés.
+
+Cochez un ou plusieurs jeux : ils reçoivent le même plan. Si un jeu a plusieurs fichiers possibles, cliquez sur **Choisir le fichier**. Dans le doute, prenez le premier.
+
+Si le jeu ouvre ensuite un autre fichier que celui suivi, le plan ne change pas et un message s'affiche sous la liste des logiciels. **Remplacer** suit ce nouveau fichier. **Garder** conserve le fichier actuel et ne signale plus l'autre.
+
+### Ajouter un autre logiciel
+
+L'onglet **Applications ouvertes** liste les applications en cours dont le chemin est vérifiable. **Parcourir…** permet de sélectionner le fichier `.exe` d'un logiciel fermé. Vérifiez le nom affiché et le fichier, puis choisissez le plan. Deux fichiers portant le même nom dans des dossiers différents sont des logiciels distincts.
 
 ## Mettre en pause ou quitter
 
 **Mettre en pause** (Ctrl+Alt+P) met l'automatisation en pause et revient au plan de retour réservé au cycle courant. **Reprendre** relit la situation et relance l'automatisation. Si un logiciel suivi est toujours ouvert, son plan peut alors être appliqué. La pause est conservée après un redémarrage.
 
-Le bouton de fermeture de la fenêtre la masque seulement. L'application continue dans la zone de notification Windows, parfois parmi les icônes masquées (^). Cliquez sur son icône pour rouvrir la fenêtre, ou faites un clic droit pour son menu. La couleur de l'icône résume l'état : bleu quand le plan d'un logiciel est appliqué, gris quand aucun plan de logiciel n'est appliqué, orange quand l'automatisation est suspendue par un choix fait dans Windows, rouge quand une action est nécessaire.
+Le bouton de fermeture de la fenêtre la masque seulement. L'application continue dans la zone de notification Windows, parfois parmi les icônes masquées (^). Cliquez sur son icône pour rouvrir la fenêtre, ou faites un clic droit pour son menu. La forme et la couleur de l'icône résument l'état : un « P » rose et blanc sur fond bleu marine quand le plan d'un logiciel est appliqué, une barre seule sur fond gris-bleu quand aucun ne l'est, un « P » interrompu sur fond ocre quand l'automatisation est suspendue par un choix fait dans Windows, une croix sur fond rouge quand une action est nécessaire.
 
-Pour arrêter l'application, utilisez **Quitter** dans la barre latérale ou **Quitter PowerPlanSync** dans le menu de l'icône. L'application revient d'abord au plan de retour. En cas d'échec, le message « Le retour au plan Utilisation normale a échoué » propose **Réessayer**, **Ouvrir les options d'alimentation** ou **Quitter quand même**. **Quitter quand même** laisse le plan actif tel quel et conserve les informations de récupération : au prochain lancement, PowerPlanSync tentera le retour si le plan n'a pas changé.
+Pour arrêter l'application, utilisez **Quitter**, en bas à droite de la fenêtre (Ctrl+Q), ou **Quitter PowerPlanSync** dans le menu de l'icône. L'application revient d'abord au plan de retour. En cas d'échec, le message « Le retour au plan Utilisation normale a échoué » propose **Réessayer**, **Ouvrir les options d'alimentation** ou **Quitter quand même**. **Quitter quand même** laisse le plan actif tel quel et conserve les informations de récupération : au prochain lancement, PowerPlanSync tentera le retour si le plan n'a pas changé.
 
 ## Garder la priorité sur Windows
 

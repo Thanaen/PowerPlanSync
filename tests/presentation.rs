@@ -1,14 +1,13 @@
 use power_plan_sync::{
     domain::*,
     presentation::{
-        Automation, Badge, Notice, UiAction, after_failed_quit, display, settings_unreadable,
-        without_control,
+        Automation, BALANCED, Badge, HIGH_PERFORMANCE, Notice, POWER_SAVER, PlanTint, Route,
+        RouteTrack, ULTIMATE_PERFORMANCE, UiAction, after_failed_quit, display, plan_marks,
+        settings_unreadable, without_control,
     },
 };
 
 type Change = fn(&mut ViewState);
-
-const BALANCED: PlanId = PlanId(0x381b4222_f694_41f0_9685_ff5bb260df2e);
 
 fn rule(id: u64, label: &str, path: &str, plan: u128) -> AppRule {
     AppRule {
@@ -17,6 +16,7 @@ fn rule(id: u64, label: &str, path: &str, plan: u128) -> AppRule {
         executable: ExecutablePath(path.encode_utf16().collect()),
         plan: PlanId(plan),
         enabled: true,
+        alternatives: vec![],
     }
 }
 
@@ -160,7 +160,6 @@ fn refused_change_marks_the_reserved_rule_as_refused() {
         model.status,
         "Automatisation suspendue · Windows garde le plan Utilisation\u{a0}normale"
     );
-    assert_eq!(model.return_line, "PowerPlanSync ne réessaiera pas seul.");
     assert!(model.error_message.is_some());
     assert!(!model.reason.contains("pendant Témoin"));
     assert_eq!(
@@ -214,10 +213,7 @@ fn a_failed_return_while_quitting_keeps_the_active_plan_in_view() {
         model.status,
         "Automatisation suspendue · retour échoué, le plan Haute\u{a0}performance reste actif"
     );
-    assert_eq!(
-        model.return_line,
-        "Plan de retour\u{a0}: Utilisation\u{a0}normale."
-    );
+    assert_eq!(model.route, None);
 }
 
 #[test]
@@ -249,10 +245,7 @@ fn unreadable_settings_stop_the_automation_without_control() {
     assert_eq!(model.automation, Automation::Stopped);
     assert_eq!(model.status, "Automatisation arrêtée · réglages illisibles");
     assert_eq!(model.notice, Some(Notice::SettingsUnreadable));
-    assert_eq!(
-        model.return_line,
-        "Les logiciels associés s’afficheront une fois les réglages lus."
-    );
+    assert_eq!(model.route, None);
 }
 
 #[test]
@@ -426,36 +419,238 @@ fn suggestion_requires_confirmation_before_enabling_automation() {
     assert!(display(&view, false, false, None).return_plan_confirmed);
 }
 
-#[test]
-fn return_line_says_when_and_whether_the_return_plan_applies() {
-    let model = display(&active_view(), false, false, None);
-    assert_eq!(model.status_detail, "Témoin est ouvert");
-    assert_eq!(
-        model.return_line,
-        "Plan de retour\u{a0}: Utilisation\u{a0}normale, quand le dernier logiciel suivi se fermera."
-    );
+fn marks(plans: &[PowerPlan]) -> Vec<(PlanTint, String)> {
+    plan_marks(plans)
+        .into_iter()
+        .map(|mark| (mark.tint, mark.initials))
+        .collect()
+}
 
-    let mut paused = active_view();
+#[test]
+fn a_plan_color_comes_from_its_windows_identity_never_from_its_name() {
+    let named = |id: PlanId, name: &str| plan(id.0, name);
+    assert_eq!(
+        marks(&[
+            // Renommé dans Windows, un plan garde sa couleur et prend sa nouvelle initiale.
+            named(BALANCED, "Bureautique"),
+            named(HIGH_PERFORMANCE, "Haute performance"),
+            named(POWER_SAVER, "Économies d'énergie"),
+            named(ULTIMATE_PERFORMANCE, "Performances optimales"),
+        ]),
+        [
+            (PlanTint::Normal, "B".into()),
+            (PlanTint::High, "H".into()),
+            (PlanTint::Saver, "É".into()),
+            (PlanTint::Ultimate, "P".into()),
+        ]
+    );
+}
+
+#[test]
+fn copies_and_custom_plans_alternate_between_two_tints() {
+    let marks = marks(&[
+        plan(HIGH_PERFORMANCE.0, "Haute performance"),
+        // Une copie a sa propre identité, donc sa propre couleur.
+        plan(10, "Copie de Haute performance"),
+        plan(11, "Silence"),
+        plan(12, "Rendu"),
+    ]);
+    assert_eq!(
+        marks.iter().map(|(tint, _)| *tint).collect::<Vec<_>>(),
+        [
+            PlanTint::High,
+            PlanTint::CustomOne,
+            PlanTint::CustomTwo,
+            PlanTint::CustomOne
+        ]
+    );
+}
+
+#[test]
+fn plans_sharing_an_initial_take_two_letters() {
+    let marks = marks(&[
+        plan(1, "Haute performance"),
+        plan(2, "Hiver"),
+        plan(3, "Utilisation normale"),
+        plan(4, "  "),
+    ]);
+    let initials: Vec<_> = marks
+        .iter()
+        .map(|(_, initials)| initials.as_str())
+        .collect();
+    assert_eq!(initials, ["HP", "HI", "U", "?"]);
+}
+
+/// Le nom lu du schéma : toutes ses étapes, dans l'ordre.
+fn spoken(view: &ViewState) -> Option<String> {
+    display(view, false, false, None)
+        .route
+        .map(|route| route.accessible_name().replace('\u{a0}', " "))
+}
+
+fn waiting_view() -> ViewState {
+    ViewState {
+        status: Status::Idle,
+        cycle: None,
+        observed_plan: Some(PlanId(1)),
+        open_rules: Vec::new(),
+        ..active_view()
+    }
+}
+
+#[test]
+fn an_active_route_names_the_winner_the_next_open_software_and_the_return() {
+    let mut view = active_view();
+    view.configuration.rules[1].plan = PlanId(3);
+    assert_eq!(
+        spoken(&view).unwrap(),
+        "Maintenant : Témoin, Haute performance. Ensuite, s’il est encore ouvert : Blender, \
+         Économies d’énergie. Quand tous seront fermés : Utilisation normale."
+    );
+    // Suivi mais fermé, ou ouvert mais non suivi : pas une étape.
+    view.open_rules = vec![RuleId(1), RuleId(3)];
+    assert_eq!(
+        spoken(&view).unwrap(),
+        "Maintenant : Témoin, Haute performance. Quand il sera fermé : Utilisation normale."
+    );
+}
+
+#[test]
+fn the_route_keeps_the_return_plan_reserved_when_the_cycle_began() {
+    let mut view = active_view();
+    view.configuration.return_plan = Some(PlanId(3));
+    assert!(spoken(&view).unwrap().ends_with("Utilisation normale."));
+}
+
+#[test]
+fn a_waiting_route_says_whether_the_active_plan_is_the_return_plan() {
+    let mut view = waiting_view();
+    assert_eq!(
+        spoken(&view).unwrap(),
+        "Maintenant : Plan de retour, Utilisation normale. À la prochaine ouverture : Plan du \
+         logiciel suivi."
+    );
+    view.observed_plan = Some(PlanId(3));
+    assert_eq!(
+        spoken(&view).unwrap(),
+        "Maintenant : Différent du plan de retour, Économies d’énergie. À la prochaine \
+         ouverture : Plan du logiciel suivi."
+    );
+    let route = display(&view, false, false, None).route;
+    assert!(matches!(route, Some(Route::Waiting { aside: true, .. })));
+}
+
+#[test]
+fn paused_or_on_battery_the_route_promises_no_opening() {
+    let mut paused = waiting_view();
     paused.configuration.paused = true;
     paused.status = Status::Paused;
-    paused.cycle = None;
-    assert_eq!(
-        display(&paused, false, false, None).return_line,
-        "Plan de retour\u{a0}: Utilisation\u{a0}normale, appliqué si un logiciel suivi tourne à la mise en pause."
+    let mut battery = waiting_view();
+    battery.power_source = PowerSource::Battery;
+    for view in [&paused, &battery] {
+        assert_eq!(
+            spoken(view).unwrap(),
+            "Maintenant : Plan de retour, Utilisation normale."
+        );
+    }
+    battery.configuration.allow_on_battery = true;
+    assert!(
+        spoken(&battery)
+            .unwrap()
+            .contains("À la prochaine ouverture")
     );
+}
 
-    let mut overridden = active_view();
-    overridden.status = Status::ManualOverride;
+#[test]
+fn a_suspended_route_shows_what_was_replaced_and_no_return() {
+    let mut view = active_view();
+    view.status = Status::ManualOverride;
+    view.observed_plan = Some(PlanId(3));
     assert_eq!(
-        display(&overridden, false, false, None).return_line,
-        "Aucun retour prévu pour ce cycle."
+        spoken(&view).unwrap(),
+        "Avant : Témoin, Haute performance. Maintenant : Choisi dans Windows, Économies \
+         d’énergie. Aucun retour prévu."
     );
+}
 
-    let mut unset = active_view();
-    unset.cycle = None;
-    unset.status = Status::Unconfigured;
-    unset.configuration.return_plan = None;
-    assert_eq!(display(&unset, false, false, None).return_line, "");
+#[test]
+fn a_refused_route_starts_from_the_plan_windows_kept() {
+    let mut view = active_view();
+    view.status = Status::Blocked(Error::Power("refus".into()));
+    view.cycle.as_mut().unwrap().last_confirmed = PlanId(1);
+    let mut refused_from = |observed: u128, blender: u128| {
+        view.observed_plan = Some(PlanId(observed));
+        view.configuration.rules[1].plan = PlanId(blender);
+        let track = match display(&view, false, false, None).route {
+            Some(Route::Refused { track, .. }) => track,
+            route => panic!("{route:?}"),
+        };
+        (track, spoken(&view).unwrap())
+    };
+    assert_eq!(
+        refused_from(1, 2),
+        (
+            RouteTrack::Main,
+            "Maintenant : Plan de retour, Utilisation normale. Changement refusé : Témoin, Haute \
+             performance."
+                .into()
+        )
+    );
+    // Blender décidait : son plan est resté quand Témoin s'est ouvert.
+    assert_eq!(
+        refused_from(3, 3),
+        (
+            RouteTrack::Branch,
+            "Maintenant : Blender, Économies d’énergie. Changement refusé : Témoin, Haute \
+             performance."
+                .into()
+        )
+    );
+    assert_eq!(
+        refused_from(3, 2),
+        (
+            RouteTrack::Aside,
+            "Maintenant : Différent du plan de retour, Économies d’énergie. Changement refusé : \
+             Témoin, Haute performance."
+                .into()
+        )
+    );
+}
+
+#[test]
+fn a_settling_change_keeps_the_previous_route() {
+    let mut view = active_view();
+    assert!(!display(&view, false, false, None).route_settling);
+    view.status = Status::ExitGrace { deadline_ms: 0 };
+    assert!(display(&view, false, false, None).route_settling);
+    view.status = Status::Applying;
+    assert!(display(&view, false, false, None).route_settling);
+    view.status = Status::Active;
+    view.configuration.rules.remove(0);
+    assert!(display(&view, false, false, None).route_settling);
+}
+
+#[test]
+fn every_other_state_hides_the_route() {
+    let changes: [Change; 7] = [
+        |v| v.configuration.automation_enabled = false,
+        |v| v.observed_plan = None,
+        |v| v.status = Status::Blocked(Error::Storage("journal".into())),
+        |v| v.status = Status::Recovering,
+        |v| v.status = Status::SessionInactive,
+        |v| v.status = Status::Exited,
+        |v| {
+            v.status = Status::Unconfigured;
+            v.cycle = None;
+        },
+    ];
+    for (index, change) in changes.into_iter().enumerate() {
+        let mut view = active_view();
+        change(&mut view);
+        let model = display(&view, false, false, None);
+        assert_eq!((index, model.route), (index, None));
+        assert!(!model.route_settling, "{index}");
+    }
 }
 
 #[test]
@@ -484,7 +679,7 @@ fn without_control_waits_instead_of_reporting_a_suspension() {
         model.notice,
         Some(Notice::ControlUnavailable("refus".into()))
     );
-    assert_eq!(model.return_line, "");
+    assert_eq!(model.route, None);
 }
 
 #[test]

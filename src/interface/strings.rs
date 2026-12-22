@@ -28,7 +28,6 @@ pub fn automation(automation: Automation) -> &'static str {
 }
 
 pub const ACTIVE_PLAN: &str = "Plan actif dans Windows";
-pub const NO_RETURN: &str = "Aucun retour prévu pour ce cycle.";
 pub const ADD_SOFTWARE: &str = "Ajouter un logiciel";
 pub const ADD_KEYS: [&str; 2] = ["Ctrl", "N"];
 pub const PAUSE_KEYS: [&str; 3] = ["Ctrl", "Alt", "P"];
@@ -37,8 +36,8 @@ pub const DEMO_TITLE: &str = "Démonstration";
 pub const DEMO_BADGE: &str = "Démo";
 pub const DEMO_TEXT: &str =
     "Les logiciels et les changements de plan sont simulés. Aucun réglage Windows n’est modifié.";
-pub const DEMO_START: &str = "Lancer le logiciel simulé";
-pub const DEMO_STOP: &str = "Arrêter le logiciel simulé";
+pub const DEMO_START: &str = "Lancer les logiciels simulés";
+pub const DEMO_STOP: &str = "Arrêter les logiciels simulés";
 pub const ASSOCIATED_SOFTWARE: &str = "Logiciels associés";
 pub const FOLLOW: &str = "Suivre";
 pub const MOVE_UP: &str = "Monter";
@@ -49,14 +48,102 @@ pub const DELETE: &str = "Supprimer";
 pub fn edit_title(label: &str) -> String {
     format!("Modifier {label}")
 }
-pub const SOFTWARE: &str = "Logiciel";
 pub const BROWSE: &str = "Parcourir…";
-pub const RUNNING_APP: &str = "Application ouverte";
 pub const RUNNING_APPS: &str = "Applications ouvertes";
 pub const FILTER_RUNNING: &str = "Filtrer les applications ouvertes";
 pub const RUNNING_LOADING: &str = "Recherche des applications ouvertes…";
 pub const NO_RUNNING: &str = "Aucune application ouverte.";
-pub const NO_RUNNING_MATCH: &str = "Aucune application ouverte ne correspond.";
+pub const NO_RUNNING_MATCH: &str = "Aucune application ouverte ne correspond à ce filtre.";
+pub const SOURCES: &str = "Où chercher le logiciel";
+pub const INSTALLED_GAMES: &str = "Jeux installés";
+pub const FILTER_GAMES: &str = "Filtrer les jeux";
+pub const GAMES_LOADING: &str = "Recherche des jeux installés…";
+pub const NO_GAME_MATCH: &str = "Aucun jeu ne correspond à ce filtre.";
+pub const NO_GAME: &str = "Aucun jeu trouvé";
+pub const NO_GAME_TEXT: &str = "PowerPlanSync a cherché dans Steam, Epic Games, GOG, EA app, \
+     Ubisoft Connect et Battle.net. Si votre jeu n’y est pas, choisissez son fichier. Vous pouvez \
+     aussi l’ouvrir, puis le choisir dans les applications ouvertes.";
+pub const SHOW_RUNNING: &str = "Voir les applications ouvertes";
+pub const ALREADY_LISTED: &str = "Déjà dans la liste";
+pub const CHOOSE_GAME_FILE: &str = "Choisir le fichier";
+pub const OTHER_FILE: &str = "Autre fichier…";
+pub const FILE_HELP: &str = "Dans le doute, prenez le premier. Si le jeu ouvre un autre fichier, \
+     PowerPlanSync l’indiquera sous la liste des logiciels.";
+
+pub fn other_file_title(game: &str) -> String {
+    format!("Un autre fichier {} s’est ouvert", of(game))
+}
+
+pub fn other_file_text(followed: &str, opened: &str, plan_unchanged: bool) -> String {
+    let plan = if plan_unchanged {
+        " Le plan n’a pas changé."
+    } else {
+        ""
+    };
+    format!(
+        "PowerPlanSync suit {followed}, pas {opened}.{plan} Si le jeu utilise {opened}, suivez ce \
+         fichier à la place."
+    )
+}
+
+pub fn keep_file(name: &str) -> String {
+    format!("Garder {}", shortened(name))
+}
+
+pub fn replace_with(name: &str) -> String {
+    format!("Remplacer par {}", shortened(name))
+}
+
+/// Un nom de fichier pour un bouton, qui ne passe pas à la ligne : le milieu d'un nom long saute.
+fn shortened(name: &str) -> String {
+    const KEPT: usize = 14;
+    let letters: Vec<char> = name.chars().collect();
+    if letters.len() <= KEPT * 2 {
+        return name.into();
+    }
+    let part = |letters: &[char]| letters.iter().collect::<String>();
+    format!(
+        "{}…{}",
+        part(&letters[..KEPT]),
+        part(&letters[letters.len() - KEPT..])
+    )
+}
+
+pub const CHOOSE_GAME: &str = "Choisissez au moins un jeu.";
+
+/// « Steam · 2 fichiers possibles », tant qu'aucun fichier n'est choisi.
+pub fn possible_files(count: usize) -> String {
+    match count {
+        0 => "aucun fichier trouvé".into(),
+        1 => "1 fichier possible".into(),
+        _ => format!("{count} fichiers possibles"),
+    }
+}
+
+pub fn games_chosen(count: usize) -> String {
+    match count {
+        1 => "1 jeu choisi".into(),
+        _ => format!("{count} jeux choisis"),
+    }
+}
+
+pub fn add_games(count: usize) -> String {
+    match count {
+        0 => ADD.into(),
+        1 => "Ajouter 1 jeu".into(),
+        _ => format!("Ajouter {count} jeux"),
+    }
+}
+
+/// Le nom lu du bouton qui choisit le fichier d'un jeu.
+pub fn game_file(game: &str) -> String {
+    format!("Fichier {}", of(game))
+}
+
+pub fn choose_file_of(game: &str) -> String {
+    format!("Choisissez le fichier {}.", of(game))
+}
+
 pub const INACCESSIBLE: &str = "Fichier inaccessible · impossible à suivre";
 pub const FILE: &str = "Fichier";
 pub const SAME_NAME: &str = "Le même nom dans un autre dossier compte comme un autre logiciel.";
@@ -84,26 +171,27 @@ pub const CANCEL: &str = "Annuler";
 pub const ENTER_KEYS: [&str; 1] = ["Entrée"];
 pub const ESCAPE_KEYS: [&str; 1] = ["Échap"];
 
-/// La ligne sous l'état, quand le plan de retour s'appliquera.
-pub fn return_when_closed(plan: &str) -> String {
-    format!(
-        "Plan de retour\u{a0}: {}, quand le dernier logiciel suivi se fermera.",
-        plan_name(plan)
-    )
-}
+// Schéma du trajet.
+pub const ROUTE_NOW: &str = "Maintenant";
+pub const ROUTE_NEXT: &str = "Ensuite, s’il est encore ouvert";
+pub const ROUTE_ALL_CLOSED: &str = "Quand tous seront fermés";
+pub const ROUTE_CLOSED: &str = "Quand il sera fermé";
+pub const ROUTE_NEXT_OPENING: &str = "À la prochaine ouverture";
+pub const ROUTE_SOFTWARE_PLAN: &str = "Plan du logiciel suivi";
+pub const ROUTE_OTHER_PLAN: &str = "Différent du plan de retour";
+pub const ROUTE_BEFORE: &str = "Avant";
+pub const ROUTE_CHOSEN: &str = "Choisi dans Windows";
+pub const ROUTE_NO_RETURN: &str = "Aucun retour prévu";
+/// Lu seulement : à l'écran, la croix ferme la voie.
+pub const ROUTE_REFUSED: &str = "Changement refusé";
 
-pub fn return_on_battery(plan: &str) -> String {
-    format!(
-        "Plan de retour\u{a0}: {}, appliqué si un logiciel suivi tourne au passage sur batterie.",
-        plan_name(plan)
-    )
-}
-
-pub fn return_on_pause(plan: &str) -> String {
-    format!(
-        "Plan de retour\u{a0}: {}, appliqué si un logiciel suivi tourne à la mise en pause.",
-        plan_name(plan)
-    )
+/// Une étape lue : « Maintenant : Battlefield 6, Haute performance. »
+pub fn route_step(when: &str, details: &str) -> String {
+    if details.is_empty() {
+        format!("{when}.")
+    } else {
+        format!("{when}\u{a0}: {details}.")
+    }
 }
 
 /// Le nom accessible d'une action de ligne : « Monter Blender ».
@@ -152,17 +240,10 @@ pub const RETURN_PLAN_MISSING: &str = "plan de retour à confirmer";
 pub const NO_CHANGE: &str = "aucun plan ne sera changé";
 pub const CHOSEN_IN_WINDOWS: &str = "plan choisi dans Windows";
 pub const REFUSED: &str = "Windows a refusé le changement de plan";
-pub const RETURN_PLAN_UNAVAILABLE: &str = "indisponible";
 pub const REFUSED_DETAIL: &str = "changement de plan refusé";
-pub const NO_AUTOMATIC_RETRY: &str = "PowerPlanSync ne réessaiera pas seul.";
 
 pub fn windows_kept(plan: &str) -> String {
     format!("Windows garde le plan {}", plan_name(plan))
-}
-
-/// La ligne sous l'état quand le retour a échoué en quittant.
-pub fn return_plan(plan: &str) -> String {
-    format!("Plan de retour\u{a0}: {}.", plan_name(plan))
 }
 
 pub fn return_failed_detail(active: &str) -> String {
@@ -252,8 +333,8 @@ pub const PAGE_HELP: &str = "Aide et limites";
 
 // Réglages.
 pub const AFTER_CLOSING: &str = "Après fermeture";
-pub const RETURN_PLAN_HINT: &str = "Appliqué quand le dernier logiciel suivi se ferme, même si ce plan \
-était déjà actif avant le cycle.";
+pub const RETURN_PLAN_HINT: &str = "Appliqué quand le dernier logiciel suivi se ferme, même si un \
+autre plan était actif avant son ouverture.";
 pub const CONDITIONS: &str = "Conditions";
 pub const ALLOW_ON_BATTERY: &str = "Changer de plan sur batterie";
 pub const ALLOW_ON_BATTERY_HINT: &str = "Sinon, sur batterie, aucun logiciel ne change le plan et un \
@@ -385,9 +466,29 @@ pub fn tray_tooltip(plan: &str, status: &str) -> String {
 }
 
 pub const GETTING_STARTED: &str = "Pour commencer";
-pub const NOTHING_BEFORE_ACTIVATION: &str = "Rien ne change dans Windows avant l’étape 3.";
+pub const NOTHING_BEFORE_ACTIVATION: &str = "rien ne change dans Windows avant l’étape 3";
 pub const STEP_ADD_HINT: &str =
     "Choisissez le fichier du logiciel ou une application déjà ouverte, puis son plan.";
+pub const CHOOSE_GAMES: &str = "Choisir parmi ces jeux";
+pub const CHOOSE_ONLY_GAME: &str = "Choisir ce jeu";
+pub const ADD_OTHER_SOFTWARE: &str = "Ajouter un autre logiciel";
+
+pub fn games_found(count: usize) -> String {
+    match count {
+        1 => "1 jeu trouvé sur ce PC\u{a0}:".into(),
+        _ => format!("{count} jeux trouvés sur ce PC\u{a0}:"),
+    }
+}
+
+/// Les jeux qui ne tiennent pas dans l'étape 1.
+pub fn other_games(count: usize) -> Option<String> {
+    match count {
+        0 => None,
+        1 => Some("et 1 autre".into()),
+        _ => Some(format!("et {count} autres")),
+    }
+}
+
 pub const STEP_ADD_FOLLOW: &str =
     "Ajoutez un logiciel, ou activez Suivre sur un logiciel de la liste ci-dessous.";
 pub const STEP_ADD_REPLAN: &str =
@@ -445,8 +546,6 @@ fn of(label: &str) -> String {
 }
 
 pub const SETTINGS_UNREADABLE_DETAIL: &str = "réglages illisibles";
-pub const SETTINGS_UNREADABLE_NOTE: &str =
-    "Les logiciels associés s’afficheront une fois les réglages lus.";
 pub const SETTINGS_UNREADABLE: &str = "Les réglages sont illisibles";
 pub const SETTINGS_UNREADABLE_TEXT: &str = "PowerPlanSync n’a pas pu lire config.json. Le \
 fichier et sa copie de secours sont conservés sans modification. L’automatisation reste arrêtée \
@@ -459,7 +558,6 @@ pub const OPEN_GUIDE: &str = "Ouvrir le guide";
 pub const OPEN_POWER_OPTIONS: &str = "Ouvrir les options d’alimentation";
 pub const RESUME_AUTOMATION: &str = "Reprendre l’automatisation";
 pub const QUIT_ANYWAY: &str = "Quitter quand même";
-pub const CHOSEN_TITLE: &str = "Plan modifié dans Windows";
 
 pub fn chosen_text(chosen: &str) -> String {
     format!(
@@ -479,8 +577,8 @@ pub fn chosen_hint(plan: &str, label: &str) -> String {
 
 pub fn refused_text(plan: &str, label: &str) -> String {
     format!(
-        "Le plan {} n’a pas été appliqué pour {}. Réessayez, ou vérifiez ce plan dans les \
-         options d’alimentation.",
+        "Le plan {} n’a pas été appliqué pour {}. PowerPlanSync ne réessaiera pas seul. \
+         Réessayez, ou vérifiez ce plan dans les options d’alimentation.",
         plan_name(plan),
         software_name(label)
     )

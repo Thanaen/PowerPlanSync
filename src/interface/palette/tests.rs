@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{Entity, FocusHandle, TestAppContext, VisualTestContext, div};
+use gpui::{Entity, FocusHandle, Focusable, TestAppContext, VisualTestContext, div};
 
 use super::*;
 use crate::interface::window::{self, MainWindow, ShellEvent};
@@ -143,6 +143,12 @@ impl Render for Opener {
     }
 }
 
+impl Focusable for Opener {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.0.clone()
+    }
+}
+
 struct Harness {
     main: Entity<MainWindow>,
     opener: FocusHandle,
@@ -276,7 +282,7 @@ fn the_palette_does_not_open_over_a_dialog(cx: &mut TestAppContext) {
     let (harness, cx) = open_window(UiDisplayModel::default(), cx);
     harness.main.update(cx, |main, cx| {
         let dialog = cx.new(|cx| Opener(cx.focus_handle()));
-        main.set_dialog(Some(dialog.into()), cx);
+        main.set_dialog(dialog, cx);
     });
     cx.simulate_keystrokes("ctrl-shift-p");
     assert!(palette(&harness, cx).is_none());
@@ -287,7 +293,7 @@ fn the_window_shortcuts_wait_for_the_dialog_to_close(cx: &mut TestAppContext) {
     let (harness, cx) = open_window(UiDisplayModel::default(), cx);
     harness.main.update(cx, |main, cx| {
         let dialog = cx.new(|cx| Opener(cx.focus_handle()));
-        main.set_dialog(Some(dialog.into()), cx);
+        main.set_dialog(dialog, cx);
     });
     cx.simulate_keystrokes("f1 ctrl-, ctrl-q ctrl-n ctrl-alt-p ctrl-z");
     assert!(harness.events.borrow().is_empty());

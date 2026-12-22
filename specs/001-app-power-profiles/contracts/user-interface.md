@@ -26,7 +26,9 @@ est **étroite** : ce seuil unique remplace les deux précédents. Les onglets p
 titre et **Commandes** se réduit à son icône. La page **Logiciels** commence par **Plan
 actif dans Windows**, la pastille et le nom du plan observé. Sous ce nom, un statut associe une
 icône, un mot-clé en gras et une phrase, par exemple « Automatisation active · Battlefield 6 est
-ouvert ». L'état ne repose jamais sur la couleur seule.
+ouvert ». L'état ne repose jamais sur la couleur seule. Le mot-clé devient rouge, avec une croix,
+seulement quand une erreur arrête l'automatisation. Une action qui échoue sans l'arrêter, ou une
+entrée de démarrage qui lance une autre copie, n'a que son message.
 
 Les actions sont **Ajouter un logiciel** (Ctrl+N) et **Mettre en pause** ou **Reprendre**
 (Ctrl+Alt+P). Chaque surface n'a qu'une action principale. En pause, c'est **Reprendre**, placé
@@ -140,20 +142,21 @@ cocher plusieurs :
   du fichier choisi. Rien n'est choisi d'avance ;
 - si aucun fichier n'est plausible, la ligne indique « Steam · aucun fichier trouvé » et la liste ne
   contient que **Autre fichier…** ;
-- la case et le choix du fichier sont deux arrêts de tabulation. Ouvrir la liste des fichiers ne
-  change pas la case.
+- la case et le choix du fichier sont deux arrêts de tabulation. Ouvrir la liste des fichiers ou
+  choisir un fichier ne change pas la case.
 
 Le pied du dialogue donne le compte, « 3 jeux choisis » ou « 1 jeu choisi », et le bouton principal
 le reprend : **Ajouter 3 jeux** ou **Ajouter 1 jeu** (Entrée). Sans jeu coché, il dit **Ajouter**, est
 indisponible, et le pied affiche « Choisissez au moins un jeu. ». Il est aussi indisponible tant
-qu'un jeu coché n'a pas de fichier (« Choisissez le fichier de Baldur's Gate 3. »). Les jeux s'ajoutent à la fin de **Logiciels associés**, dans
+qu'un jeu coché n'a pas de fichier (« Choisissez le fichier de Baldur's Gate 3. »). S'il ne manque que le plan, le pied affiche
+« Choisissez un plan. ». Les jeux s'ajoutent à la fin de **Logiciels associés**, dans
 l'ordre de la liste, avec leur nom et le plan choisi. Ils sont tous enregistrés, ou aucun.
 
 Pendant la recherche, l'onglet affiche « Recherche des jeux installés… ». Sans résultat, il affiche
 « Aucun jeu trouvé » et « PowerPlanSync a cherché dans Steam, Epic Games, GOG, EA app, Ubisoft
 Connect et Battle.net. Si votre jeu n'y est pas, choisissez son fichier. Vous pouvez aussi l'ouvrir,
 puis le choisir dans les applications ouvertes. », avec **Parcourir…** et **Voir les applications
-ouvertes** ; **Plan pendant l'exécution** est alors masqué. Un filtre sans résultat affiche « Aucun jeu ne correspond à ce filtre. ».
+ouvertes** ; **Plan pendant l'exécution** est alors masqué et le clavier reste dans le dialogue. Un filtre sans résultat affiche « Aucun jeu ne correspond à ce filtre. ».
 
 **Applications ouvertes** permet d'en choisir une seule, avec **Filtrer les applications ouvertes**
 (« Aucune application ouverte ne correspond à ce filtre. »). L'onglet affiche ensuite le fichier
@@ -173,7 +176,7 @@ s'annonce par « Fichier introuvable » ; l'utilisateur choisit le nouveau fichi
 
 Si **Ajouter** ou **Enregistrer** échoue, que la règle soit refusée ou que la configuration ne
 puisse pas être enregistrée, le dialogue reste ouvert, garde la saisie et affiche l'erreur en
-tête. Rien n'est enregistré. L'utilisateur peut réessayer ou fermer par **Annuler**. La page
+tête. Rien n'est enregistré. L'erreur disparaît quand un jeu ou un fichier est choisi. L'utilisateur peut réessayer ou fermer par **Annuler**. La page
 affiche le même message, qui reste visible après la fermeture du dialogue.
 
 ## États signalés dans la fenêtre
@@ -202,7 +205,9 @@ dans une boîte de dialogue bloquante :
   fichier. Il disparaît si le fichier suivi s'ouvre, ou si le
   logiciel est modifié, retiré ou n'est plus suivi. Un seul message est affiché à la fois ; celui
   d'un retrait annulable passe devant. Fenêtre fermée, rien n'est notifié : le message attend la
-  prochaine ouverture. En fenêtre étroite, les boutons passent sous le texte.
+  prochaine ouverture. En fenêtre étroite, les boutons passent sous le texte. Un nom de
+  fichier long est raccourci au milieu dans les boutons. Le message occupe au plus 45 % de la hauteur
+  de la fenêtre, puis défile.
 - **Windows a refusé le changement de plan** : badge **Refusé**, actions **Réessayer** et
   **Ouvrir les options d'alimentation**. PowerPlanSync ne réessaie pas seul.
 - **Le retour au plan Utilisation normale a échoué** (en quittant) : actions **Réessayer**,
@@ -237,7 +242,7 @@ clic ouvre la fenêtre. L'infobulle donne le plan actif et sa raison. La forme e
 l'icône suivent l'état : le « P » de l'application sur fond marine pour un plan de logiciel
 appliqué, une barre seule sur fond ardoise quand aucun ne l'est, un « P » interrompu sur fond ocre
 pour une automatisation suspendue par un choix fait dans Windows, une croix sur fond rouge quand
-une action est nécessaire. Fermer la fenêtre
+une erreur arrête l'automatisation. Fermer la fenêtre
 conserve l'icône et libère les ressources de la fenêtre : son processus s'arrête (D18). Au premier masquage, une notification
 l'explique une seule fois : « PowerPlanSync reste ouvert ».
 

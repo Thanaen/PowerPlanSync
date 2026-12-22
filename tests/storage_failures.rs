@@ -108,6 +108,7 @@ fn native_utf16_survives_configuration_roundtrip() {
         executable: ExecutablePath(vec![67, 58, 92, 0xd800, 46, 101, 120, 101]),
         plan: PlanId(u128::MAX),
         enabled: true,
+        alternatives: vec![],
     });
     s.save_configuration(&c).unwrap();
     assert_eq!(s.load_configuration().unwrap(), c);
@@ -176,6 +177,7 @@ fn configured() -> Configuration {
             executable: ExecutablePath(vec![67, 58, 92, 116, 46, 101, 120, 101]),
             plan: PlanId(2),
             enabled: true,
+            alternatives: vec![],
         }],
         return_plan: Some(PlanId(1)),
         automation_enabled: true,
@@ -272,4 +274,90 @@ fn reload_refuses_a_rule_id_the_interface_cannot_address() {
     assert_eq!(c.view().configuration, configured());
     assert_eq!(fs::read(f.0.join("config.json")).unwrap(), bytes);
     assert!(power.0.borrow().is_empty());
+}
+
+fn file(name: &str) -> ExecutablePath {
+    ExecutablePath(format!(r"C:\JEU\{name}").encode_utf16().collect())
+}
+
+/// Un `config.json` écrit avant les autres fichiers (T094).
+const BEFORE_ALTERNATIVES: &str = r#"{
+  "schema_version": 1,
+  "rules": [{
+    "id": 7, "label": "Témoin", "executable": [67, 58, 92, 116], "plan": 2, "enabled": true
+  }],
+  "return_plan": 1, "automation_enabled": true, "paused": false,
+  "allow_on_battery": true, "start_at_login": false
+}"#;
+
+#[test]
+fn a_configuration_without_alternatives_is_read_and_rewritten_without_loss() {
+    let f = Folder::new();
+    let path = f.0.join("config.json");
+    let mut s = FileStore::new(&f.0).unwrap();
+    fs::write(&path, BEFORE_ALTERNATIVES).unwrap();
+    let mut c = s.load_configuration().unwrap();
+    assert_eq!(c.rules[0].id, RuleId(7));
+    assert_eq!(c.rules[0].alternatives, []);
+    s.save_configuration(&c).unwrap();
+    let value = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+    let written = fs::read_to_string(&path).unwrap();
+    assert_eq!(value(&written), value(BEFORE_ALTERNATIVES));
+
+    c.rules[0].alternatives = vec![file("B.EXE"), file("C.EXE")];
+    s.save_configuration(&c).unwrap();
+    assert_eq!(s.load_configuration().unwrap(), c);
+}
+
+#[test]
+fn editing_the_file_forgets_the_alternatives_and_the_rest_keeps_them() {
+    let mut rule = configured().rules.remove(0);
+    rule.executable = file("A.EXE");
+    rule.alternatives = vec![file("B.EXE"), file("C.EXE")];
+    let before = rule.clone();
+    rule.change_executable(file("A.EXE"));
+    assert_eq!(rule, before);
+    rule.change_executable(file("D.EXE"));
+    assert_eq!(rule.executable, file("D.EXE"));
+    assert_eq!(rule.alternatives, []);
+}
+
+#[test]
+fn replacing_swaps_the_files_and_keeping_drops_the_alternative() {
+    let mut rule = configured().rules.remove(0);
+    rule.executable = file("A.EXE");
+    rule.alternatives = vec![file("B.EXE"), file("C.EXE")];
+    rule.replace_with(&file("C.EXE"));
+    assert_eq!(rule.executable, file("C.EXE"));
+    assert_eq!(rule.alternatives, [file("B.EXE"), file("A.EXE")]);
+    rule.replace_with(&file("ABSENT.EXE"));
+    rule.keep_instead_of(&file("B.EXE"));
+    assert_eq!(rule.executable, file("C.EXE"));
+    assert_eq!(rule.alternatives, [file("A.EXE")]);
+}
+
+#[test]
+fn invalid_alternatives_are_refused_and_the_file_is_kept() {
+    let f = Folder::new();
+    let path = f.0.join("config.json");
+    let mut s = FileStore::new(&f.0).unwrap();
+    let mut c = configured();
+    let numbered = |count: usize| (0..count).map(|n| file(&n.to_string())).collect::<Vec<_>>();
+    c.rules[0].alternatives = numbered(MAX_ALTERNATIVES);
+    s.save_configuration(&c).unwrap();
+    for alternatives in [
+        numbered(MAX_ALTERNATIVES + 1),
+        vec![c.rules[0].executable.clone()],
+        vec![file("B.EXE"), file("B.EXE")],
+        vec![ExecutablePath(vec![])],
+        vec![ExecutablePath(vec![65, 0])],
+        vec![ExecutablePath(vec![65; 32_768])],
+    ] {
+        c.rules[0].alternatives = alternatives;
+        let written = serde_json::to_vec(&c).unwrap();
+        fs::write(&path, &written).unwrap();
+        assert!(s.load_configuration().is_err());
+        assert!(s.save_configuration(&configured()).is_err());
+        assert_eq!(fs::read(&path).unwrap(), written);
+    }
 }

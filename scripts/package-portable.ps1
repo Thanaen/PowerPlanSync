@@ -27,7 +27,7 @@ $sources = @(
     [pscustomobject]@{ Source = Join-Path $repo 'LICENSE'; Destination = 'LICENSE' },
     [pscustomobject]@{ Source = [IO.Path]::GetFullPath($NoticesPath); Destination = 'THIRD_PARTY_NOTICES.md' },
     [pscustomobject]@{ Source = [IO.Path]::GetFullPath($LicenseTextsPath); Destination = 'notices/THIRD_PARTY_LICENSES.txt' },
-    [pscustomobject]@{ Source = Join-Path $repo 'assets/fonts/OFL.txt'; Destination = 'notices/OFL-IBM-Plex.txt' },
+    [pscustomobject]@{ Source = Join-Path $repo 'assets/fonts/OFL.txt'; Destination = 'notices/OFL-Barlow.txt' },
     [pscustomobject]@{ Source = Join-Path $repo 'assets/icons/LICENSE'; Destination = 'notices/LICENSE-Lucide.txt' }
 )
 foreach ($item in $sources) {

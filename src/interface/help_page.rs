@@ -30,7 +30,7 @@ impl HelpPage {
         let link = |id: &'static str, label: &'static str, action: UiAction| {
             let on_action = Rc::clone(&self.on_action);
             Button::new(id, label, ButtonStyle::Outlined)
-                .backdrop(theme.editor)
+                .backdrop(theme.background)
                 .on_click(move |_, _, cx| on_action(action.clone(), cx))
         };
         div()
@@ -63,13 +63,13 @@ fn section(title: &'static str, body: &'static str, theme: &Theme) -> impl IntoE
                 .id(title)
                 .role(Role::Heading)
                 .aria_label(title)
-                .type_style(text::HEADLINE_SM)
+                .type_style(text::SECTION)
                 .text_color(theme.text)
                 .child(title),
         )
         .child(
             div()
-                .type_style(text::LABEL_MD)
+                .type_style(text::BODY)
                 .text_color(theme.text)
                 .child(readable((title, 1usize), body)),
         )
@@ -81,7 +81,7 @@ impl Render for HelpPage {
         let narrow = is_narrow(window);
         div()
             .px(if narrow { BASE_16 } else { BASE_24 })
-            .pt(BASE_20)
+            .pt(BASE_24)
             .pb(BASE_24)
             .max_w(MAX_READABLE_WIDTH)
             .flex()
@@ -97,13 +97,13 @@ impl Render for HelpPage {
                             .id("title")
                             .role(Role::Heading)
                             .aria_label(strings::PAGE_HELP)
-                            .type_style(text::HEADLINE_LG)
+                            .type_style(text::DISPLAY)
                             .text_color(theme.text)
                             .child(strings::PAGE_HELP),
                     )
                     .child(
                         div()
-                            .type_style(text::LABEL_SM)
+                            .type_style(text::SECONDARY)
                             .text_color(theme.text_muted)
                             .child(readable("subtitle", strings::HELP_SUBTITLE)),
                     ),

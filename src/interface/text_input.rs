@@ -70,6 +70,8 @@ pub struct TextInput {
     pub backdrop: Option<Hsla>,
     /// Drawn with the variant border while disabled, as a setting switched off.
     pub dim_border_when_disabled: bool,
+    /// Drawn before the text, as on a search field.
+    pub icon: Option<&'static str>,
     /// Drawn without its border, padding and fill, inside a box that draws them.
     pub frameless: bool,
     selected_range: Range<usize>,
@@ -100,6 +102,7 @@ impl TextInput {
             invalid: false,
             backdrop: None,
             dim_border_when_disabled: false,
+            icon: None,
             frameless: false,
             selected_range: 0..0,
             selection_reversed: false,
@@ -715,7 +718,7 @@ impl Render for TextInput {
             },
             placeholder: theme.text_placeholder,
             caret: theme.text,
-            selection: theme.accent_background,
+            selection: theme.selection,
         };
         let border = if self.invalid {
             theme.error
@@ -731,22 +734,24 @@ impl Render for TextInput {
             .aria_label(self.name.clone())
             .aria_value(SharedString::from(self.content.clone()))
             .aria_placeholder(self.placeholder.clone())
-            .h(token::BUTTON_MEDIUM)
+            .h(token::FIELD)
             .flex()
             .items_center()
-            .type_style(text::LABEL_MD)
+            .gap(BASE_08)
+            .type_style(text::CONTROL)
             .overflow_hidden()
             .when(!self.frameless, |field| {
                 field
-                    .px(BASE_08)
-                    .rounded(radius::SM)
+                    .px(BASE_12)
+                    .rounded(radius::MD)
                     .border_1()
                     .border_color(border)
             })
-            .child(TextElement {
+            .children(self.icon.map(|icon| widgets::icon(icon, theme.text_muted)))
+            .child(div().flex_1().min_w_0().child(TextElement {
                 input: cx.entity(),
                 colors,
-            });
+            }));
         let frameless = self.frameless;
         let (disabled, invalid) = (self.disabled, self.invalid);
         // GPUI n'a pas de setter pour ces états, seulement ce crochet sur le nœud.
@@ -760,12 +765,12 @@ impl Render for TextInput {
             }
         });
         if self.disabled {
-            return field.when(!frameless, |field| field.bg(theme.element));
+            return field.when(!frameless, |field| field.bg(theme.surface));
         }
         field
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
-            .when(!frameless, |field| field.bg(theme.editor))
+            .when(!frameless, |field| field.bg(theme.surface))
             .cursor(CursorStyle::IBeam)
             .when(!frameless, |field| {
                 field.focus(move |style| ring.apply(style))
