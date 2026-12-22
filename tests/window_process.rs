@@ -187,8 +187,8 @@ fn losing_the_tracker_stops_the_window_process() {
     );
 }
 
-/// × et Alt+F4 envoient `SC_CLOSE`, que l'attente COM de UI Automation jetait à l'ouverture
-/// (#59).
+/// Alt+F4 et l'action d'accessibilité de × envoient `SC_CLOSE`, que l'attente COM de UI
+/// Automation jetait à l'ouverture (#59). Un clic sur × poste directement `WM_CLOSE`.
 #[test]
 fn a_close_requested_as_soon_as_the_window_shows_stops_the_process() {
     let mut window = launch();
