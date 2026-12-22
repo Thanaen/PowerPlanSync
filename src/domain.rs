@@ -89,7 +89,7 @@ impl Configuration {
         }
         if self.automation_enabled && !self.rules.iter().any(|r| r.enabled) {
             return Err(Error::InvalidConfiguration(
-                "Ajoutez une règle active".into(),
+                "Suivez au moins un logiciel pour activer l’automatisation.".into(),
             ));
         }
         if self.automation_enabled && self.return_plan.is_none() {
@@ -102,7 +102,7 @@ impl Configuration {
             // tronqué et viserait une autre règle.
             if i32::try_from(rule.id.0).is_err() {
                 return Err(Error::InvalidConfiguration(
-                    "Une règle possède un identifiant incompatible avec cette version. La configuration est conservée.".into(),
+                    "Un logiciel de la liste est incompatible avec cette version. La configuration est conservée.".into(),
                 ));
             }
             if rule.executable.0.is_empty() || rule.executable.0.contains(&0) {
@@ -112,7 +112,9 @@ impl Configuration {
                 .iter()
                 .any(|r| r.id == rule.id || r.executable == rule.executable)
             {
-                return Err(Error::InvalidConfiguration("Règle en double".into()));
+                return Err(Error::InvalidConfiguration(
+                    "Ce logiciel est déjà dans la liste.".into(),
+                ));
             }
             let others = &rule.alternatives;
             if others.len() > MAX_ALTERNATIVES

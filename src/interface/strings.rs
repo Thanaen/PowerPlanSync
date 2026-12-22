@@ -230,6 +230,10 @@ pub fn software_open(label: &str) -> String {
     format!("{label} est ouvert")
 }
 
+pub fn taking_over(label: &str) -> String {
+    format!("{label} prend le relais dans quelques secondes")
+}
+
 pub const RETURNING: &str = "retour dans quelques secondes";
 pub const APPLYING: &str = "changement de plan en cours";
 pub const ON_BATTERY: &str = "sur batterie, aucun plan ne sera changé";

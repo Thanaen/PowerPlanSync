@@ -119,6 +119,7 @@ struct ListedFile {
 struct ListedGame {
     name: String,
     launcher: Launcher,
+    folder: Option<ExecutablePath>,
     files: Vec<ListedFile>,
     proposed: Option<usize>,
 }
@@ -135,6 +136,23 @@ pub struct ChosenGame {
 /// règles. Un jeu y est désigné par son rang.
 #[derive(Default)]
 pub struct Listing(Vec<ListedGame>);
+
+impl ListedGame {
+    /// Le fichier d'une règle ajoutée pour ce jeu par **Autre fichier…**. Le nom écarte un outil
+    /// rangé dans son dossier, le dossier écarte le même jeu installé par un autre lanceur.
+    fn picked_by_hand<'a>(&self, rules: &'a [AppRule]) -> Option<&'a ExecutablePath> {
+        let folder = self.folder.as_ref()?;
+        rules
+            .iter()
+            .filter(|rule| rule.label == self.name)
+            .map(|rule| &rule.executable)
+            .find(|file| {
+                let inside = file.0.strip_prefix(folder.0.as_slice());
+                inside.is_some_and(|rest| rest.first() == Some(&u16::from(b'\\')))
+                    && self.files.iter().all(|known| known.normalized != **file)
+            })
+    }
+}
 
 impl Listing {
     /// `normalize` ouvre chaque fichier : à appeler dans le thread qui lit les lanceurs.
@@ -154,6 +172,7 @@ impl Listing {
                 .filter_map(|path| Some((path, normalize(path)?)))
                 .collect();
             ListedGame {
+                folder: normalize(&game.directory),
                 proposed: files
                     .iter()
                     .position(|(path, _)| proposed.as_ref() == Some(path)),
@@ -195,13 +214,20 @@ impl Listing {
         self.0
             .iter()
             .enumerate()
-            .map(|(index, game)| GameDisplay {
-                id: index as u32,
-                name: game.name.clone(),
-                launcher: game.launcher,
-                files: game.files.iter().map(|file| file.path.clone()).collect(),
-                proposed: game.proposed.map(|file| file as u32),
-                followed: followed(index).map(|file| file as u32),
+            .map(|(index, game)| {
+                let mut files: Vec<_> = game.files.iter().map(|file| file.path.clone()).collect();
+                let followed = followed(index).or_else(|| {
+                    files.push(game.picked_by_hand(rules)?.display());
+                    Some(files.len() - 1)
+                });
+                GameDisplay {
+                    id: index as u32,
+                    name: game.name.clone(),
+                    launcher: game.launcher,
+                    files,
+                    proposed: game.proposed.map(|file| file as u32),
+                    followed: followed.map(|file| file as u32),
+                }
             })
             .collect()
     }

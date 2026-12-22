@@ -1,0 +1,2 @@
+fr: Les messages disent mieux ce qui bloque et ce qui va suivre, et « Ouvrir les options d’alimentation » mène à la liste des plans. Après un arrêt brutal, le plan d’un logiciel encore ouvert n’est plus retiré par erreur.
+en: Messages are clearer about what is blocked and what comes next, and “Open power options” leads to the list of plans. After a sudden stop, the plan of a program that is still open is no longer removed by mistake.

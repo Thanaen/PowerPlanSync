@@ -161,7 +161,7 @@ fn next_rule_id(rules: &[AppRule]) -> Result<RuleId, String> {
     last.checked_add(1)
         .filter(|id| *id <= i32::MAX as u64)
         .map(RuleId)
-        .ok_or_else(|| "Le nombre maximal de règles est atteint.".into())
+        .ok_or_else(|| "Le nombre maximal de logiciels est atteint.".into())
 }
 
 struct Worker {
@@ -178,6 +178,7 @@ struct Worker {
     demo_running: bool,
     chosen: HashMap<String, PathBuf>,
     running: Vec<PathBuf>,
+    /// La dernière commande était **Quitter** : si le retour échoue, **Réessayer** la reprend.
     quit_requested: bool,
     /// `config.json` n'a pas pu être lu au dernier essai de prise du contrôle.
     settings_unreadable: bool,
@@ -501,6 +502,9 @@ impl Worker {
     }
     fn command(&mut self, command: Command) -> bool {
         let preserve_message = matches!(command, Command::Refresh | Command::Observe(_));
+        if !preserve_message {
+            self.quit_requested = matches!(command, Command::Quit | Command::QuitAnyway);
+        }
         if let Some(controller) = &mut self.controller {
             match controller.handle(command) {
                 Ok(_) => {
@@ -618,8 +622,9 @@ impl Worker {
                 return Ok(());
             }
             UiAction::OpenWindowsSettings => {
-                std::process::Command::new("explorer.exe")
-                    .arg("ms-settings:powersleep")
+                // La liste des plans : la page « Alimentation » des Paramètres n'en montre aucune.
+                std::process::Command::new("control.exe")
+                    .args(["/name", "Microsoft.PowerOptions"])
                     .spawn()
                     .map_err(|_| "Les réglages Windows ne peuvent pas être ouverts.")?;
                 return Ok(());
@@ -656,7 +661,6 @@ impl Worker {
                 return Ok(());
             }
             UiAction::Quit | UiAction::QuitAfterFailedRestore => {
-                self.quit_requested = true;
                 if self.controller.is_none() {
                     send_ui(UiCommand::Quit);
                 } else {
@@ -793,7 +797,7 @@ impl Worker {
                 .rules
                 .iter()
                 .position(|r| r.id.0 == id as u64)
-                .ok_or_else(|| "Cette règle n’existe plus.".to_string())
+                .ok_or_else(|| "Ce logiciel n’est plus dans la liste.".to_string())
         };
         let editing = matches!(
             action,

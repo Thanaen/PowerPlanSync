@@ -132,7 +132,8 @@ principal n'ajoute que celle de l'onglet affiché. **Annuler** (Échap) ferme sa
 cocher plusieurs :
 
 - chaque ligne donne le nom du jeu, son lanceur et le chemin abrégé du fichier à suivre ;
-- un jeu dont le fichier est déjà suivi est coché, indisponible, avec « Déjà dans la liste » ;
+- un jeu dont le fichier est déjà suivi est coché, indisponible, avec « Déjà dans la liste ». Il en va
+  de même d'un fichier choisi à la main dans son dossier, tant que le logiciel garde le nom du jeu ;
 - si le lanceur déclare le fichier du jeu, il est proposé. S'il existe d'autres candidats, un bouton à
   son nom permet d'en changer ;
 - sinon, si plusieurs fichiers sont plausibles, la ligne indique « Steam · 2 fichiers possibles » et un
@@ -189,7 +190,8 @@ dans une boîte de dialogue bloquante :
   explique : « Le plan Économies d'énergie a été choisi dans Windows pendant le cycle.
   PowerPlanSync garde ce plan et ne reviendra pas au plan de retour quand le dernier logiciel suivi
   se fermera. Reprendre l'automatisation applique de nouveau le plan Haute performance, car
-  Battlefield 6 est ouvert. ».
+  Battlefield 6 est ouvert. ». La dernière phrase nomme le premier logiciel suivi encore ouvert. Elle
+  est omise s'il n'y en a pas, ou si l'alimentation n'autorise aucun changement.
 - **Autre fichier d'un jeu** (FR-030) : message sous la liste, qui ne déplace aucune ligne, titré
   « Un autre fichier de Baldur's Gate 3 s'est ouvert », texte « PowerPlanSync suit bg3.exe, pas
   bg3_dx11.exe. Le plan n'a pas changé. Si le jeu utilise bg3_dx11.exe, suivez ce fichier à la
@@ -209,14 +211,19 @@ dans une boîte de dialogue bloquante :
   fichier long est raccourci au milieu dans les boutons. Le message occupe au plus 45 % de la hauteur
   de la fenêtre, puis défile.
 - **Windows a refusé le changement de plan** : badge **Refusé**, actions **Réessayer** et
-  **Ouvrir les options d'alimentation**. PowerPlanSync ne réessaie pas seul.
+  **Ouvrir les options d'alimentation**, qui ouvre la liste des plans du Panneau de configuration.
+  PowerPlanSync ne réessaie pas seul.
+- **Automatisation bloquée pour une autre raison** : le message donne cette raison et **Réessayer**.
+  Une autre erreur s'affiche à sa suite, jamais à sa place.
 - **Le plan de retour n'est plus installé** : aucun cycle ne commence et le plan actif ne change
   pas. À l'ouverture d'un logiciel suivi, le message « Le plan de retour n’est plus disponible.
   Choisissez-en un autre dans Réglages, puis réessayez. » propose **Réessayer**. S'il disparaît
   pendant un cycle, son retour est déjà réservé : à la fermeture, le message demande de choisir un
   plan dans Windows.
 - **Le retour au plan Utilisation normale a échoué** (en quittant) : actions **Réessayer**,
-  **Ouvrir les options d'alimentation** et **Quitter quand même**.
+  **Ouvrir les options d'alimentation** et **Quitter quand même**. Toute autre commande, comme
+  **Mettre en pause**, abandonne la demande de quitter : **Réessayer** ne ferme alors plus
+  l'application.
 - **Sur batterie** : « Automatisation en attente · sur batterie, aucun plan ne sera changé ».
 - **Contrôle indisponible** (une autre session Windows gère déjà les plans) : message titré
   « Contrôle indisponible », texte « PowerPlanSync gère déjà les plans depuis une autre session
