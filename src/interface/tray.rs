@@ -268,7 +268,7 @@ mod native {
     fn route_events(route: Route) {
         static INSTALL: Once = Once::new();
         INSTALL.call_once(|| {
-            MenuEvent::set_event_handler(Some(|event: MenuEvent| {
+            MenuEvent::set_event_handler(Some(Arc::new(|event: MenuEvent| {
                 let command = {
                     let route = ROUTE.lock().unwrap_or_else(PoisonError::into_inner);
                     let Some(route) = route.as_ref() else { return };
@@ -289,7 +289,7 @@ mod native {
                 };
                 // Hors du verrou : la commande peut détruire l'icône.
                 (command.0)(command.1);
-            }));
+            })));
             TrayIconEvent::set_event_handler(Some(|event| {
                 if !matches!(
                     event,
