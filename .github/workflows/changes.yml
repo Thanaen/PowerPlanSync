@@ -1,0 +1,29 @@
+name: Notes de version
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Tests du script
+        working-directory: scripts
+        run: python3 -m unittest test_changes
+      - name: Fichier de notes de version
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          mapfile -t added < <(git -c core.quotePath=false diff --name-only --diff-filter=A HEAD^1 HEAD)
+          python3 scripts/changes.py check --title "$TITLE" --added "${added[@]}"
