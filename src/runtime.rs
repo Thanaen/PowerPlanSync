@@ -308,6 +308,8 @@ impl Worker {
             }
         };
         self.controller = Some(controller);
+        // La perte de session a pu rendre le contrôle par la même commande que **Quitter**.
+        self.quit_requested = false;
         self.open_listener = open_listener;
         self.lease = lease;
         self.data_lock = data_lock;
@@ -1377,6 +1379,12 @@ mod tests {
         worker.action(UiAction::Retry).unwrap();
         assert_eq!(worker.view().status, Status::Paused);
         assert_eq!(worker.view().observed_plan, Some(BALANCED));
+
+        // La session quittée rend le contrôle, puis le reprend à son retour.
+        worker.command(Command::Quit);
+        worker.controller = None;
+        worker.acquire().unwrap();
+        assert!(!worker.quit_requested);
         cleanup(worker);
     }
     #[test]

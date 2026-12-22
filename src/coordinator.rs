@@ -99,11 +99,15 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
         }
     }
     pub fn handle(&mut self, command: Command) -> Result<ViewState, Error> {
-        if let Err(error) = self.handle_inner(command) {
+        let result = self.handle_inner(command);
+        if let Err(error) = &result {
             self.state.status = Status::Blocked(error.clone());
-            return Err(error);
         }
-        Ok(self.view())
+        // Une récupération interrompue attendra de nouveau dix secondes entières.
+        if self.state.status != Status::Recovering {
+            self.recovery_unsure_since = None;
+        }
+        result.map(|()| self.view())
     }
     fn handle_inner(&mut self, command: Command) -> Result<(), Error> {
         let explicit = match &command {
@@ -431,7 +435,7 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
         let intent = engine::decide(&mut self.state, &self.configuration, &self.snapshot, true);
         // Un logiciel encore ouvert mais illisible passerait pour fermé : rien n'est connu de lui
         // après un redémarrage.
-        if intent == Intent::Restore(Status::Idle)
+        if self.presumes_closure(&intent)
             && engine::closure_is_unproven(&self.configuration, &self.snapshot)
         {
             let now = self.snapshot.now_ms;
@@ -441,11 +445,24 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
                 return Ok(());
             }
         }
-        self.recovery_unsure_since = None;
         match intent {
             Intent::Apply { rule, plan } => self.apply(rule, plan),
             Intent::Restore(status) => self.restore(status),
             _ => Ok(()),
+        }
+    }
+    /// Revenir, ou passer à un logiciel moins prioritaire, suppose que celui du cycle est fermé.
+    fn presumes_closure(&self, intent: &Intent) -> bool {
+        let rank = |id: RuleId| {
+            let rules = &self.configuration.rules;
+            rules.iter().position(|r| r.enabled && r.id == id)
+        };
+        match (intent, &self.state.cycle) {
+            (Intent::Restore(Status::Idle), _) => true,
+            (Intent::Apply { rule, .. }, Some(cycle)) => {
+                rank(cycle.winner).is_some_and(|winner| rank(*rule) > Some(winner))
+            }
+            _ => false,
         }
     }
     /// Le plan choisi dans Windows reste. Une pause enregistrée clôt aussi le cycle : plus rien
