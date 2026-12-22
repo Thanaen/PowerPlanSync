@@ -274,6 +274,8 @@ impl Worker {
         let view = controller.view();
         // Le plan de départ d'abord : le découvrir plus tard passerait pour un changement.
         self.refresh_other_files(&view);
+        // Rien n'était observé pendant que le contrôle était perdu.
+        self.other_files.stop_counting();
         let snapshot = self.snapshot(&view.configuration, true);
         let _ = controller.handle(Command::Observe(snapshot));
         let startup_error = if self.options.demo {
@@ -471,6 +473,8 @@ impl Worker {
         match notification {
             windows::power::PowerNotification::Suspend => (),
             windows::power::PowerNotification::ResumeAutomatic => {
+                // L'horloge a continué pendant la veille.
+                self.other_files.stop_counting();
                 self.command(Command::Refresh);
                 self.observe(true);
             }
@@ -1900,6 +1904,25 @@ mod tests {
             observed(&mut worker, seconds, &[r"C:\Autre\x.exe"], &["b.exe"]);
             assert_eq!(worker.view().status, Status::Active);
         }
+        cleanup(worker);
+    }
+
+    #[test]
+    fn time_asleep_or_without_control_does_not_count_as_open() {
+        let mut worker = following_games();
+        let open = [r"C:\Jeu\b.exe"];
+        observed(&mut worker, 100, &open, &[]);
+        worker.power_notification(windows::power::PowerNotification::ResumeAutomatic);
+        observed(&mut worker, 160, &open, &[]);
+        assert_eq!(worker.other_files.display(), None);
+
+        worker.controller = None;
+        worker.data_lock = None;
+        worker.acquire().unwrap();
+        observed(&mut worker, 220, &open, &[]);
+        assert_eq!(worker.other_files.display(), None);
+        observed(&mut worker, 230, &open, &[]);
+        assert!(worker.other_files.display().is_some());
         cleanup(worker);
     }
 
