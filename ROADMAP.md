@@ -56,7 +56,7 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
 ### 1. Bugs ouverts
 
 - [x] Réglages illisibles : l'instance garde le contrôle unique et rouvre sa fenêtre au second lancement (#32, [#41](https://github.com/Thanaen/PowerPlanSync/pull/41)).
-- [ ] Fenêtre : une fermeture demandée juste après l'ouverture reste ignorée une vingtaine de secondes (#59). À reproduire sur Windows réel avant toute correction.
+- [x] Fenêtre : une fermeture demandée juste après l'ouverture reste ignorée une vingtaine de secondes (#59, [#84](https://github.com/Thanaen/PowerPlanSync/pull/84)).
 
 ### 2. Fonctionnalités
 
@@ -64,9 +64,11 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
       ([#4](https://github.com/Thanaen/PowerPlanSync/pull/4)). La migration est planifiée
       ([#10](https://github.com/Thanaen/PowerPlanSync/pull/10)). La routine enchaîne les tâches
       T046 à T072 dans l'ordre de `tasks.md`. T048 et T070 se font sur un Windows réel.
-- [ ] Adopter l'identité « Aiguillage » et l'ajout des jeux installés : tâches T082 à T100
-      de `tasks.md` ([#76](https://github.com/Thanaen/PowerPlanSync/pull/76)).
-- [ ] Notes de version par PR et mises à jour Dependabot mensuelles.
+- [ ] Adopter l'identité « Aiguillage » et l'ajout des jeux installés : tâches T082 à T099
+      faites (#85, #86, [#89](https://github.com/Thanaen/PowerPlanSync/pull/89),
+      [#92](https://github.com/Thanaen/PowerPlanSync/pull/92)) ; reste T100 sur un Windows réel.
+- [x] Notes de version par PR et mises à jour Dependabot mensuelles ([#78](https://github.com/Thanaen/PowerPlanSync/pull/78)).
+- [ ] Passer à `windows` 0.101 quand GPUI le permet (#97).
 - [x] Ajouter une CI Windows : formatage, Clippy, tests ([#11](https://github.com/Thanaen/PowerPlanSync/pull/11)).
 
 ### 3. Tâches qui attendent Clément
@@ -146,3 +148,20 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-21 | [#75](https://github.com/Thanaen/PowerPlanSync/pull/75) | Intégration Claude de Spec Kit (autre fil). |
 | 2026-12-21 | [#76](https://github.com/Thanaen/PowerPlanSync/pull/76) | Conception de l'identité « Aiguillage » et de l'ajout des jeux installés, tâches T082 à T100 (autre fil). |
 | 2026-12-22 | [#78](https://github.com/Thanaen/PowerPlanSync/pull/78) | Fichiers `changes/` exigés par la CI, assemblage des notes de version, Dependabot mensuel ; règles alignées sur la routine. |
+| 2026-12-22 | [#84](https://github.com/Thanaen/PowerPlanSync/pull/84) | Une fermeture demandée juste après l'ouverture est prise en compte (#59, autre fil). |
+| 2026-12-22 | [#87](https://github.com/Thanaen/PowerPlanSync/pull/87) | Lecture des jeux installés des lanceurs (autre fil). |
+| 2026-12-22 | [#88](https://github.com/Thanaen/PowerPlanSync/pull/88) | Préparation de l'ajout des jeux installés (autre fil). |
+| 2026-12-22 | [#89](https://github.com/Thanaen/PowerPlanSync/pull/89) | Identité « Aiguillage » et schéma du trajet (autre fil). |
+| 2026-12-22 | [#90](https://github.com/Thanaen/PowerPlanSync/pull/90) | Icône de PowerPlanSync (autre fil). |
+| 2026-12-22 | [#91](https://github.com/Thanaen/PowerPlanSync/pull/91) | Onglets et nom du plan lisibles à 200 % (autre fil). |
+| 2026-12-22 | [#92](https://github.com/Thanaen/PowerPlanSync/pull/92) | Choix parmi les jeux installés (autre fil). |
+| 2026-12-22 | [#93](https://github.com/Thanaen/PowerPlanSync/pull/93) | Guide de l'ajout de jeux et premiers contrôles (autre fil). |
+| 2026-12-22 | [#94](https://github.com/Thanaen/PowerPlanSync/pull/94) | Test : un logiciel déplacé garde son plan (autre fil). |
+| 2026-12-22 | [#95](https://github.com/Thanaen/PowerPlanSync/pull/95) | Contrôles annoncés d'une fenêtre ouverte derrière une autre (autre fil). |
+| 2026-12-22 | [#96](https://github.com/Thanaen/PowerPlanSync/pull/96) | Rouge réservé à une automatisation arrêtée (autre fil). |
+| 2026-12-22 | [#82](https://github.com/Thanaen/PowerPlanSync/pull/82) | Dependabot : anyhow 1.0.105. |
+| 2026-12-22 | [#83](https://github.com/Thanaen/PowerPlanSync/pull/83) | Dependabot : serde 1.0.230. |
+| 2026-12-22 | [#81](https://github.com/Thanaen/PowerPlanSync/pull/81) | Dependabot : serde_json 1.0.157. |
+| 2026-12-22 | [#80](https://github.com/Thanaen/PowerPlanSync/pull/80) | Dependabot : tray-icon 0.28, gestionnaire de menu passé dans un `Arc`. |
+| 2026-12-22 | [#79](https://github.com/Thanaen/PowerPlanSync/pull/79) | Dependabot : `windows` 0.101 fermée, migration de code suivie dans #97. |
+| 2026-12-22 | PR en cours (#98) | Taille de l'exe : banc de mesure Windows en CI. |

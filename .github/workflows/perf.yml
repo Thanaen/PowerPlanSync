@@ -1,0 +1,31 @@
+name: Mesures
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/measure-*.ps1
+      - .github/workflows/perf.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exe-size:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Taille de l'exe
+        shell: pwsh
+        run: ./scripts/measure-exe-size.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: measure-exe-size
+          path: target/measure-exe-size.json
