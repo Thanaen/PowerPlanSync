@@ -10,14 +10,14 @@ décidée séparément. Une case n'est cochée qu'avec sa preuve.
 - [x] Cent cycles réels à lancements décalés, plan initial restauré ([résultat](../evidence/windows-cycles/result.md)).
 - [x] Instances, homonyme, lanceur, arrêt forcé, choix manuel et récupération ([témoin](../evidence/fixture-validation.md), [protections](../evidence/us2.md)).
 - [x] Clavier, Narrateur, thèmes, contraste élevé, échelles de 100 à 200 % et texte à 200 % ([essais](../evidence/installed-games.md)). Chaque réglage a été essayé, pas toutes leurs combinaisons.
-- [x] Démarrage avec Windows activé, puis désactivé.
+- [x] Démarrage avec Windows activé, puis désactivé ([essai](../evidence/prototype-results.md)).
 - [x] Jeux installés et message « autre fichier » ([essais](../evidence/installed-games.md)).
 - [x] Aucun réseau, données locales et diagnostics bornés ([audit](../evidence/privacy.md)).
 - [x] Licence MIT, notices des dépendances à jour et contrôlées à l'assemblage du paquet.
 
 ## À corriger avant la livraison
 
-- [ ] Écarts relevés par `speckit-converge` (T101 à T109). Aucun ne contredit une règle de la constitution.
+- [ ] Écarts relevés par `speckit-converge` (T101 à T109). T104 et T107 touchent le principe II : un message y annonce un autre plan que celui qui sera appliqué.
 
 ## À faire sur le PC de référence
 

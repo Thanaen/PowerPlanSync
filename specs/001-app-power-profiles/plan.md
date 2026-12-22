@@ -146,11 +146,12 @@ specs/001-app-power-profiles/
 
 ### Source Code (repository root)
 
-Structure livrée, sans les modules de tests internes.
+Structure livrée. Les modules de tests internes et les petits scripts d'appoint n'y sont pas.
 
 ```text
 Cargo.toml
 Cargo.lock
+build.rs              icône de l'exécutable
 rust-toolchain.toml
 assets/
 ├── fonts/            Barlow et Barlow Semi Condensed
@@ -227,6 +228,8 @@ scripts/
 ├── build-release.ps1, package-portable.ps1, generate-third-party-notices.ps1
 ├── measure-overhead.ps1, measure-window-states.ps1, measure-window-reopen.ps1
 ├── verify-windows.ps1, verify-behaviors.ps1
+├── verify-prototypes.ps1, verify-window-lifecycle.ps1, measure-prototype.ps1  sondes du prototype
+├── changes.py, test_changes.py  notes de version
 └── uia-*.ps1, tray-act.ps1, send-keys.ps1  pilotage de l'interface réelle
 ```
 
