@@ -402,3 +402,25 @@ Plan initial relu avant et après chaque série, inchangé.
 
 `cargo test --locked --all-targets` passe (fenêtres GPUI réelles comprises), lancé pendant la
 session, sous le même verrou.
+
+## Consommation avec l'identité Aiguillage (T090)
+
+Date : 22 décembre 2026, machine de référence. Binaire release du commit de T088, SHA-256
+`804317F06FD7DAD07C25DCBAFFBD55DF3DC766D19C043DC57A5E0B9E277070AB`, échelle 125 %, thème sombre.
+`scripts/measure-window-states.ps1 -DurationSeconds 60`, `--demo`, dossier neuf, 10 s de
+stabilisation. Le plan Windows était identique avant et après. Données dans
+[performance/aiguillage-20261222/](performance/aiguillage-20261222/).
+
+| État | Mesure | Rappel du 31 octobre | Budget |
+| --- | ---: | ---: | ---: |
+| Fenêtre fermée | **2,7 Mio**, 0 % de CPU, 190 → 188 handles, aucun processus de fenêtre | 2,8 Mio | 40 Mio |
+| Fenêtre ouverte, suivi + fenêtre | 2,9 + 92,5 = **95,4 Mio** (somme des maxima) | 95,1 Mio | 100 Mio |
+| Fenêtre ouverte, CPU du processus de fenêtre | 0,0995 % en moyenne | 0,071 et 0,095 % | aucun (0,1 % pour le suivi) |
+
+Le CPU de la fenêtre n'est pas régulier : 0,92 s des 0,97 s relevées tombent entre la 32ᵉ et la 48ᵉ
+seconde, et le reste du temps il est nul ou presque. Une fenêtre au repos ne redessine donc pas. La
+cause de cette rafale n'a pas été relevée ; un pointeur passé sur la fenêtre en donnerait une semblable.
+
+**Limites.** Mesure de 60 s sur « Pour commencer », sans les vingt règles : la campagne de 30 minutes
+de SC-004 (T039) reste à faire. Autre relevé ponctuel du même jour, page **Logiciels** remplie :
+93,1 Mio pour la fenêtre et 3,0 Mio pour le suivi, soit 96,1 Mio.

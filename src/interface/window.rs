@@ -408,7 +408,7 @@ impl MainWindow {
                             .when(self.model.demo_mode, |title| title.child(demo_badge(theme))),
                     )
                     .when(!narrow, |bar| {
-                        bar.child(self.tabs(theme, cx).h_full().ml(px(18.)))
+                        bar.child(self.tabs(narrow, theme, cx).h_full().ml(px(18.)))
                     })
                     .child(div().flex_1())
                     .child(self.commands(narrow, theme, window, cx)),
@@ -445,7 +445,7 @@ impl MainWindow {
             })
             .child(bar)
             .when(narrow, |bar| {
-                bar.child(self.tabs(theme, cx).h(token::TABS_HEIGHT).px(BASE_02))
+                bar.child(self.tabs(narrow, theme, cx).flex_wrap().px(BASE_02))
             })
     }
 
@@ -461,7 +461,13 @@ impl MainWindow {
         }
     }
 
-    fn tabs(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    /// Étroite, la rangée passe à la ligne si le texte agrandi ne tient pas.
+    fn tabs(
+        &self,
+        narrow: bool,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
         let ring = Self::title_ring(theme);
         let hover = theme.title_bar_text;
         let tabs = Page::ALL.map(|page| {
@@ -478,7 +484,13 @@ impl MainWindow {
                 })
                 .tab_index(0)
                 .relative()
-                .h_full()
+                .map(|tab| {
+                    if narrow {
+                        tab.h(token::TABS_HEIGHT)
+                    } else {
+                        tab.h_full()
+                    }
+                })
                 .px(px(14.))
                 .flex()
                 .items_center()

@@ -4,8 +4,9 @@ L'identité de référence est **Aiguillage** (D19 de [research.md](../research.
 les comportements qui font foi sont dans
 [contracts/user-interface.md](../contracts/user-interface.md). Les captures ci-dessous sont des
 copies figées des maquettes, qui ont été relues sur le design, les textes, le rendu et le
-mouvement. Tant que les phases 16 et 17 de [tasks.md](../tasks.md) ne sont pas faites, l'application
-suit l'[interface précédente](#interface-précédente).
+mouvement. L'application suit Aiguillage depuis la phase 16 de [tasks.md](../tasks.md), sauf l'ajout
+de jeux et le message « autre fichier », qui attendent la phase 17. L'[interface
+précédente](#interface-précédente) reste décrite plus bas pour l'historique.
 
 ## Aiguillage
 
@@ -88,6 +89,19 @@ pleine, la suite est atténuée, une voie non empruntée est grise.
 
 Le dialogue d'ajout, l'échange de lignes, la coche et la pastille des interrupteurs gardent les
 recettes de la section [Mouvement](#mouvement).
+
+### Écarts avec les maquettes
+
+- Le voile d'un dialogue s'arrête sous la barre de titre, qui garde ses boutons de fenêtre utilisables.
+- Les flèches des capuchons **↑** et **↓** sont dessinées : Barlow ne les contient pas.
+- La table OS/2 de Barlow Semi Condensed est modifiée. DirectWrite la rangeait sinon sous Barlow, en
+  largeur réduite, que GPUI ne sait pas demander (voir `THIRD_PARTY_NOTICES.md`).
+- Un nom de plan trop long se termine par des points de suspension dans le schéma, l'en-tête et la
+  liste. Le nom complet reste dans le nom accessible.
+- La dernière ligne visible du dialogue **Ajouter un logiciel** peut être coupée à 660 px de haut : elle
+  signale que le corps défile. La phase 17 refait ce dialogue.
+- L'infobulle de l'icône reprend la ligne d'état entière, comme la première ligne du menu.
+- **Aide et limites** ne dépasse pas 680 px de large, pour garder des lignes lisibles.
 
 ## Interface précédente
 
