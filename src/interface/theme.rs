@@ -395,17 +395,19 @@ fn shadow(layers: &[ShadowLayer]) -> Vec<BoxShadow> {
         .collect()
 }
 
-/// Couleurs de l'icône de notification, identiques dans les deux thèmes (écart propre à
-/// PowerPlanSync, maquette `design/ecrans/Tray.png`).
-pub mod tray {
-    /// Plan d'un logiciel appliqué.
-    pub const APPLIED: u32 = 0x1d4ed8;
+/// Couleurs des icônes de notification et de l'application, identiques dans les deux thèmes
+/// (`design/aiguillage/icones/`).
+pub mod icon {
+    pub const NAVY: u32 = 0x0f2a4a;
+    pub const OUTLINE: u32 = 0x8fa9cb;
+    pub const PINK: u32 = 0xff5c92;
+    pub const WHITE: u32 = 0xffffff;
     /// Aucun plan de logiciel appliqué.
-    pub const IDLE: u32 = 0x4b5563;
+    pub const SLATE: u32 = 0x51647e;
     /// Automatisation suspendue par un choix fait dans Windows.
-    pub const SUSPENDED: u32 = 0x9a4815;
+    pub const AMBER: u32 = 0xffb73d;
     /// Action nécessaire.
-    pub const ACTION_NEEDED: u32 = 0xb91c1c;
+    pub const RED: u32 = 0xb3261e;
 }
 
 pub mod spacing {

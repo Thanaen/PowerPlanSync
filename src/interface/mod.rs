@@ -5,6 +5,7 @@ pub mod app;
 pub mod assets;
 pub mod first_launch;
 pub mod help_page;
+pub mod icon;
 #[cfg(test)]
 mod keyboard_tests;
 pub mod messages;

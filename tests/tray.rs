@@ -55,7 +55,7 @@ fn tray(view: &ViewState) -> power_plan_sync::interface::tray::TrayModel {
 }
 
 #[test]
-fn applied_rule_turns_the_icon_blue_and_names_plan_and_reason() {
+fn applied_rule_shows_the_whole_p_and_names_plan_and_reason() {
     let tray = tray(&applied());
     assert_eq!(tray.icon, TrayIconState::Applied);
     assert_eq!(
@@ -67,7 +67,7 @@ fn applied_rule_turns_the_icon_blue_and_names_plan_and_reason() {
 }
 
 #[test]
-fn no_applied_rule_keeps_the_icon_grey() {
+fn no_applied_rule_shows_the_bar_alone() {
     let mut view = applied();
     view.status = Status::Idle;
     view.cycle = None;
@@ -84,7 +84,7 @@ fn no_applied_rule_keeps_the_icon_grey() {
 }
 
 #[test]
-fn a_choice_made_in_windows_turns_the_icon_orange() {
+fn a_choice_made_in_windows_interrupts_the_p() {
     let mut view = applied();
     view.status = Status::ManualOverride;
     let tray = tray(&view);
@@ -102,7 +102,7 @@ fn without_control_the_menu_cannot_pause() {
 }
 
 #[test]
-fn a_blocked_automation_or_an_error_turns_the_icon_red() {
+fn a_blocked_automation_or_an_error_shows_the_cross() {
     let mut view = applied();
     view.status = Status::Blocked(Error::Power("refus".into()));
     view.cycle.as_mut().unwrap().last_confirmed = PlanId(1);
