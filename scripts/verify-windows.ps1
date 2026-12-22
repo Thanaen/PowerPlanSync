@@ -169,11 +169,12 @@ try {
         if ((Read-ActivePlan) -ne $initialPlan) {
             throw "Le cycle $cycle ne commence pas sur le plan initial $initialPlan."
         }
-        # Le cycle précédent finit juste après une observation : sans décalage, chaque lancement
-        # tomberait au même instant de la seconde de sondage, le plus favorable. 617 et 383 sont
-        # premiers avec 1000 : les décalages couvrent toute la seconde.
+        # Le cycle précédent finit juste après une observation : sans décalage, chaque lancement et
+        # chaque sortie tomberaient au même instant de la seconde de sondage. La sortie cumule les
+        # deux décalages : 617 et 617 + 766 sont premiers avec 1000, donc lancements et sorties
+        # couvrent chacun toute la seconde.
         $launchOffsetMs = ($cycle * 617) % 1000
-        $lifetimeMs = 1000 * $MinimumProcessSeconds + ($cycle * 383) % 1000
+        $lifetimeMs = 1000 * $MinimumProcessSeconds + ($cycle * 766) % 1000
         Start-Sleep -Milliseconds $launchOffsetMs
         $fixtureProcess = Start-Process -FilePath $fixture -ArgumentList @('--sleep-ms', "$lifetimeMs") -WindowStyle Hidden -PassThru
         $processStartTime = $fixtureProcess.StartTime

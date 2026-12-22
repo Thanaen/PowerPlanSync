@@ -424,3 +424,19 @@ cause de cette rafale n'a pas été relevée ; un pointeur passé sur la fenêtr
 **Limites.** Mesure de 60 s sur « Pour commencer », sans les vingt règles : la campagne de 30 minutes
 de SC-004 (T039) reste à faire. Autre relevé ponctuel du même jour, page **Logiciels** remplie :
 93,1 Mio pour la fenêtre et 3,0 Mio pour le suivi, soit 96,1 Mio.
+
+## Contrôles réels du 22 décembre 2026 (T048, T070, T080)
+
+Machine de référence, données isolées, application pilotée par UI Automation et `SendInput`. Chaque
+réglage de Windows a été rétabli et relu après l'essai. Les autres contrôles du jour sont dans
+[installed-games.md](installed-games.md), [us2.md](us2.md) et [us3.md](us3.md).
+
+| Essai | Résultat |
+| --- | --- |
+| « Effets d'animation » désactivé | Ouverture du dialogue **Ajouter un logiciel** à la souris, binaire debug, mouvement ralenti huit fois, une capture toutes les 170 ms environ. Effets activés, l'image change jusqu'à 700 ms. Effets désactivés, la capture à 172 ms est déjà l'image finale |
+| Réouverture depuis l'icône | Fenêtre fermée, puis clic simulé sur l'icône : la fenêtre se rouvre, quatre fois sur quatre. Elle reste derrière la fenêtre active, car un clic simulé ne donne pas le droit au premier plan. L'essai a révélé un défaut du focus dans ce cas, corrigé par #95 |
+| **Démarrer avec Windows** | Activé, puis désactivé dans **Réglages** : l'entrée `Run` apparaît avec `--start-minimized`, puis disparaît. L'entrée de l'utilisateur, retirée pour l'essai, est rétablie à l'identique |
+| **Démarrer avec Windows** avec `--data-dir` | Refusé avec un message, aucune entrée créée |
+| **Ouvrir le dossier des données** | L'Explorateur s'ouvre sur le dossier de l'essai |
+| **Ouvrir le guide** | Le guide s'ouvre dans le navigateur |
+| **Ouvrir les options d'alimentation** | **Non exécuté**. Le bouton a été vu dans le message de retour échoué, pas activé |

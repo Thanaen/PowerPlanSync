@@ -21,7 +21,8 @@ création ou de la sortie réelle du processus, pas de sa détection. Rapport :
 | Homonyme dans un autre dossier | aucune | Plan inchangé pendant dix secondes | — |
 
 Le retour inclut la grâce de trois secondes. [Cent cycles](windows-cycles/result.md) donnent la
-distribution de ces délais.
+distribution des activations. Le témoin rouvert avant la fin de la grâce n'a pas encore été essayé sur le
+vrai Windows (T040).
 
 ## Maintien long et coût
 

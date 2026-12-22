@@ -26,11 +26,17 @@ Les phases de sortie varient naturellement entre les observations. Aucun
 décalage de phase déterministe n'est imposé par ce script. Ce résultat valide les
 cent transitions SC-002, pas cent parcours d'interface ni un gain de performances.
 
-## Décalages imposés, le 22 décembre 2026
+## Lancements décalés, le 22 décembre 2026
 
 Les campagnes précédentes lançaient chaque témoin juste après la fin du cycle d'avant, donc presque
 toujours au même instant de la seconde de sondage. `scripts/verify-windows.ps1` ajoute maintenant un
-décalage au lancement et à la durée de vie. Les cent décalages de lancement vont de 20 à 999 ms.
+décalage au lancement. Les cent décalages vont de 20 à 999 ms.
+
+**Limite.** Dans cette campagne, le décalage de la durée de vie annulait celui du lancement (617 + 383 =
+1000). Les sorties sont donc toutes tombées au même instant de la seconde de sondage : les retours
+ci-dessous ne représentent qu'une phase. Les cas de
+[verify-behaviors](../behaviors/20261222-191505-bc53bc7c/result.json) montrent que le retour varie avec
+elle, de 3 241 à 4 117 ms. Le script est corrigé et la campagne est à refaire (T040).
 
 Plan cible Haute performance, retour Utilisation normale, également actif avant l'essai. Rapport :
 [v1-100-cycles-20261222.json](v1-100-cycles-20261222.json). Même binaire que la
@@ -47,5 +53,5 @@ Plan cible Haute performance, retour Utilisation normale, également actif avant
 | Retour le plus long | 4 072 ms | |
 
 L'activation varie de 91 à 1 130 ms, soit la seconde de sondage : les décalages la couvrent bien. Le retour
-varie peu, de 3 753 à 4 072 ms.
+va de 3 753 à 4 072 ms, pour la seule phase mesurée.
 Pendant la campagne, la mémoire privée de l'application passe de 3,1 à 3,3 Mio et ses handles de 204 à 201.
