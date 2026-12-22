@@ -200,10 +200,22 @@ mod tests {
         if std::env::var_os("UPDATE_ICON").is_some() {
             std::fs::write(ICO, &drawn).unwrap();
         }
-        let saved = image::load_from_memory(&std::fs::read(ICO).unwrap()).unwrap();
-        let drawn = image::load_from_memory(&drawn).unwrap();
-        assert_eq!((saved.width(), saved.height()), (256, 256));
-        assert_eq!(saved.to_rgba8(), drawn.to_rgba8());
+        let (saved, drawn) = (images(&std::fs::read(ICO).unwrap()), images(&drawn));
+        assert_eq!(saved.len(), 9);
+        assert!(saved == drawn, "le .ico ne suit plus le dessin");
+    }
+
+    /// Toutes les images du fichier : `image` ne lit que la plus grande.
+    fn images(ico: &[u8]) -> Vec<image::RgbaImage> {
+        let number = |at: usize| u32::from_le_bytes(ico[at..at + 4].try_into().unwrap()) as usize;
+        let count = usize::from(ico[4]);
+        (0..count)
+            .map(|entry| {
+                let (size, start) = (number(6 + entry * 16 + 8), number(6 + entry * 16 + 12));
+                let png = &ico[start..start + size];
+                image::load_from_memory(png).unwrap().to_rgba8()
+            })
+            .collect()
     }
 
     #[test]
