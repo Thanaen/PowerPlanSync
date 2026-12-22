@@ -440,3 +440,19 @@ fn asking_twice_for_another_file_keeps_the_answer_and_clears_the_error(cx: &mut 
     games.update(cx, |games, cx| games.choose_file(1, 1, cx));
     assert!(cleared(cx));
 }
+
+#[gpui::test]
+fn a_refused_games_choice_marks_nothing_in_the_other_tab(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    added.receive(1, demo_games(), cx);
+    // Un jeu coché, sans plan.
+    cx.simulate_keystrokes("tab");
+    space(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(cx.debug_bounds("plan-error").is_some());
+    let tab = cx.debug_bounds("tab-running").unwrap().center();
+    cx.simulate_click(tab, gpui::Modifiers::none());
+    for error in ["file-error", "name-error", "plan-error"] {
+        assert!(cx.debug_bounds(error).is_none(), "{error}");
+    }
+}

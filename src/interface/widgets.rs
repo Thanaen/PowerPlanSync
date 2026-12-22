@@ -954,12 +954,13 @@ impl RenderOnce for Message {
 
 /// L'erreur d'un champ, sous lui : **Ce plan n'existe plus dans Windows…**.
 pub fn field_error(
-    id: impl Into<ElementId>,
+    id: &'static str,
     text: impl Into<SharedString>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
     let text = text.into();
     div()
+        .debug_selector(|| id.into())
         .id(id)
         .role(Role::Alert)
         .aria_label(text.clone())

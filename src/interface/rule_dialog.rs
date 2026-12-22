@@ -318,6 +318,8 @@ impl RuleDialog {
 
     /// Montre un onglet et relit sa liste. L'autre garde sa sélection.
     pub fn show_tab(&mut self, tab: AddTab, cx: &mut Context<Self>) {
+        // Une validation refusée dans un onglet ne signale rien dans l'autre.
+        self.show_errors &= self.tab == tab;
         self.tab = tab;
         match tab {
             AddTab::Games => self.games.update(cx, |games, cx| games.refresh(cx)),
