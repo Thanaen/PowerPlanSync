@@ -275,9 +275,14 @@ impl UiDisplayModel {
         self.read_only = true;
     }
 
-    /// Une erreur arrête l'automatisation. L'échec d'une action a son message, sans l'arrêter.
+    /// Une erreur arrête l'automatisation. L'échec d'une action ne l'arrête pas ; un choix fait
+    /// dans Windows la suspend, et passe devant l'avertissement qui resterait.
     pub fn has_lasting_error(&self) -> bool {
-        self.error_message.is_some() && !matches!(self.notice, Some(Notice::Problem(_)))
+        self.error_message.is_some()
+            && !matches!(
+                self.notice,
+                Some(Notice::Problem(_) | Notice::ChosenInWindows { .. })
+            )
     }
 
     /// **Annuler** est offert : un retrait vient d'avoir lieu et le contrôle est là.

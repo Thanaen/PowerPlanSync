@@ -107,11 +107,10 @@ fn only_an_error_that_stops_the_automation_shows_the_cross() {
     view.status = Status::Blocked(Error::Power("refus".into()));
     view.cycle.as_mut().unwrap().last_confirmed = PlanId(1);
     assert_eq!(tray(&view).icon, TrayIconState::ActionNeeded);
-    let failed_action = model(&display(
-        &applied(),
-        false,
-        false,
-        Some("Les notifications Windows sont indisponibles.".into()),
-    ));
+    let warning = Some("Les notifications Windows sont indisponibles.".to_string());
+    let failed_action = model(&display(&applied(), false, false, warning.clone()));
     assert_eq!(failed_action.icon, TrayIconState::Applied);
+    view.status = Status::ManualOverride;
+    let suspended = model(&display(&view, false, false, warning));
+    assert_eq!(suspended.icon, TrayIconState::Suspended);
 }
