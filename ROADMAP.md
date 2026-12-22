@@ -13,13 +13,17 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
 ## Règles
 
 - Ne jamais pousser sur `main`. Une seule PR de la routine à la fois, sur la branche
-  `claude/project-thread-rmf7v6`, repartie de `main` après chaque merge.
+  `claude/project-thread-rmf7v6`, repartie de `main` après chaque merge, puis enchaîner
+  l'élément suivant.
 - Dépôt public (consigne du 26 octobre 2026) : titres de commits et de PR en Conventional
-  Commits avec un scope (`app`, `interface`, `windows`, `docs`, `ci`, `site`…). La description
-  d'une PR décrit directement le changement, sobrement, sans raconter ce que Clément a fait.
-  Aucune attribution : ni ligne « Requested by », ni marqueur, ni lien vers le projet Claude
-  dans les PR, ni trailer dans les commits. Les notes de version excluent les commits du site.
-  Chaque PR porte `Closes #N` (ou `Refs #N` pour un epic) et est assignée à Clément.
+  Commits avec un scope (`app`, `interface`, `windows`, `docs`, `ci`, `site`, `build`…). La
+  description d'une PR décrit directement le changement, sobrement. Aucune attribution : ni
+  ligne « Requested by », ni marqueur, ni lien vers du contenu privé dans les PR, ni trailer
+  dans les commits. Chaque PR porte `Closes #N` (ou `Part of #N`), est assignée à @Thanaen,
+  avec label et jalon v1.
+- Notes de version : toute PR `feat(app)`, `fix(app)`, `perf(app)` ou `feat(interface)` ajoute
+  `changes/<sujet>.md` avec une ligne `fr:` et une ligne `en:` (voir `changes/README.md`). Les
+  notes de version excluent les commits du site.
 - Valider en local avant chaque push : `cargo fmt --check`,
   `cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings`, puis
   sous Linux (`libfontconfig-dev`, `mesa-vulkan-drivers`)
@@ -28,26 +32,24 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
   captures se rendent sous Linux avec `cargo run --features screenshots --bin screenshots`.
 - Merger soi-même (squash, titre Conventional Commits) seulement si les trois conditions
   sont réunies : la dernière revue de `pullfrog[bot]` sur le SHA de tête est APPROVED,
-  ou COMMENTED avec « No new issues found » (Pullfrog n'approuve jamais), toute la CI
-  est verte, aucun conflit. Jamais si Clément a demandé des changements ou écrit d'attendre.
-- Si le budget GitHub Actions est épuisé, Pullfrog et la CI sont remplacés par une revue d'un
-  agent relecteur dédié, lancé à neuf sur le diff du SHA de tête, et par la validation locale.
-  Le merge exige alors son verdict APPROVED sur ce SHA, publié en commentaire sur la PR.
-- Autonomie : Clément a demandé le 25 octobre que la routine décide seule. Elle tranche
-  les choix réversibles (design, libellés, priorités, règles de la routine) et ne lui laisse
-  que ce qui exige son PC ou son compte, et le choix de la licence.
+  ou COMMENTED avec « No new issues found », toute la CI est verte, aucun conflit. Jamais si
+  Clément a demandé des changements ou écrit d'attendre. Si le budget GitHub Actions est
+  épuisé, un agent relecteur dédié et la validation locale les remplacent.
+- PR Dependabot (mensuelles) : menées au vert puis mergées avec la même règle, une par une.
+- Performance : un jour sur deux (jours pairs), le premier élément neuf est un chantier perf sur
+  un secteur de la section « Passages performance », mesuré avant et après, documenté dans
+  `docs/perf/`. Un gain sous 20 % ne justifie pas de changer le code.
+- Autonomie : la routine tranche les choix réversibles (design, libellés, priorités, règles de
+  la routine) et ne laisse à Clément que ce qui exige son PC ou son compte.
 - Interface : chaque décision de design ou de libellé passe par Designer
-  (`design:design-critique`), UX Writer (`design:ux-copy`) et Screenshot reviewer
-  (un agent qui compare les captures de l'application aux maquettes de
-  `specs/001-app-power-profiles/design/ecrans/`), jusqu'à leur accord. Chaque changement
-  d'UI met à jour les maquettes. Le design system
-  « Bientôt GPUI » n'est pas modifié depuis ce dépôt : les écarts sont listés dans
-  `specs/001-app-power-profiles/design/README.md` et leur adoption est demandée au projet Bientôt.
+  (`design:design-critique`), UX Writer (`design:ux-copy`) et Screenshot reviewer, jusqu'à leur
+  accord. La référence visuelle est l'identité « Aiguillage » (tâches T082 à T100 de
+  `tasks.md`). Chaque changement d'UI met à jour les captures et les maquettes dans le même cycle.
+- Issues, labels (`bug`, `enhancement`, `documentation`, `performance`), jalon et epics se
+  mettent à jour en temps réel.
 - Ne jamais lancer Battlefield. Ne jamais toucher aux PR des autres fils.
-- Issues : labels `bug`, `enhancement` ou `documentation`, jalon v1, cases des epics à jour.
-- Rythme : deux passages par jour, à 8 h 47 et 20 h 47, heure de Paris (décision du 27 octobre
-  2026, la consommation étant devenue raisonnable). Pas de rythme plus serré sans demande de
-  Clément.
+- Rythme : deux passages par jour, à 8 h 47 et 20 h 47, heure de Paris, soit la moitié de
+  l'intensité des routines voisines (consigne du 21 décembre 2026). Seul Clément change ce rythme.
 
 ## Priorités
 
@@ -62,6 +64,9 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
       ([#4](https://github.com/Thanaen/PowerPlanSync/pull/4)). La migration est planifiée
       ([#10](https://github.com/Thanaen/PowerPlanSync/pull/10)). La routine enchaîne les tâches
       T046 à T072 dans l'ordre de `tasks.md`. T048 et T070 se font sur un Windows réel.
+- [ ] Adopter l'identité « Aiguillage » et l'ajout des jeux installés : tâches T082 à T100
+      de `tasks.md` ([#76](https://github.com/Thanaen/PowerPlanSync/pull/76)).
+- [ ] Notes de version par PR et mises à jour Dependabot mensuelles.
 - [x] Ajouter une CI Windows : formatage, Clippy, tests ([#11](https://github.com/Thanaen/PowerPlanSync/pull/11)).
 
 ### 3. Tâches qui attendent Clément
@@ -123,4 +128,9 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
 | 2026-11-04 | [#69](https://github.com/Thanaen/PowerPlanSync/pull/69) | Les messages de vérification et d'échec du démarrage nomment « Démarrer avec Windows » et disent comment rétablir l'accord avec Windows. |
 | 2026-11-05 | [#70](https://github.com/Thanaen/PowerPlanSync/pull/70) | Captures étroites de Réglages avec un refus et sans contrôle. |
 | 2026-11-05 | [#71](https://github.com/Thanaen/PowerPlanSync/pull/71) | Un chemin `\\?\UNC\` raccourci garde son serveur et son partage. |
-| 2026-11-06 | #72 | Tests de Bientôt restants : entrée au-dessus du contenu avant l'opacité, courbe linéaire, `Entering::apply`. |
+| 2026-11-06 | [#72](https://github.com/Thanaen/PowerPlanSync/pull/72) | Tests de Bientôt restants : entrée au-dessus du contenu avant l'opacité, courbe linéaire, `Entering::apply`. |
+| 2026-12-21 | [#73](https://github.com/Thanaen/PowerPlanSync/pull/73) | Spec Kit 1.4.5 (autre fil). |
+| 2026-12-21 | [#74](https://github.com/Thanaen/PowerPlanSync/pull/74) | Instructions des agents et skill `verify` (autre fil). |
+| 2026-12-21 | [#75](https://github.com/Thanaen/PowerPlanSync/pull/75) | Intégration Claude de Spec Kit (autre fil). |
+| 2026-12-21 | [#76](https://github.com/Thanaen/PowerPlanSync/pull/76) | Conception de l'identité « Aiguillage » et de l'ajout des jeux installés, tâches T082 à T100 (autre fil). |
+| 2026-12-22 | PR en cours (#77) | Fichiers `changes/` exigés par la CI, assemblage des notes de version, Dependabot mensuel ; règles alignées sur la routine. |
