@@ -33,5 +33,7 @@ Un fichier vraiment déplacé d'un dossier à l'autre est ensuite enregistré : 
 change, en mémoire et dans `config.json`
 (`a_moved_software_gets_its_new_file_and_keeps_its_plan`, `src/runtime.rs`).
 
-**Non exécuté** : ce parcours dans la vraie fenêtre, avec le sélecteur de fichier de Windows ; il est
-suivi par T080.
+Le 22 décembre 2026, ce parcours a été fait dans la vraie fenêtre, données isolées et automatisation en
+pause. **Modifier** dit « Fichier introuvable » et que le plan est conservé. **Choisir le nouveau
+fichier…** ouvre le sélecteur de Windows au premier plan ; le chemin choisi revient dans le dialogue.
+Après **Enregistrer**, `config.json` garde une seule règle, avec le nouveau fichier et le même plan.
