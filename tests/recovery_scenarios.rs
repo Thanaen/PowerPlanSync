@@ -146,6 +146,27 @@ fn already_active_still_returns_to_explicit_frozen_plan() {
     assert!(s.0.borrow().record.is_none());
 }
 #[test]
+fn a_cycle_never_starts_without_an_installed_return_plan() {
+    let (p, s) = fixture();
+    let missing = PlanId(9);
+    s.0.borrow_mut().config.return_plan = Some(missing);
+    let mut c = Controller::open(p.clone(), s.clone(), owner()).unwrap();
+    assert_eq!(
+        c.handle(sample(0, true)).unwrap_err(),
+        Error::MissingReturnPlan(missing)
+    );
+    c.handle(sample(1000, true)).unwrap();
+    assert!(p.0.borrow().writes.is_empty());
+    assert!(s.0.borrow().record.is_none());
+    // Un retour choisi parmi les plans installés, puis **Réessayer**.
+    let mut config = s.0.borrow().config.clone();
+    config.return_plan = Some(PlanId(3));
+    c.handle(Command::SaveConfiguration(config)).unwrap();
+    c.handle(Command::Retry).unwrap();
+    assert_eq!(p.0.borrow().writes, vec![PlanId(2)]);
+    assert_eq!(c.view().status, Status::Active);
+}
+#[test]
 fn prepare_failure_forbids_power_write_and_periodic_retries() {
     let (p, s) = fixture();
     s.0.borrow_mut().fail_prepare = true;

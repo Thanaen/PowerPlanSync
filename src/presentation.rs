@@ -758,16 +758,20 @@ fn route(
     })
 }
 
-/// Une autre session détient le contrôle : rien n'est géré ici, l'automatisation attend que
-/// le contrôle se libère. Le refus reste dans `error_message` pour le message de la page.
+/// Le contrôle n'a pas été pris : une autre session le détient, ou un journal illisible l'empêche.
+/// Rien n'est géré ici, l'automatisation attend. Le refus reste dans `error_message` pour le
+/// message de la page.
 pub fn without_control(model: UiDisplayModel) -> UiDisplayModel {
-    let detail = strings::CONTROL_ELSEWHERE;
-    let notice = Notice::ControlUnavailable(
-        model
-            .error_message
-            .clone()
-            .unwrap_or_else(|| strings::CONTROL_UNAVAILABLE.into()),
-    );
+    let refusal = model
+        .error_message
+        .clone()
+        .unwrap_or_else(|| strings::CONTROL_UNAVAILABLE.into());
+    let detail = if refusal == strings::CONTROL_HELD {
+        strings::CONTROL_ELSEWHERE
+    } else {
+        strings::NO_CONTROL
+    };
+    let notice = Notice::ControlUnavailable(refusal);
     UiDisplayModel {
         read_only: true,
         automation: Automation::Waiting,

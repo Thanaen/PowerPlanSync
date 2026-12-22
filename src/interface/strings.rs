@@ -253,6 +253,7 @@ pub fn return_failed_detail(active: &str) -> String {
 pub const ACTION_NEEDED: &str = "action nécessaire";
 pub const RECOVERING: &str = "récupération en cours";
 pub const SESSION_INACTIVE: &str = "session Windows inactive";
+pub const NO_CONTROL: &str = "contrôle indisponible";
 pub const CONTROL_ELSEWHERE: &str = "une autre session gère les plans";
 pub const STOPPED: &str = "PowerPlanSync s’arrête";
 
@@ -318,6 +319,7 @@ pub fn error_message(error: &Error) -> String {
         Error::Power(_) => "Windows n’a pas confirmé le plan demandé. Vérifiez les réglages puis réessayez.".into(),
         Error::Storage(_) => "La configuration ou le journal ne peut pas être lu ou enregistré. Les fichiers sont conservés. Vérifiez le dossier de données puis réessayez.".into(),
         Error::MissingPlan(_) => "Le plan demandé n’est plus disponible. Choisissez un plan installé.".into(),
+        Error::MissingReturnPlan(_) => "Le plan de retour n’est plus disponible. Choisissez-en un autre dans Réglages, puis réessayez.".into(),
         Error::InvalidConfiguration(message) => message.clone(),
         Error::ObservationUncertain => "Ce logiciel ne peut pas être identifié. L’automatisation est suspendue.".into(),
         Error::ForeignOwner => "Le journal appartient à un autre utilisateur. Aucun plan n’a été modifié.".into(),

@@ -666,13 +666,22 @@ fn paused_rows_drop_the_stale_open_badge() {
 #[test]
 fn without_control_waits_instead_of_reporting_a_suspension() {
     let mut view = active_view();
+    view.status = Status::Blocked(Error::InvalidConfiguration(
+        power_plan_sync::interface::strings::CONTROL_HELD.into(),
+    ));
+    let held = without_control(display(&view, false, false, None));
+    assert_eq!(
+        held.status,
+        "Automatisation en attente · une autre session gère les plans"
+    );
+    // Un journal ou un verrou illisible n'accuse pas une autre session.
     view.status = Status::Blocked(Error::InvalidConfiguration("refus".into()));
     let model = without_control(display(&view, false, false, None));
     assert!(model.read_only && model.blocked);
     assert_eq!(model.automation, Automation::Waiting);
     assert_eq!(
         model.status,
-        "Automatisation en attente · une autre session gère les plans"
+        "Automatisation en attente · contrôle indisponible"
     );
     assert_eq!(model.error_message.as_deref(), Some("refus"));
     assert_eq!(

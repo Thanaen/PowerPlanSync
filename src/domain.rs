@@ -197,6 +197,7 @@ pub enum Error {
     Power(String),
     Storage(String),
     MissingPlan(PlanId),
+    MissingReturnPlan(PlanId),
     InvalidConfiguration(String),
     ObservationUncertain,
     ForeignOwner,
