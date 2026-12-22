@@ -13,7 +13,9 @@ use gpui::{
     div, prelude::*, px,
 };
 
+use crate::game_list::GameSearch;
 use crate::interface::motion::{self, Entrance};
+use crate::interface::rule_dialog::AddTab;
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
 use crate::interface::theme::{Theme, TypeStyled as _, radius, rem, text};
@@ -45,6 +47,7 @@ pub fn note_validating_input(keyboard: bool, cx: &mut App) {
 pub struct AddRequested {
     /// Pressé à Entrée ou Espace : le dialogue paraît sans animation.
     pub keyboard: bool,
+    pub tab: AddTab,
 }
 
 /// L'état des trois étapes, lu dans le modèle.
@@ -116,10 +119,19 @@ pub fn shown(model: &UiDisplayModel) -> bool {
     !model.automation_enabled && !model.read_only
 }
 
+/// Les noms montrés dans l'étape 1 ; les autres sont comptés.
+const NAMED_GAMES: usize = 3;
+
+struct FoundGames {
+    names: Vec<String>,
+    others: Option<String>,
+}
+
 /// Une étape : sa station, son texte et sa commande.
 struct Step {
     title: &'static str,
     hint: String,
+    games: Option<FoundGames>,
     /// Ce qui manque avant l'étape.
     locked: Option<&'static str>,
     done: bool,
@@ -143,7 +155,8 @@ pub struct FirstLaunch {
     /// plutôt que de tomber sur la fenêtre.
     add_focus: FocusHandle,
     activate_focus: FocusHandle,
-    _subscription: Subscription,
+    games: Option<Entity<GameSearch>>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<AddRequested> for FirstLaunch {}
@@ -152,11 +165,22 @@ impl FirstLaunch {
     pub fn new(
         model: UiDisplayModel,
         on_action: OnAction,
+        games: Option<Entity<GameSearch>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let plan = cx.new(|cx| Select::new(strings::RETURN_PLAN, window, cx));
-        let subscription = cx.subscribe(&plan, |_, _, _: &SelectChanged, cx| cx.notify());
+        let mut subscriptions =
+            vec![cx.subscribe(&plan, |_, _, _: &SelectChanged, cx| cx.notify())];
+        if let Some(games) = &games {
+            subscriptions.push(cx.observe(games, |_, _, cx| cx.notify()));
+            let ask = games.update(cx, |games, _| {
+                (games.list.is_none() && !games.searching).then(|| games.ask())
+            });
+            if let Some(ask) = ask {
+                on_action(ask, cx);
+            }
+        }
         let mut this = Self {
             model: UiDisplayModel::default(),
             on_action,
@@ -165,7 +189,8 @@ impl FirstLaunch {
             pills: [Entrance::at_rest(), Entrance::at_rest()],
             add_focus: cx.focus_handle(),
             activate_focus: cx.focus_handle(),
-            _subscription: subscription,
+            games,
+            _subscriptions: subscriptions,
         };
         this.propose(&model, cx);
         this.model = model;
@@ -282,6 +307,7 @@ impl FirstLaunch {
         let Step {
             title,
             hint,
+            games,
             locked,
             done,
             current,
@@ -296,10 +322,16 @@ impl FirstLaunch {
                 track.top(inset).h(LINE).left(STATION / 2.).right(-reach)
             }
         });
-        let description = match locked {
-            Some(locked) => format!("{hint} {locked}"),
-            None => hint.clone(),
-        };
+        let mut description = hint.clone();
+        if let Some(games) = &games {
+            description = format!("{hint} {}", games.names.join(", "));
+            if let Some(others) = &games.others {
+                description = format!("{description} {others}");
+            }
+        }
+        if let Some(locked) = locked {
+            description = format!("{description} {locked}");
+        }
         let paragraph = |content: String| {
             div()
                 .type_style(text::SECONDARY)
@@ -328,6 +360,21 @@ impl FirstLaunch {
                     .child(title),
             )
             .child(paragraph(hint))
+            .children(games.map(|games| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(3.))
+                    .children(games.names.into_iter().map(|name| {
+                        div()
+                            .type_style(text::CONTROL)
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(theme.text)
+                            .truncate()
+                            .child(name)
+                    }))
+                    .children(games.others.map(paragraph))
+            }))
             .children(locked.map(|locked| paragraph(locked.into()).mt(BASE_08)))
             .when(!narrow, |card| card.child(div().flex_1()))
             .child(control);
@@ -378,6 +425,17 @@ impl Render for FirstLaunch {
         let steps = Steps::of(model);
         let followed = followed(model);
 
+        // Un logiciel déjà associé mais non suivi : l'étape dit d'abord quoi en faire.
+        let search = self
+            .games
+            .as_ref()
+            .filter(|_| model.rules.is_empty())
+            .map(|games| games.read(cx));
+        let found: Vec<String> = search
+            .and_then(|search| search.list.as_ref())
+            .map(|list| list.games.iter().map(|game| game.name.clone()).collect())
+            .unwrap_or_default();
+        let searching = found.is_empty() && search.is_some_and(|search| search.searching);
         let add = if steps.software {
             let rules: Vec<_> = followed
                 .iter()
@@ -385,15 +443,39 @@ impl Render for FirstLaunch {
                 .collect();
             Self::summary(strings::step_add_summary(&rules), &theme).into_any_element()
         } else {
-            Button::new("first-add", strings::ADD_SOFTWARE, ButtonStyle::Primary)
-                .icon("plus")
-                .wide()
-                .focus(&self.add_focus)
-                .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
-                    cx.emit(AddRequested {
-                        keyboard: event.is_keyboard(),
-                    })
-                }))
+            let add = |id: &'static str, label: &'static str, style, tab| {
+                Button::new(id, label, style)
+                    .backdrop(theme.surface)
+                    .wide()
+                    .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| {
+                        cx.emit(AddRequested {
+                            keyboard: event.is_keyboard(),
+                            tab,
+                        })
+                    }))
+            };
+            let label = match found.len() {
+                0 => strings::ADD_SOFTWARE,
+                1 => strings::CHOOSE_ONLY_GAME,
+                _ => strings::CHOOSE_GAMES,
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(BASE_08)
+                .child(
+                    add("first-add", label, ButtonStyle::Primary, AddTab::Games)
+                        .icon("plus")
+                        .focus(&self.add_focus),
+                )
+                .when(!found.is_empty(), |actions| {
+                    actions.child(add(
+                        "first-add-other",
+                        strings::ADD_OTHER_SOFTWARE,
+                        ButtonStyle::Outlined,
+                        AddTab::Applications,
+                    ))
+                })
                 .into_any_element()
         };
 
@@ -464,7 +546,17 @@ impl Render for FirstLaunch {
         let cards = [
             Step {
                 title: strings::ADD_SOFTWARE,
-                hint: add_hint(model).into(),
+                hint: if !found.is_empty() {
+                    strings::games_found(found.len())
+                } else if searching {
+                    strings::GAMES_LOADING.into()
+                } else {
+                    add_hint(model).into()
+                },
+                games: (!found.is_empty()).then(|| FoundGames {
+                    names: found.iter().take(NAMED_GAMES).cloned().collect(),
+                    others: strings::other_games(found.len().saturating_sub(NAMED_GAMES)),
+                }),
                 locked: None,
                 done: steps.software,
                 current: current == 0,
@@ -474,6 +566,7 @@ impl Render for FirstLaunch {
             Step {
                 title: strings::STEP_RETURN,
                 hint: return_hint(model).into(),
+                games: None,
                 locked: None,
                 done: steps.return_plan,
                 current: current == 1,
@@ -483,6 +576,7 @@ impl Render for FirstLaunch {
             Step {
                 title: strings::ACTIVATE,
                 hint: strings::activate_ready(&labels),
+                games: None,
                 locked: (!steps.software || !steps.return_plan)
                     .then_some(strings::STEP_ACTIVATE_LOCKED),
                 done: false,

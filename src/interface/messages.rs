@@ -9,6 +9,7 @@ use gpui::{App, SharedString};
 use crate::interface::strings;
 use crate::interface::theme::Theme;
 use crate::interface::widgets::{Button, ButtonStyle, Message, MessageKind, message_colors};
+use crate::other_file::{OtherFileAnswer, OtherFileDisplay};
 use crate::presentation::{GuideSection, Notice, UiAction};
 
 type OnAction = Rc<dyn Fn(UiAction, &mut App)>;
@@ -138,6 +139,54 @@ pub fn message(notice: &Notice, on_action: &OnAction, theme: &Theme) -> Option<M
     })
 }
 
+/// Un autre fichier d'un jeu suivi s'est ouvert (FR-030). `primary` : aucune autre action de la
+/// page ne l'est déjà.
+pub fn other_file(
+    other: &OtherFileDisplay,
+    primary: bool,
+    on_action: &OnAction,
+    theme: &Theme,
+) -> Message {
+    let backdrop = message_colors(MessageKind::Info, theme).background;
+    let answer = |id: &'static str, label: String, style, answer: OtherFileAnswer| {
+        let (on_action, id_answered) = (Rc::clone(on_action), other.id);
+        Button::new(id, label, style)
+            .backdrop(backdrop)
+            .on_click(move |_, _, cx| {
+                on_action(
+                    UiAction::AnswerOtherFile {
+                        id: id_answered,
+                        answer,
+                    },
+                    cx,
+                )
+            })
+    };
+    let replace = if primary {
+        ButtonStyle::Primary
+    } else {
+        ButtonStyle::Outlined
+    };
+    Message::new(
+        "other-file",
+        MessageKind::Info,
+        strings::other_file_text(&other.followed, &other.opened, other.plan_unchanged),
+    )
+    .title(strings::other_file_title(&other.label))
+    .action(answer(
+        "replace-file",
+        strings::replace_with(&other.opened),
+        replace,
+        OtherFileAnswer::Replace,
+    ))
+    .action(answer(
+        "keep-file",
+        strings::keep_file(&other.followed),
+        ButtonStyle::Outlined,
+        OtherFileAnswer::Keep,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +297,23 @@ mod tests {
         let content = content(&Notice::Problem("Le sélecteur est déjà ouvert.".into())).unwrap();
         assert_eq!(content.kind, MessageKind::Warning);
         assert!(content.actions.is_empty());
+    }
+
+    #[test]
+    fn the_other_file_text_names_both_files_and_the_plan_only_when_it_held() {
+        assert_eq!(
+            strings::other_file_title("Baldur’s Gate 3"),
+            "Un autre fichier de Baldur’s\u{a0}Gate\u{a0}3 s’est ouvert"
+        );
+        assert_eq!(
+            strings::other_file_text("bg3.exe", "bg3_dx11.exe", true),
+            "PowerPlanSync suit bg3.exe, pas bg3_dx11.exe. Le plan n’a pas changé. Si le jeu \
+             utilise bg3_dx11.exe, suivez ce fichier à la place."
+        );
+        assert!(!strings::other_file_text("a.exe", "b.exe", false).contains("plan"));
+        assert_eq!(
+            strings::keep_file("Un-tres-long-nom-de-jeu-Win64-Shipping.exe"),
+            "Garder Un-tres-long-n…4-Shipping.exe"
+        );
     }
 }

@@ -30,7 +30,7 @@ use std::{
 
 enum AppEvent {
     Ui(UiAction),
-    Chosen(Result<Option<PathBuf>, String>),
+    Chosen(u32, Result<Option<PathBuf>, String>),
     Native(NativeNotification),
     Shutdown(mpsc::SyncSender<()>),
     /// Le processus de fenêtre a été perdu : la raison va au journal de diagnostic.
@@ -568,7 +568,7 @@ impl Worker {
             .map(ExecutablePath)
             .map_err(|_| "Le chemin de ce logiciel ne peut pas être vérifié.".into())
     }
-    fn select(&mut self, path: PathBuf) {
+    fn select(&mut self, request: u32, path: PathBuf) {
         let text = path.to_string_lossy().into_owned();
         let label = path
             .file_stem()
@@ -576,7 +576,11 @@ impl Worker {
             .to_string_lossy()
             .into_owned();
         self.chosen.insert(text.clone(), path);
-        send_ui(UiCommand::EditorExecutable { text, label });
+        send_ui(UiCommand::EditorExecutable {
+            request,
+            text,
+            label,
+        });
     }
     fn action(&mut self, action: UiAction) -> Result<(), String> {
         match action {
@@ -650,7 +654,7 @@ impl Worker {
                 self.removed = None;
                 return self.acquire();
             }
-            UiAction::BrowseForExecutable { .. } => {
+            UiAction::BrowseForExecutable { request } => {
                 // Un seul sélecteur à la fois : un double clic n'en ouvre pas un second.
                 if self.choosing.load(Ordering::SeqCst) {
                     return Err("Le sélecteur de fichier est déjà ouvert.".into());
@@ -665,7 +669,7 @@ impl Worker {
                                 "Le sélecteur de fichier ne peut pas être ouvert.".to_string()
                             });
                         choosing.store(false, Ordering::SeqCst);
-                        let _ = sender.send(AppEvent::Chosen(result));
+                        let _ = sender.send(AppEvent::Chosen(request, result));
                     });
                 }
                 return Ok(());
@@ -713,9 +717,9 @@ impl Worker {
                 self.request_games();
                 return Ok(());
             }
-            UiAction::SelectRunningApplication { index } => {
+            UiAction::SelectRunningApplication { request, index } => {
                 if let Some(path) = self.running.get(index).cloned() {
-                    self.select(path);
+                    self.select(request, path);
                 }
                 return Ok(());
             }
@@ -1130,8 +1134,8 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                     send_ui(UiCommand::EditorError(error));
                 }
             }
-            Some(AppEvent::Chosen(result)) => match result {
-                Ok(Some(path)) => worker.select(path),
+            Some(AppEvent::Chosen(request, result)) => match result {
+                Ok(Some(path)) => worker.select(request, path),
                 Ok(None) => (),
                 Err(error) => worker.error = Some(error),
             },

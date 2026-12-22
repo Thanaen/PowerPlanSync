@@ -986,7 +986,8 @@ actions!(
 /// La pastille d'une ligne : liste des plans et logiciels associés.
 pub const ROW_PILL: Rems = rem(22.);
 
-const SELECT_CONTEXT: &str = "Select";
+/// Les touches d'une liste déroulante : flèches, Entrée, Espace et Échap.
+pub const SELECT_CONTEXT: &str = "Select";
 
 pub fn bind_keys(cx: &mut App) {
     let context = Some(SELECT_CONTEXT);

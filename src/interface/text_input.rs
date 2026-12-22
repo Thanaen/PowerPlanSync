@@ -70,6 +70,8 @@ pub struct TextInput {
     pub backdrop: Option<Hsla>,
     /// Drawn with the variant border while disabled, as a setting switched off.
     pub dim_border_when_disabled: bool,
+    /// Drawn before the text, as on a search field.
+    pub icon: Option<&'static str>,
     /// Drawn without its border, padding and fill, inside a box that draws them.
     pub frameless: bool,
     selected_range: Range<usize>,
@@ -100,6 +102,7 @@ impl TextInput {
             invalid: false,
             backdrop: None,
             dim_border_when_disabled: false,
+            icon: None,
             frameless: false,
             selected_range: 0..0,
             selection_reversed: false,
@@ -734,6 +737,7 @@ impl Render for TextInput {
             .h(token::FIELD)
             .flex()
             .items_center()
+            .gap(BASE_08)
             .type_style(text::CONTROL)
             .overflow_hidden()
             .when(!self.frameless, |field| {
@@ -743,10 +747,11 @@ impl Render for TextInput {
                     .border_1()
                     .border_color(border)
             })
-            .child(TextElement {
+            .children(self.icon.map(|icon| widgets::icon(icon, theme.text_muted)))
+            .child(div().flex_1().min_w_0().child(TextElement {
                 input: cx.entity(),
                 colors,
-            });
+            }));
         let frameless = self.frameless;
         let (disabled, invalid) = (self.disabled, self.invalid);
         // GPUI n'a pas de setter pour ces états, seulement ce crochet sur le nœud.

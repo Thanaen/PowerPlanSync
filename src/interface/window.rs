@@ -203,6 +203,8 @@ pub struct MainWindow {
     model: UiDisplayModel,
     page: Page,
     pages: [Option<AnyView>; 3],
+    /// Le message épinglé sous la page **Logiciels**.
+    software_bar: Option<AnyView>,
     /// Le dialogue ouvert, sous son voile, au-dessus de la fenêtre.
     dialog: Option<AnyView>,
     palette: Option<OpenPalette>,
@@ -233,6 +235,7 @@ impl MainWindow {
             model,
             page: Page::default(),
             pages: [None, None, None],
+            software_bar: None,
             dialog: None,
             palette: None,
         }
@@ -252,6 +255,11 @@ impl MainWindow {
     /// Le contenu d'une page, fourni par les tâches des pages.
     pub fn set_page_view(&mut self, page: Page, view: AnyView, cx: &mut Context<Self>) {
         self.pages[page.index()] = Some(view);
+        cx.notify();
+    }
+
+    pub fn set_software_bar(&mut self, bar: AnyView, cx: &mut Context<Self>) {
+        self.software_bar = Some(bar);
         cx.notify();
     }
 
@@ -733,6 +741,11 @@ impl Render for MainWindow {
                     .w_full()
                     .overflow_y_scroll()
                     .children(page),
+            )
+            .children(
+                self.software_bar
+                    .clone()
+                    .filter(|_| self.page == Page::Software),
             )
             .child(self.status_bar(narrow, &theme, cx))
             .children(self.dialog.clone())

@@ -355,13 +355,15 @@ pub enum UiAction {
     MoveRuleDown {
         rule_id: i32,
     },
+    /// Ouvre le sélecteur de fichier. Il se ferme sans réponse si l'utilisateur renonce.
     BrowseForExecutable {
-        editing_rule_id: Option<i32>,
+        request: u32,
     },
     ChooseRunningApplication {
         editing_rule_id: Option<i32>,
     },
     SelectRunningApplication {
+        request: u32,
         index: usize,
     },
     SetReturnPlan {
@@ -415,7 +417,9 @@ pub enum UiCommand {
     Open,
     Quit,
     QuitFailure(String),
+    /// Le fichier demandé par `request` : le sélecteur reste ouvert pendant d'autres demandes.
     EditorExecutable {
+        request: u32,
         text: String,
         label: String,
     },
