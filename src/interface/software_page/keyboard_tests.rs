@@ -23,6 +23,10 @@ fn model(labels: &[&str]) -> UiDisplayModel {
         return_plan_confirmed: true,
         return_plan_chosen: true,
         plans: vec![PlanDisplay {
+            mark: crate::presentation::PlanMark {
+                tint: crate::presentation::PlanTint::High,
+                initials: "H".into(),
+            },
             id: "hp".into(),
             name: "Haute performance".into(),
         }],
@@ -30,6 +34,7 @@ fn model(labels: &[&str]) -> UiDisplayModel {
             .iter()
             .enumerate()
             .map(|(index, label)| RuleDisplay {
+                mark: None,
                 id: *label.as_bytes().first().unwrap() as i32,
                 rank: index + 1,
                 label: (*label).into(),

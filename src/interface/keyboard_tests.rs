@@ -15,6 +15,10 @@ struct Seen {
 
 fn plan(id: &str, name: &str) -> PlanDisplay {
     PlanDisplay {
+        mark: crate::presentation::PlanMark {
+            tint: crate::presentation::PlanTint::High,
+            initials: "H".into(),
+        },
         id: id.into(),
         name: name.into(),
     }
@@ -35,6 +39,7 @@ fn edit_atom(cx: &mut TestAppContext) -> (&mut VisualTestContext, Rc<RefCell<See
         ..UiDisplayModel::default()
     };
     let rule = RuleDisplay {
+        mark: None,
         id: 1,
         rank: 1,
         label: "Atom".into(),
@@ -47,7 +52,7 @@ fn edit_atom(cx: &mut TestAppContext) -> (&mut VisualTestContext, Rc<RefCell<See
     let (dialog, cx) = cx.add_window_view(move |window, cx| {
         RuleDialog::new(
             RuleDialogMode::Edit {
-                rule,
+                rule: Box::new(rule),
                 missing: false,
             },
             &model,

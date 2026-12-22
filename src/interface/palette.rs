@@ -376,7 +376,7 @@ impl PaletteView {
             })
             .aria_selected(selected)
             .aria_position_in_set(index)
-            .h(token::BUTTON_MEDIUM)
+            .h(token::BUTTON)
             .flex_none()
             .px(BASE_08)
             .flex()
@@ -425,8 +425,8 @@ impl PaletteView {
             .gap(BASE_16)
             .border_t_1()
             .border_color(theme.border_variant)
-            .bg(theme.background)
-            .type_style(text::LABEL_SM)
+            .bg(theme.surface)
+            .type_style(text::SECONDARY)
             .text_color(theme.text_muted)
             .whitespace_nowrap()
             .when(any_row, |footer| {
@@ -448,9 +448,9 @@ impl PaletteView {
 
 fn highlights(row: &Row, selected: bool, theme: &Theme) -> Vec<(Range<usize>, HighlightStyle)> {
     let (accent, muted) = if selected {
-        (theme.accent_on_active, theme.text_muted_on_active)
+        (theme.text_on_active, theme.text_muted_on_active)
     } else {
-        (theme.accent, theme.text_muted)
+        (theme.text, theme.text_muted)
     };
     let mut cuts = vec![0, row.verb_start, row.label.len()];
     if let Some(hit) = &row.hit {
@@ -476,7 +476,7 @@ fn highlights(row: &Row, selected: bool, theme: &Theme) -> Vec<(Range<usize>, Hi
             };
             let style = HighlightStyle {
                 color: Some(color),
-                font_weight: hit.then_some(FontWeight::MEDIUM),
+                font_weight: hit.then_some(FontWeight::BOLD),
                 ..HighlightStyle::default()
             };
             (range, style)
@@ -498,7 +498,7 @@ impl Render for PaletteView {
         let any_row = !rows.is_empty();
         let empty = (!any_row).then(|| {
             div()
-                .h(token::BUTTON_MEDIUM)
+                .h(token::BUTTON)
                 .px(BASE_08)
                 .flex()
                 .items_center()
@@ -513,7 +513,7 @@ impl Render for PaletteView {
                 .pb(BASE_02)
                 .flex()
                 .items_end()
-                .type_style(text::LABEL_SM)
+                .type_style(text::SECONDARY)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(theme.text_muted)
                 .child(heading)
@@ -534,13 +534,13 @@ impl Render for PaletteView {
             .max_h_full()
             .flex()
             .flex_col()
-            .bg(theme.elevated_surface)
+            .bg(theme.surface)
             .border_1()
             .border_color(theme.border)
             .rounded(radius::LG)
-            .shadow(theme.shadow_palette())
+            .shadow(theme.shadow_modal())
             .overflow_hidden()
-            .type_style(text::LABEL_MD)
+            .type_style(text::BODY)
             .text_color(theme.text)
             .child(
                 div()

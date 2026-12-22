@@ -715,7 +715,7 @@ impl Render for TextInput {
             },
             placeholder: theme.text_placeholder,
             caret: theme.text,
-            selection: theme.accent_background,
+            selection: theme.selection,
         };
         let border = if self.invalid {
             theme.error
@@ -731,15 +731,15 @@ impl Render for TextInput {
             .aria_label(self.name.clone())
             .aria_value(SharedString::from(self.content.clone()))
             .aria_placeholder(self.placeholder.clone())
-            .h(token::BUTTON_MEDIUM)
+            .h(token::FIELD)
             .flex()
             .items_center()
-            .type_style(text::LABEL_MD)
+            .type_style(text::CONTROL)
             .overflow_hidden()
             .when(!self.frameless, |field| {
                 field
-                    .px(BASE_08)
-                    .rounded(radius::SM)
+                    .px(BASE_12)
+                    .rounded(radius::MD)
                     .border_1()
                     .border_color(border)
             })
@@ -760,12 +760,12 @@ impl Render for TextInput {
             }
         });
         if self.disabled {
-            return field.when(!frameless, |field| field.bg(theme.element));
+            return field.when(!frameless, |field| field.bg(theme.surface));
         }
         field
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
-            .when(!frameless, |field| field.bg(theme.editor))
+            .when(!frameless, |field| field.bg(theme.surface))
             .cursor(CursorStyle::IBeam)
             .when(!frameless, |field| {
                 field.focus(move |style| ring.apply(style))

@@ -3621,6 +3621,7 @@ dependencies = [
  "gpui-pre-platform",
  "gpui-pre-wgpu",
  "image",
+ "lyon_tessellation",
  "raw-window-handle",
  "serde",
  "serde_json",

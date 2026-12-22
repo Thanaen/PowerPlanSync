@@ -1,4 +1,8 @@
-use crate::{coordinator::PowerPort, domain::*};
+use crate::{
+    coordinator::PowerPort,
+    domain::*,
+    presentation::{BALANCED, HIGH_PERFORMANCE, ULTIMATE_PERFORMANCE},
+};
 
 pub enum RuntimePower {
     Live,
@@ -7,7 +11,7 @@ pub enum RuntimePower {
 impl RuntimePower {
     pub fn new(demo: bool) -> Self {
         if demo {
-            Self::Demo { active: PlanId(1) }
+            Self::Demo { active: BALANCED }
         } else {
             Self::Live
         }
@@ -39,12 +43,16 @@ impl PowerPort for RuntimePower {
         match self {
             Self::Demo { .. } => Ok(vec![
                 PowerPlan {
-                    id: PlanId(1),
+                    id: BALANCED,
                     name: "Équilibré (simulation)".into(),
                 },
                 PowerPlan {
-                    id: PlanId(2),
+                    id: HIGH_PERFORMANCE,
                     name: "Haute performance (simulation)".into(),
+                },
+                PowerPlan {
+                    id: ULTIMATE_PERFORMANCE,
+                    name: "Performances optimales (simulation)".into(),
                 },
             ]),
             Self::Live => crate::windows::power::enumerate_plans()

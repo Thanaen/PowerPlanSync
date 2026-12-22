@@ -1,5 +1,4 @@
-//! Les messages intégrés de la page **Logiciels** : plan choisi dans Windows, refus de
-//! Windows, retour échoué en quittant, réglages illisibles, contrôle indisponible et autres
+//! Les messages intégrés de la page **Logiciels** : refus de Windows, retour échoué en quittant, réglages illisibles, contrôle indisponible et autres
 //! erreurs (FR-009, FR-012, FR-013, FR-016, FR-017). Jamais de dialogue bloquant ni
 //! d'animation : le message paraît et disparaît avec l'état.
 
@@ -24,7 +23,8 @@ pub struct Content {
     pub note: Option<String>,
 }
 
-pub fn content(notice: &Notice) -> Content {
+/// `None` pour un plan choisi dans Windows : la page l'explique sous le statut.
+pub fn content(notice: &Notice) -> Option<Content> {
     let retry = (strings::RETRY, "refresh-cw", UiAction::Retry);
     let options = (
         strings::OPEN_POWER_OPTIONS,
@@ -38,16 +38,8 @@ pub fn content(notice: &Notice) -> Content {
         actions: vec![retry.clone()],
         note: None,
     };
-    match notice {
-        Notice::ChosenInWindows { chosen, resume } => Content {
-            kind: MessageKind::Warning,
-            title: Some(strings::CHOSEN_TITLE.into()),
-            text: strings::chosen_text(chosen),
-            actions: vec![(strings::RESUME_AUTOMATION, "play", UiAction::Resume)],
-            note: resume
-                .as_ref()
-                .map(|(plan, label)| strings::chosen_hint(plan, label)),
-        },
+    Some(match notice {
+        Notice::ChosenInWindows { .. } => return None,
         Notice::Refused { plan, label } => Content {
             actions: vec![retry.clone(), options],
             ..error(
@@ -116,11 +108,11 @@ pub fn content(notice: &Notice) -> Content {
             actions: Vec::new(),
             note: None,
         },
-    }
+    })
 }
 
-pub fn message(notice: &Notice, on_action: &OnAction, theme: &Theme) -> Message {
-    let content = content(notice);
+pub fn message(notice: &Notice, on_action: &OnAction, theme: &Theme) -> Option<Message> {
+    let content = content(notice)?;
     let backdrop = message_colors(content.kind, theme).background;
     let mut message = Message::new("notice", content.kind, content.text);
     if let Some(title) = content.title {
@@ -128,21 +120,22 @@ pub fn message(notice: &Notice, on_action: &OnAction, theme: &Theme) -> Message 
     }
     for (index, (label, icon, action)) in content.actions.into_iter().enumerate() {
         let on_action = Rc::clone(on_action);
+        // **Réessayer** ou **Relire les réglages** : l'action qui peut lever le blocage.
+        let style = match action {
+            UiAction::Retry | UiAction::ReloadConfiguration => ButtonStyle::Primary,
+            _ => ButtonStyle::Outlined,
+        };
         message = message.action(
-            Button::new(
-                ("notice-action", index),
-                SharedString::from(label),
-                ButtonStyle::Outlined,
-            )
-            .icon(icon)
-            .backdrop(backdrop)
-            .on_click(move |_, _, cx| on_action(action.clone(), cx)),
+            Button::new(("notice-action", index), SharedString::from(label), style)
+                .icon(icon)
+                .backdrop(backdrop)
+                .on_click(move |_, _, cx| on_action(action.clone(), cx)),
         );
     }
-    match content.note {
+    Some(match content.note {
         Some(note) => message.note(note),
         None => message,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -150,31 +143,12 @@ mod tests {
     use super::*;
 
     fn actions(notice: &Notice) -> Vec<UiAction> {
-        content(notice).actions.into_iter().map(|a| a.2).collect()
-    }
-
-    #[test]
-    fn a_plan_chosen_in_windows_offers_to_resume_and_says_what_returns() {
-        let notice = Notice::ChosenInWindows {
-            chosen: "Économies d’énergie".into(),
-            resume: Some(("Haute performance".into(), "Battlefield 6".into())),
-        };
-        let content = content(&notice);
-        assert_eq!(content.kind, MessageKind::Warning);
-        assert_eq!(content.title.as_deref(), Some("Plan modifié dans Windows"));
-        assert!(
-            content
-                .text
-                .starts_with("Le plan Économies\u{a0}d’énergie a été choisi")
-        );
-        assert_eq!(
-            content.note.as_deref(),
-            Some(
-                "Reprendre l’automatisation applique de nouveau le plan Haute\u{a0}performance, \
-                 car Battlefield\u{a0}6 est ouvert."
-            )
-        );
-        assert_eq!(actions(&notice), [UiAction::Resume]);
+        content(notice)
+            .unwrap()
+            .actions
+            .into_iter()
+            .map(|a| a.2)
+            .collect()
     }
 
     #[test]
@@ -183,7 +157,7 @@ mod tests {
             plan: "Haute performance".into(),
             label: "Battlefield 6".into(),
         };
-        let content = content(&notice);
+        let content = content(&notice).unwrap();
         assert_eq!(content.kind, MessageKind::Error);
         assert_eq!(
             content.title.as_deref(),
@@ -202,7 +176,7 @@ mod tests {
             active: "Haute performance".into(),
             return_plan: Some("Utilisation normale".into()),
         };
-        let content = content(&notice);
+        let content = content(&notice).unwrap();
         assert_eq!(
             content.title.as_deref(),
             Some("Le retour au plan Utilisation\u{a0}normale a échoué")
@@ -230,7 +204,7 @@ mod tests {
             return_plan: None,
         };
         assert_eq!(
-            content(&notice).title.as_deref(),
+            content(&notice).unwrap().title.as_deref(),
             Some("Le retour au plan de retour a échoué")
         );
     }
@@ -249,11 +223,12 @@ mod tests {
 
     #[test]
     fn only_the_other_session_refusal_is_titled() {
-        let held = content(&Notice::ControlUnavailable(strings::CONTROL_HELD.into()));
+        let held = content(&Notice::ControlUnavailable(strings::CONTROL_HELD.into())).unwrap();
         assert_eq!(held.title.as_deref(), Some(strings::CONTROL_UNAVAILABLE));
         let unreadable = content(&Notice::ControlUnavailable(
             strings::CONTROL_LOCK_UNREADABLE.into(),
-        ));
+        ))
+        .unwrap();
         assert_eq!(unreadable.title, None);
         assert_eq!(
             actions(&Notice::ControlUnavailable("x".into())),
@@ -263,14 +238,14 @@ mod tests {
 
     #[test]
     fn a_coordinator_that_could_not_start_offers_nothing_to_retry() {
-        let content = content(&Notice::Stopped("Identité invérifiable.".into()));
+        let content = content(&Notice::Stopped("Identité invérifiable.".into())).unwrap();
         assert_eq!(content.kind, MessageKind::Error);
         assert!(content.actions.is_empty());
     }
 
     #[test]
     fn a_failed_action_is_only_reported() {
-        let content = content(&Notice::Problem("Le sélecteur est déjà ouvert.".into()));
+        let content = content(&Notice::Problem("Le sélecteur est déjà ouvert.".into())).unwrap();
         assert_eq!(content.kind, MessageKind::Warning);
         assert!(content.actions.is_empty());
     }

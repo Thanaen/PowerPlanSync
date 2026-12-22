@@ -68,9 +68,10 @@ Barlow et Barlow Semi Condensed, sous licence OFL 1.1. Tailles et interlignes en
 | Titre de dialogue | Barlow 700, 21/28 |
 | Titre de section | Barlow 700, 18/24 |
 | Nom d'un logiciel | Barlow 600, 16/21 |
-| Statut et contrôles | Barlow 500 et 700, 15/20 |
+| Statut, étape du schéma et message | Barlow 500 et 700, 15/20 |
+| Bouton, onglet, champ et nom de plan | Barlow 500, 14/19 ; 600 pour un bouton et l'onglet choisi |
 | Texte secondaire | Barlow 400, 14/19 |
-| Chemin | Barlow 400, 13/18 |
+| Chemin, repère du schéma et barre d'état | Barlow 400, 13/18 ; 500 pour l'état |
 | Badge et capuchon de raccourci | Barlow Semi Condensed 600, 12/20 |
 
 ### Tracé
