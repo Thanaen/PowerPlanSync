@@ -1,0 +1,57 @@
+{
+  "executable": "D:\\Dev\\worktrees\\PowerPlanSync\\t3-68a7b613-121c44f2b19f4b1a\\target\\release\\power-plan-sync.exe",
+  "sha256": "804317F06FD7DAD07C25DCBAFFBD55DF3DC766D19C043DC57A5E0B9E277070AB",
+  "arguments": [
+    "--demo",
+    "--data-dir",
+    "\"D:\\Dev\\worktrees\\PowerPlanSync\\t3-68a7b613-121c44f2b19f4b1a\\.audit\\mem\\data\""
+  ],
+  "stabilization_seconds": 10,
+  "plan_unchanged": true,
+  "window_open": {
+    "process_id": 22856,
+    "process_name": "power-plan-sync",
+    "process_started_utc": "2026-12-22T15:09:59.8630833Z",
+    "measured_utc": "2026-12-22T15:11:11.151584Z",
+    "duration_seconds": 60.854,
+    "logical_processors": 16,
+    "samples": 61,
+    "cpu_percent_machine": 0.0,
+    "private_mib_max": 2.93,
+    "working_set_mib_max": 14.66,
+    "handles_first": 197,
+    "handles_last": 196,
+    "threads_last": 7
+  },
+  "window_open_window_process": {
+    "process_id": 1484,
+    "process_name": "power-plan-sync",
+    "process_started_utc": "2026-12-22T15:09:59.8822408Z",
+    "measured_utc": "2026-12-22T15:11:11.1515829Z",
+    "duration_seconds": 60.849,
+    "logical_processors": 16,
+    "samples": 61,
+    "cpu_percent_machine": 0.0995,
+    "private_mib_max": 92.461,
+    "working_set_mib_max": 62.641,
+    "handles_first": 521,
+    "handles_last": 510,
+    "threads_last": 34
+  },
+  "window_open_private_mib_sum": 95.391,
+  "window_closed": {
+    "process_id": 22856,
+    "process_name": "power-plan-sync",
+    "process_started_utc": "2026-12-22T15:09:59.8630833Z",
+    "measured_utc": "2026-12-22T15:12:24.0270281Z",
+    "duration_seconds": 60.776,
+    "logical_processors": 16,
+    "samples": 61,
+    "cpu_percent_machine": 0.0,
+    "private_mib_max": 2.727,
+    "working_set_mib_max": 14.609,
+    "handles_first": 190,
+    "handles_last": 188,
+    "threads_last": 4
+  }
+}

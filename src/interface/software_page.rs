@@ -288,14 +288,20 @@ impl SoftwarePage {
             _ if column => ACTIONS_COLUMN_WIDTH.to_pixels(window.rem_size()) + BASE_24,
             _ => ACTIONS_WIDTH.to_pixels(window.rem_size()) + BASE_24,
         };
+        let room = window.viewport_size().width
+            - side * 2.
+            - if narrow { px(0.) } else { beside }
+            - pill.to_pixels(window.rem_size())
+            - gap;
         let style = if narrow {
-            text::DISPLAY_NARROW
+            // Le nom passe à la ligne entre les mots, jamais dans un mot.
+            let fits = |word| text_width(word, text::DISPLAY_NARROW, window) <= room;
+            if model.observed_plan.split_whitespace().all(fits) {
+                text::DISPLAY_NARROW
+            } else {
+                text::TITLE
+            }
         } else {
-            let room = window.viewport_size().width
-                - side * 2.
-                - beside
-                - pill.to_pixels(window.rem_size())
-                - gap;
             let width = text_width(&model.observed_plan, text::DISPLAY, window);
             if width <= room {
                 text::DISPLAY
