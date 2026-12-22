@@ -476,6 +476,34 @@ mod tests {
     }
 
     #[test]
+    fn a_game_followed_by_a_file_picked_by_hand_is_already_in_the_list() {
+        let games = vec![
+            game("A", None, &[r"C:\Jeu\a.exe", r"C:\Jeu\a_dx11.exe"]),
+            game("B", None, &[]),
+        ];
+        let followed = |label: &str, path: &str| {
+            let rule = AppRule {
+                label: label.into(),
+                ..rule(path)
+            };
+            listing(games.clone())
+                .display(&[rule])
+                .into_iter()
+                .map(|game| Some(game.files[game.followed? as usize].clone()))
+                .collect::<Vec<_>>()
+        };
+        let picked = Some(r"C:\JEU\BIN\AUTRE.EXE".to_string());
+        assert_eq!(
+            followed("A", r"C:\Jeu\bin\autre.exe"),
+            [picked.clone(), None]
+        );
+        assert_eq!(followed("B", r"C:\Jeu\bin\autre.exe"), [None, picked]);
+        // Un outil rangé dans le dossier du jeu, ou un homonyme installé ailleurs.
+        assert_eq!(followed("Outil", r"C:\Jeu\bin\autre.exe"), [None, None]);
+        assert_eq!(followed("A", r"C:\Jeu2\autre.exe"), [None, None]);
+    }
+
+    #[test]
     fn a_chosen_game_keeps_its_other_candidates() {
         let list = listing(vec![game(
             "A",

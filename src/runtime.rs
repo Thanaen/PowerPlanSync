@@ -1335,6 +1335,47 @@ mod tests {
         cleanup(worker);
     }
     #[test]
+    fn another_command_forgets_a_quit_that_failed() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let path = std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        for action in [
+            UiAction::AddRule {
+                label: "Témoin".into(),
+                path,
+                plan_id: HIGH_PERFORMANCE.to_string(),
+            },
+            UiAction::SetReturnPlan {
+                plan_id: BALANCED.to_string(),
+            },
+            UiAction::SetAutomation(true),
+            UiAction::DemoStart,
+        ] {
+            worker.action(action).unwrap();
+        }
+        // Un dossier à la place du fichier temporaire empêche d'écrire le journal.
+        let obstacle = worker.data_folder().join("recovery.tmp");
+        std::fs::create_dir(&obstacle).unwrap();
+        worker.action(UiAction::Quit).unwrap();
+        assert!(matches!(worker.view().status, Status::Blocked(_)));
+        assert!(worker.quit_requested);
+        // Consulter la fenêtre ne change pas ce que **Réessayer** doit refaire.
+        worker.action(UiAction::WindowOpened).unwrap();
+        assert!(worker.quit_requested);
+        worker.action(UiAction::Pause).unwrap();
+        assert!(matches!(worker.view().status, Status::Blocked(_)));
+        assert!(!worker.quit_requested);
+
+        std::fs::remove_dir(&obstacle).unwrap();
+        worker.action(UiAction::Retry).unwrap();
+        assert_eq!(worker.view().status, Status::Paused);
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
+        cleanup(worker);
+    }
+    #[test]
     fn undo_puts_the_removed_rule_back_until_another_change_is_saved() {
         let mut worker = demo();
         worker.acquire().unwrap();
