@@ -1,5 +1,6 @@
 pub mod close_request;
 pub mod file_dialog;
+pub mod launchers;
 pub mod notifications;
 pub mod power;
 pub mod preferences;
