@@ -5,13 +5,14 @@
 
 use gpui::{
     AnyView, App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, Global, Hsla, KeyBinding, Pixels, Rems, Role, SharedString, Size, Subscription,
-    Window, WindowBounds, WindowControlArea, WindowHandle, WindowOptions, actions, div, prelude::*,
-    px, size,
+    FontWeight, Global, Hsla, KeyBinding, Pixels, Rems, Role, ScrollHandle, SharedString, Size,
+    Subscription, Window, WindowBounds, WindowControlArea, WindowHandle, WindowOptions, actions,
+    div, prelude::*, px, size,
 };
 
 use crate::domain::PowerSource;
 use crate::interface::palette::{self, Command, PaletteEvent, PaletteView, Situation};
+use crate::interface::reveal::scrolling;
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
 use crate::interface::theme::{
@@ -202,6 +203,8 @@ pub struct MainWindow {
     focus_handle: FocusHandle,
     model: UiDisplayModel,
     page: Page,
+    /// Le défilement de la page montrée ; la suivante part du haut.
+    scroll: ScrollHandle,
     pages: [Option<AnyView>; 3],
     /// Le message épinglé sous la page **Logiciels**.
     software_bar: Option<AnyView>,
@@ -239,6 +242,7 @@ impl MainWindow {
             _focus_lost: focus_lost,
             model,
             page: Page::default(),
+            scroll: ScrollHandle::new(),
             pages: [None, None, None],
             software_bar: None,
             dialog: None,
@@ -253,6 +257,7 @@ impl MainWindow {
     pub fn show_page(&mut self, page: Page, cx: &mut Context<Self>) {
         if self.page != page {
             self.page = page;
+            self.scroll = ScrollHandle::new();
             cx.notify();
         }
     }
@@ -743,14 +748,12 @@ impl Render for MainWindow {
             .text_color(theme.text)
             .child(self.title_bar(narrow, &theme, window, cx))
             .child(
-                div()
-                    .id(("page", self.page.index()))
+                scrolling(("page", self.page.index()), &self.scroll)
                     .role(Role::TabPanel)
                     .aria_label(self.page.label())
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .overflow_y_scroll()
                     .children(page),
             )
             .children(

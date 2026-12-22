@@ -10,11 +10,12 @@ use gpui::accesskit::Live;
 use gpui::{
     AnyElement, App, BoxShadow, ClickEvent, Context, ElementId, EventEmitter, FocusHandle,
     Focusable, FontWeight, Hsla, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, Rems,
-    Role, SharedString, StyleRefinement, Subscription, Svg, Toggled, Window, actions, anchored,
-    deferred, div, point, prelude::*, px, svg, transparent_black,
+    Role, ScrollHandle, SharedString, StyleRefinement, Subscription, Svg, Toggled, Window, actions,
+    anchored, deferred, div, point, prelude::*, px, svg, transparent_black,
 };
 
 use crate::interface::motion;
+use crate::interface::reveal::{reveal, scrolling};
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
 use crate::interface::theme::{
@@ -29,6 +30,14 @@ type OnToggle = Box<dyn Fn(bool, &mut Window, &mut App) + 'static>;
 /// Un élément atteint par Tab.
 pub fn tab_stop(cx: &App) -> FocusHandle {
     cx.focus_handle().tab_stop(true)
+}
+
+/// Le focus d'un contrôle que rien d'autre ne tient : il faut le connaître pour le garder visible.
+pub fn own_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {
+    window
+        .use_keyed_state((id.into(), "focus"), cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone()
 }
 
 /// Un texte lu par le Narrateur : sans identifiant, GPUI ne le met pas dans l'arbre accessible.
@@ -348,6 +357,9 @@ impl RenderOnce for Button {
         });
         let shows_caps = !self.keys.is_empty() && !self.quiet_keys && shows_key_caps(window);
         let id = self.id;
+        let focus = self
+            .focus
+            .unwrap_or_else(|| own_focus(id.clone(), window, cx));
         let base = div()
             .debug_selector(|| id.to_string())
             .id(id)
@@ -385,10 +397,9 @@ impl RenderOnce for Button {
                 button.child(tinted_keys(self.keys, colors.text, &theme))
             });
         // Avec un focus tenu, GPUI ignore l'index posé sur l'élément : il va sur le focus.
-        let base = match self.focus {
-            Some(handle) => base.track_focus(&handle.tab_index(0).tab_stop(!self.disabled)),
-            None => base.tab_index(0).tab_stop(!self.disabled),
-        };
+        let base = base
+            .children(focus.is_focused(window).then(reveal))
+            .track_focus(&focus.tab_index(0).tab_stop(!self.disabled));
         if self.disabled {
             return base
                 // GPUI n'a pas de setter pour cet état, seulement ce crochet sur le nœud.
@@ -533,6 +544,7 @@ impl RenderOnce for Switch {
         let slide = window.use_keyed_state(self.id.clone(), cx, |_, _| KnobSlide::default());
         let position = slide.update(cx, |slide, cx| slide.position(on, window, cx));
         let travel = SWITCH_WIDTH - KNOB - (KNOB_INSET + SWITCH_BORDER) * 2.;
+        let focus = own_focus(self.id.clone(), window, cx);
         let selector = self.id.to_string();
         let knob = format!("{selector}-knob");
         let control = div()
@@ -565,7 +577,8 @@ impl RenderOnce for Switch {
                 .a11y_synthetic_children(|children| children.parent_node().set_disabled());
         }
         control
-            .tab_index(0)
+            .children(focus.is_focused(window).then(reveal))
+            .track_focus(&focus.tab_index(0).tab_stop(true))
             .cursor_pointer()
             .focus_visible(move |style| ring.apply(style))
             .when_some(self.on_toggle, |control, on_toggle| {
@@ -1118,6 +1131,7 @@ pub struct Select {
     /// Où une pression hors de la liste ouverte l'a fermée : si c'était sur le bouton, le clic
     /// qui suit ne la rouvre pas.
     dismissed_at: Option<Point<Pixels>>,
+    menu_scroll: ScrollHandle,
     _focus_out: Subscription,
     /// Bordure d'erreur et description lue au focus ; le même texte se pose dessous avec
     /// [`field_error`].
@@ -1140,6 +1154,7 @@ impl Select {
             choice: Choice::default(),
             width: rem(280.),
             dismissed_at: None,
+            menu_scroll: ScrollHandle::new(),
             _focus_out: focus_out,
             error: None,
             backdrop: None,
@@ -1281,6 +1296,7 @@ impl Render for Select {
             );
         }
         let button = button
+            .children(self.focus_handle.is_focused(window).then(reveal))
             .key_context(SELECT_CONTEXT)
             .track_focus(&self.focus_handle)
             .bg(theme.surface)
@@ -1364,6 +1380,7 @@ impl Render for Select {
                     .aria_label(option.label.clone())
                     .aria_selected(chosen)
                     .aria_position_in_set(index)
+                    .flex_none()
                     .h(token::BUTTON)
                     .px(BASE_04)
                     .flex()
@@ -1372,7 +1389,10 @@ impl Render for Select {
                     .rounded(radius::SM)
                     .cursor_pointer()
                     .when(index == highlighted, |option| {
-                        option.bg(highlight).text_color(highlight_text)
+                        option
+                            .bg(highlight)
+                            .text_color(highlight_text)
+                            .child(reveal())
                     })
                     .when(index != highlighted, |option| {
                         option.hover(move |style| style.bg(hover))
@@ -1399,8 +1419,7 @@ impl Render for Select {
             });
             deferred(
                 anchored().snap_to_window_with_margin(BASE_08).child(
-                    div()
-                        .id("options")
+                    scrolling("options", &self.menu_scroll)
                         .role(Role::ListBox)
                         .aria_label(self.name.clone())
                         .aria_size_of_set(self.options.len())
@@ -1408,6 +1427,7 @@ impl Render for Select {
                         .mt(BASE_04)
                         .w(self.width)
                         .max_w(window.viewport_size().width - BASE_08 * 2.)
+                        .max_h(window.viewport_size().height - BASE_08 * 2.)
                         .p(BASE_04)
                         .flex()
                         .flex_col()

@@ -251,7 +251,8 @@ et les cas demandant une action sont visibles dans la fenêtre et l'état de l'i
 
 ## Accessibilité
 
-L'ordre de tabulation suit la lecture et le focus est un anneau visible de 2 px. Les listes,
+L'ordre de tabulation suit la lecture et le focus est un anneau visible de 2 px. Au clavier, la page,
+le dialogue ou la liste défile sans animation jusqu'au contrôle ou à l'option atteints. Les listes,
 menus et dialogues portent noms, rôles et états. Une ligne s'annonce par exemple « 1. Battlefield 6,
 plan Haute performance, appliqué », avec le chemin complet en description. Tab atteint chaque
 ligne avant ses contrôles ; ↑ et ↓ passent d'une ligne à l'autre, Origine et Fin à la première et

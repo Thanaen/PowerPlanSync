@@ -12,6 +12,7 @@ use gpui::{
     actions, div, fill, point, prelude::*, px, relative, size,
 };
 
+use crate::interface::reveal::reveal;
 use crate::interface::theme::spacing::*;
 use crate::interface::theme::{Theme, TypeStyled as _, radius, size as token, text};
 use crate::interface::widgets;
@@ -768,6 +769,7 @@ impl Render for TextInput {
             return field.when(!frameless, |field| field.bg(theme.surface));
         }
         field
+            .children(self.focus_handle.is_focused(window).then(reveal))
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
             .when(!frameless, |field| field.bg(theme.surface))

@@ -4,6 +4,7 @@ use std::rc::Rc;
 use gpui::{KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
 
 use super::*;
+use crate::interface::reveal;
 use crate::interface::window::{self, MainWindow, Page};
 use crate::interface::{text_input, widgets};
 use crate::presentation::{Badge, PlanDisplay};
@@ -207,4 +208,31 @@ fn a_removal_gives_the_focus_to_its_undo_button(cx: &mut TestAppContext) {
         page.read_with(cx, |page, _| page.announcement.clone()),
         Some(strings::removed("Blender"))
     );
+}
+
+#[gpui::test]
+fn tab_scrolls_a_short_window_to_what_it_reaches(cx: &mut TestAppContext) {
+    let (page, cx, _) = open(&["Atom", "Blender", "Cubase"], cx);
+    cx.simulate_resize(gpui::size(px(480.), px(360.)));
+    let last = row(&page, CUBASE, cx);
+    let mut seen = 0;
+    for key in ["tab", "shift-tab"] {
+        let mut presses = 0;
+        // Jusqu'au dernier contrôle de la dernière ligne, puis retour à la barre de titre.
+        while key == "shift-tab" || !inside(&last, cx) || focused(&last, cx) {
+            // La barre de titre et la barre d'état sont hors de la page, toujours visibles.
+            let title = presses < 4 && key == "tab";
+            if title {
+                cx.simulate_keystrokes(key);
+            } else {
+                seen += usize::from(reveal::press_and_see(key, "scrolling-page-0", cx));
+            }
+            presses += 1;
+            if key == "shift-tab" && presses == 10 {
+                break;
+            }
+            assert!(presses < 40, "Tab never reaches the last row");
+        }
+    }
+    assert!(seen > 15, "{seen}");
 }

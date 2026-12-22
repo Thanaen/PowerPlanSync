@@ -11,6 +11,7 @@ mod keyboard_tests;
 pub mod messages;
 pub mod motion;
 pub mod palette;
+pub mod reveal;
 pub mod route;
 pub mod rule_dialog;
 pub mod settings_page;

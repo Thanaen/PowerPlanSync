@@ -1,12 +1,16 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{AppContext as _, Entity, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
+use gpui::{
+    AppContext as _, Entity, KeyUpEvent, Keystroke, ScrollDelta, ScrollWheelEvent, TestAppContext,
+    VisualTestContext, point, px, size,
+};
 
 use crate::game_list::{GameChoice, GameFile, GameSearch, GamesPart, Listing, demo_catalogue};
+use crate::interface::reveal;
 use crate::interface::rule_dialog::{self, AddTab, RuleDialog, RuleDialogEvent, RuleDialogMode};
 use crate::interface::{text_input, widgets};
-use crate::presentation::{PlanDisplay, RuleDisplay, UiAction, UiDisplayModel};
+use crate::presentation::{PlanDisplay, RuleDisplay, RunningAppDisplay, UiAction, UiDisplayModel};
 
 #[derive(Default)]
 struct Seen {
@@ -496,4 +500,84 @@ fn a_moved_software_takes_its_new_file_and_keeps_its_name_and_plan(cx: &mut Test
             plan_id: "hp".into(),
         }]
     );
+}
+
+#[gpui::test]
+fn tab_scrolls_a_short_dialog_to_each_field(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    added.receive(1, demo_games(), cx);
+    cx.simulate_resize(size(px(480.), px(420.)));
+    // Dix contrôles entre **Filtrer les jeux** et **Plan pendant l'exécution**, le dernier du corps.
+    for _ in 0..10 {
+        assert!(reveal::press_and_see("tab", "scrolling-dialog-body", cx));
+    }
+    assert!(reveal::press_and_see(
+        "shift-tab",
+        "scrolling-dialog-body",
+        cx
+    ));
+}
+
+#[gpui::test]
+fn tab_shows_a_file_button_scrolled_away(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    added.receive(1, demo_games(), cx);
+    cx.simulate_resize(size(px(480.), px(420.)));
+    // La case d'Échos de Verre, puis son bouton de fichier.
+    for _ in 0..2 {
+        assert!(reveal::press_and_see("tab", "scrolling-games", cx));
+    }
+    let list = cx.debug_bounds("scrolling-games").unwrap();
+    cx.simulate_event(ScrollWheelEvent {
+        position: list.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-400.))),
+        ..ScrollWheelEvent::default()
+    });
+    cx.run_until_parked();
+    let button = cx.debug_bounds("game-file-1").unwrap();
+    assert!(button.bottom() < list.top(), "{button:?} in {list:?}");
+    assert!(reveal::press_and_see("tab", "scrolling-games", cx));
+}
+
+#[gpui::test]
+fn the_arrows_scroll_a_long_plan_list(cx: &mut TestAppContext) {
+    let (cx, _, dialog) = edit(false, cx);
+    let plans = (0..20)
+        .map(|index| plan(&format!("plan-{index}"), &format!("Plan {index}")))
+        .collect();
+    dialog.update(cx, |dialog, cx| dialog.set_plans(plans, Some(0), cx));
+    cx.simulate_resize(size(px(480.), px(300.)));
+    cx.simulate_keystrokes("tab space");
+    for _ in 0..15 {
+        assert!(reveal::press_and_see("down", "scrolling-options", cx));
+    }
+}
+
+#[gpui::test]
+fn tab_then_the_arrows_scroll_to_the_running_apps(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    let apps = (0..40)
+        .map(|index| RunningAppDisplay {
+            label: format!("Application {index}"),
+            path: format!(r"C:\Outils\{index}.exe"),
+            accessible: true,
+        })
+        .collect();
+    let filter = added.dialog.update(cx, |dialog, cx| {
+        dialog.show_tab(AddTab::Applications, cx);
+        dialog.set_running_apps(apps, cx);
+        dialog.running_filter(cx)
+    });
+    cx.simulate_resize(size(px(480.), px(320.)));
+    cx.update(|window, cx| window.focus(&filter, cx));
+    // La liste, sans application choisie, puis ses lignes.
+    assert!(reveal::press_and_see("tab", "scrolling-dialog-body", cx));
+    let list = cx.debug_bounds("scrolling-running-apps").unwrap();
+    assert_eq!(
+        cx.debug_bounds("reveal").unwrap().size.height,
+        list.size.height
+    );
+    for key in ["down"; 30].into_iter().chain(["up"; 25]) {
+        assert!(reveal::press_and_see(key, "scrolling-running-apps", cx));
+    }
 }
