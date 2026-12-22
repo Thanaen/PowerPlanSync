@@ -77,8 +77,11 @@ cargo test --release --locked --lib windows::launchers -- --ignored --nocapture
 
 1. Comparer les nombres à ceux de chaque lanceur installé. Noter « non exécuté » pour un lanceur absent.
 2. En démo, ajouter plusieurs jeux au clavier, dont un avec **Choisir le fichier**.
-3. Ouvrir un `demo_target` déclaré comme autre fichier d'une règle, attendre dix secondes, puis
-   vérifier **Garder** et **Remplacer** dans deux essais. Le plan ne doit pas changer avant **Remplacer**.
+3. Dans une séance où les bascules sont autorisées, lancer sans `--demo`, avec un `--data-dir` isolé
+   et l'automatisation activée : la démo n'observe aucun processus réel. Relever le plan initial.
+   Ouvrir un `demo_target` déclaré comme autre fichier d'une règle, attendre dix secondes, puis
+   vérifier **Garder** et **Remplacer** dans deux essais. Le plan ne doit pas changer avant
+   **Remplacer**. Restaurer le plan initial dans un bloc de nettoyage et vérifier la restauration.
 4. Mesurer la mémoire fenêtre ouverte avec la liste affichée, puis fenêtre fermée.
 
 Conserver les résultats dans [evidence/installed-games.md](evidence/installed-games.md), sans nom de

@@ -22,7 +22,7 @@ La démonstration utilise ses propres données et n'applique pas de plan Windows
 
 Au premier lancement, la page **Logiciels** affiche **Pour commencer**, en trois étapes placées sur une même ligne.
 
-1. Ajoutez un logiciel. Si des jeux sont installés, l'étape en nomme quelques-uns : cliquez sur **Choisir parmi ces jeux**, cochez les vôtres, choisissez **Plan pendant l'exécution**, puis cliquez sur **Ajouter**. Pour un autre logiciel, cliquez sur **Ajouter un autre logiciel**.
+1. Ajoutez un logiciel. Si PowerPlanSync trouve des jeux, l'étape en nomme jusqu'à trois : cliquez sur **Choisir parmi ces jeux** (ou **Choisir ce jeu** s'il n'y en a qu'un), cochez les vôtres, choisissez **Plan pendant l'exécution**, puis cliquez sur **Ajouter**. Pour un autre logiciel, cliquez sur **Ajouter un autre logiciel**. Si aucun jeu n'est trouvé, l'étape n'a qu'un bouton, **Ajouter un logiciel**.
 2. Vérifiez le plan proposé dans **Confirmer le plan de retour**, puis cliquez sur **Confirmer**. C'est le plan appliqué quand le dernier logiciel suivi se ferme. Si le plan Utilisation normale n'existe pas sur votre PC, aucun plan n'est choisi à votre place.
 3. Cliquez sur **Activer l'automatisation**.
 

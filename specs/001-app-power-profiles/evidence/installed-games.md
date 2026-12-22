@@ -1,6 +1,6 @@
 # Jeux installés (T100)
 
-Date : 22 décembre 2026. Windows 11, build 26300, Ryzen 7 9800X3D. Aucun jeu n'est lancé et aucun
+Date : 22 décembre 2026. Windows 11, build 26300, Ryzen 7 9800X3D. L'essai n'a lancé aucun jeu et aucun
 nom de jeu de ce PC n'est noté ici. T100 reste ouverte : voir [ce qui n'est pas exécuté](#non-exécuté).
 
 ## Liste comparée aux jeux installés
@@ -17,13 +17,13 @@ manifestes et du registre, en PowerShell.
 | EA app, Ubisoft Connect, Battle.net | absents | absents | Non exécuté : ces lanceurs ne sont pas installés. |
 
 La comparaison porte sur les nombres. Le fichier proposé n'a pas été comparé à celui que chaque jeu
-ouvre vraiment, puisque aucun jeu n'est lancé.
+ouvre vraiment, puisque l'essai n'en lance aucun.
 
 ## Durée de la recherche
 
 Première lecture : 321 ms. Six lectures suivantes, fichiers en cache : de 79 à 85 ms. La première
 lecture suit une compilation ; ce n'est pas une mesure disque froid après un redémarrage. Un jeu
-tournait sur le PC pendant ces mesures.
+ouvert par l'utilisateur tournait sur le PC pendant ces mesures.
 
 ## Réseau
 
@@ -44,7 +44,8 @@ Les captures hors écran sont dans [gpui-screenshots](gpui-screenshots/README.md
 ## Non exécuté
 
 - Cocher des jeux, choisir un fichier et ajouter, à la souris et au clavier, dans la vraie fenêtre.
-- Message « autre fichier » avec `demo_target`.
+- Message « autre fichier » avec `demo_target` : il demande le mode réel et l'autorisation de changer
+  le plan du PC.
 - Mémoire fenêtre ouverte avec la liste affichée, puis fenêtre fermée.
 - Narrateur.
 - Jeux d'Epic Games, EA app, Ubisoft Connect et Battle.net.
