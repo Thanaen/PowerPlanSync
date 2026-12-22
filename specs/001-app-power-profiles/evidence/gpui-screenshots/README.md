@@ -8,7 +8,7 @@ sudo apt-get install libfontconfig-dev mesa-vulkan-drivers
 cargo run --features screenshots --bin screenshots -- specs/001-app-power-profiles/evidence/gpui-screenshots
 ```
 
-Régénérées le 22 décembre 2026 avec l'identité Aiguillage (T090), puis recompressées sans perte. Les
+Régénérées le 22 décembre 2026 avec l'identité Aiguillage (T090) et les jeux installés (T100), puis recompressées sans perte. Les
 captures de l'interface précédente restent dans l'historique Git. Les coins sont carrés : hors écran,
 aucun compositeur ne les arrondit. `widgets-dark.png` et `widgets-light.png` montrent les composants
 seuls.
@@ -33,7 +33,12 @@ Les maquettes sont dans `design/aiguillage/`. Les écarts voulus sont dans `desi
 | `first-launch*.png` | `premier-lancement.png` | Conforme : trois stations et trois cartes, l'étape du moment encadrée. Variantes : prêt, plan normal absent, logiciel non suivi, clair, étroit. |
 | `removed*.png` | aucune | Message de retrait avec **Annuler** ; dernier logiciel retiré : « Pour commencer » revient. |
 | `settings*.png` | `reglages.png` | Conforme. Variantes : réglage refusé, contrôle indisponible, réglages illisibles, étroit. |
-| `add-rule*.png`, `edit-rule.png` | aucune | Composition précédente avec les jetons d'Aiguillage, en attendant les onglets de T096. |
+| `add-games.png`, `add-games-light.png`, `add-games-narrow.png` | `ajouter-jeux.png`, `ajouter-etroit.png` | Conforme : onglets, cases, compte et plan commun. Étroit : le dialogue occupe la fenêtre. |
+| `add-games-file.png` | `ajouter-fichier.png` | Conforme : le menu des fichiers s'ouvre sous son bouton. |
+| `add-games-none.png`, `add-games-searching.png` | `ajouter-aucun-jeu.png` | Conforme. La recherche en cours n'a pas de maquette. |
+| `add-rule*.png` | `ajouter-application.png` | Conforme : fichier complet et **Nom affiché** sous la liste. |
+| `other-file.png`, `other-file-narrow.png` | `autre-fichier.png` | Conforme : message sous la liste, **Remplacer** en action principale. |
+| `edit-rule.png` | aucune | Composition précédente avec les jetons d'Aiguillage. |
 | `palette*.png`, `help*.png`, `unavailable-*.png` | aucune | Composition précédente, jetons d'Aiguillage. |
 | `demo.png`, `demo-light.png` | aucune | Badge **Démo** à côté du nom, message **Démonstration** sous le schéma. |
 | `keyboard-row.png`, `keyboard-row-light.png` | aucune | Ligne focalisée au clavier : anneau de 2 px dans la ligne. |

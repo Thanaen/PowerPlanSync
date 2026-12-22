@@ -18,7 +18,7 @@ Associer à chaque ID exercé l'action, un PNG, l'arbre et l'effet constaté dan
 
 ## Fonctionnalités
 
-- [Configuration des logiciels](configuration.md). Ajout par fichier et application ouverte, édition, priorité et confirmation du retour.
+- [Configuration des logiciels](configuration.md). Ajout de jeux installés, par fichier et par application ouverte, édition, priorité et confirmation du retour.
 - [Cycles et priorité du réglage Windows](cycles-windows.md). Activation, fermeture, pause, reprise et retour protégé.
 - [Fenêtre et zone de notification](window-tray.md). Masquage, réouverture et sortie des processus de suivi et de fenêtre.
 - [Clavier et accessibilité](accessibility.md). Focus, erreurs, défilement, échelle, contraste et Narrateur.
