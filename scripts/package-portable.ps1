@@ -37,6 +37,9 @@ foreach ($path in @($destination, $zipPath, $zipHashPath)) {
     if (Test-Path -LiteralPath $path) { throw "Destination déjà présente, aucun écrasement autorisé : $path" }
 }
 
+# Une mise à jour de dépendance change `Cargo.lock` sans régénérer les notices.
+& (Join-Path $PSScriptRoot 'generate-third-party-notices.ps1') -Check
+
 $binary = [IO.File]::ReadAllBytes($sources[0].Source)
 if ($binary.Length -lt 64 -or $binary[0] -ne 0x4D -or $binary[1] -ne 0x5A) { throw 'Exécutable Windows invalide.' }
 $peOffset = [BitConverter]::ToInt32($binary, 60)
