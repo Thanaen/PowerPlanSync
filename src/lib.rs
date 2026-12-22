@@ -4,6 +4,7 @@ pub mod diagnostics;
 pub mod domain;
 pub mod engine;
 pub mod interface;
+pub mod launchers;
 pub mod presentation;
 pub mod storage;
 pub mod window_life;
