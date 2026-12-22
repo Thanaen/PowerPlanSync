@@ -32,10 +32,10 @@ use crate::presentation::{
 };
 
 const PLAN_WIDTH: gpui::Rems = rem(234.);
-/// Les stations de la liste : leur colonne, puis leur cercle.
 /// Le coordinateur relève les logiciels ouverts chaque seconde : un changement de plan peut suivre
 /// un geste d'autant.
 const QUIET: Duration = Duration::from_secs(2);
+/// Les stations de la liste : leur colonne, puis leur cercle.
 const STATION_COLUMN: gpui::Rems = rem(58.);
 const STATION: gpui::Rems = rem(30.);
 const STATION_RING: Pixels = px(3.);

@@ -450,7 +450,6 @@ pub const OPEN_GUIDE: &str = "Ouvrir le guide";
 pub const OPEN_POWER_OPTIONS: &str = "Ouvrir les options d’alimentation";
 pub const RESUME_AUTOMATION: &str = "Reprendre l’automatisation";
 pub const QUIT_ANYWAY: &str = "Quitter quand même";
-pub const CHOSEN_TITLE: &str = "Plan modifié dans Windows";
 
 pub fn chosen_text(chosen: &str) -> String {
     format!(
