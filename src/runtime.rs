@@ -646,6 +646,7 @@ impl Worker {
                     executable,
                     plan: plan(&plan_id)?,
                     enabled: true,
+                    alternatives: vec![],
                 });
             }
             UiAction::UpdateRule {
@@ -658,7 +659,7 @@ impl Worker {
                 let executable = self.selected_path(&path)?;
                 let rule = &mut config.rules[index];
                 rule.label = label;
-                rule.executable = executable;
+                rule.change_executable(executable);
                 rule.plan = plan(&plan_id)?;
             }
             UiAction::DeleteRule { rule_id } => {
@@ -1432,6 +1433,7 @@ mod tests {
                 executable: ExecutablePath(vec![65]),
                 plan: PlanId(1),
                 enabled: true,
+                alternatives: vec![],
             }],
             ..Default::default()
         };

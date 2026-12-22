@@ -17,6 +17,7 @@ fn rule(id: u64, label: &str, path: &str, plan: u128) -> AppRule {
         executable: ExecutablePath(path.encode_utf16().collect()),
         plan: PlanId(plan),
         enabled: true,
+        alternatives: vec![],
     }
 }
 

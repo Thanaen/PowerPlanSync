@@ -29,6 +29,33 @@ pub struct AppRule {
     pub executable: ExecutablePath,
     pub plan: PlanId,
     pub enabled: bool,
+    /// Autres fichiers plausibles du même jeu, seulement signalés à leur ouverture : ils ne
+    /// décident jamais d'un plan (FR-004, FR-030). Absent des fichiers écrits avant ce champ.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternatives: Vec<ExecutablePath>,
+}
+/// Autres fichiers gardés par logiciel.
+pub const MAX_ALTERNATIVES: usize = 16;
+/// Longueur d'un chemin que Windows ne dépasse jamais, en unités UTF-16.
+const MAX_PATH_UNITS: usize = 32_767;
+impl AppRule {
+    /// **Modifier** : les candidats de l'ancien fichier ne valent plus rien pour un autre.
+    pub fn change_executable(&mut self, executable: ExecutablePath) {
+        if self.executable != executable {
+            self.executable = executable;
+            self.alternatives.clear();
+        }
+    }
+    /// **Remplacer** : l'ancien fichier suivi prend la place du candidat, pour rester signalé.
+    pub fn replace_with(&mut self, alternative: &ExecutablePath) {
+        if let Some(file) = self.alternatives.iter_mut().find(|a| *a == alternative) {
+            std::mem::swap(file, &mut self.executable);
+        }
+    }
+    /// **Garder** : ce candidat n'est plus signalé.
+    pub fn keep_instead_of(&mut self, alternative: &ExecutablePath) {
+        self.alternatives.retain(|a| a != alternative);
+    }
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Configuration {
@@ -86,6 +113,21 @@ impl Configuration {
                 .any(|r| r.id == rule.id || r.executable == rule.executable)
             {
                 return Err(Error::InvalidConfiguration("Règle en double".into()));
+            }
+            let others = &rule.alternatives;
+            if others.len() > MAX_ALTERNATIVES
+                || others.iter().enumerate().any(|(i, path)| {
+                    path.0.is_empty()
+                        || path.0.contains(&0)
+                        || path.0.len() > MAX_PATH_UNITS
+                        || *path == rule.executable
+                        || others[..i].contains(path)
+                })
+            {
+                return Err(Error::InvalidConfiguration(
+                    "Les autres fichiers d’un logiciel sont invalides. La configuration est conservée."
+                        .into(),
+                ));
             }
         }
         Ok(())

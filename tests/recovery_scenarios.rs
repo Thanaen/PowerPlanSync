@@ -91,6 +91,7 @@ fn fixture() -> (Power, Storage) {
                     executable: ExecutablePath(vec![65]),
                     plan: PlanId(2),
                     enabled: true,
+                    alternatives: vec![],
                 }],
                 return_plan: Some(PlanId(3)),
                 automation_enabled: true,
