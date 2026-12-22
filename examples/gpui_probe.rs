@@ -5,9 +5,15 @@
 //! `--tray-only` démarre sans fenêtre, pour mesurer le coût de GPUI avant tout rendu.
 //! `--lifecycle` suit le protocole de `scripts/verify-window-lifecycle.ps1` : une ouverture
 //! d'échauffement, cent cycles entre deux marqueurs de mesure, puis cinq secondes sans fenêtre.
+//! `--route` trace une déviation en trois thèmes et trois échelles, puis mesure le coût d'une image
+//! avec et sans tracé (T082). `--route-hold` garde la fenêtre ouverte, pour la capturer.
 
 #[cfg(windows)]
 fn main() {
+    if std::env::args().any(|argument| argument.starts_with("--route")) {
+        route::run(std::env::args().any(|argument| argument == "--route-hold"));
+        return;
+    }
     let mode = if std::env::args().any(|argument| argument == "--smoke") {
         probe::Mode::Smoke
     } else if std::env::args().any(|argument| argument == "--tray-only") {
@@ -654,5 +660,184 @@ mod probe {
             .text_color(rgb(0xffffff))
             .cursor_pointer()
             .child(label)
+    }
+}
+
+#[cfg(windows)]
+mod route {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::{Duration, Instant};
+
+    use gpui::{
+        App, Bounds, Context, Hsla, PathBuilder, Pixels, Point, QuitMode, Window, WindowBounds,
+        WindowOptions, canvas, div, point, prelude::*, px, rgb, size,
+    };
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+
+    /// Le motif tient dans 200 x 130 px à 100 %.
+    const WIDTH: f32 = 200.;
+    const HEIGHT: f32 = 130.;
+    const SCALES: [f32; 3] = [1., 1.5, 2.];
+    /// Fond, voie principale, déviation, voie non empruntée : clair, sombre, contrasté.
+    const THEMES: [[u32; 4]; 3] = [
+        [0xf1f4f7, 0x1c5fc4, 0xcf1b5b, 0xc9d2de],
+        [0x0d1c30, 0x6aa5ff, 0xff6c9b, 0x314863],
+        [0x000000, 0xffffff, 0xd6b4fd, 0xa6a6a6],
+    ];
+    const FRAMES: usize = 300;
+
+    #[derive(Default)]
+    struct Costs {
+        paint: Vec<Duration>,
+        intervals: Vec<Duration>,
+        last: Option<Instant>,
+    }
+
+    struct RouteView {
+        draws: bool,
+        animates: bool,
+        costs: Rc<RefCell<Costs>>,
+    }
+
+    fn cpu_time() -> Duration {
+        let mut times = [FILETIME::default(); 4];
+        let [creation, exit, kernel, user] = &mut times;
+        unsafe { GetProcessTimes(GetCurrentProcess(), creation, exit, kernel, user) }.unwrap();
+        let ticks =
+            |time: &FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+        Duration::from_nanos((ticks(&times[2]) + ticks(&times[3])) * 100)
+    }
+
+    fn stroke(points: &[Point<Pixels>], width: Pixels, color: Hsla, window: &mut Window) {
+        let mut path = PathBuilder::stroke(width);
+        path.move_to(points[0]);
+        for to in &points[1..] {
+            path.line_to(*to);
+        }
+        if let Ok(path) = path.build() {
+            window.paint_path(path, color);
+        }
+    }
+
+    fn draw(bounds: Bounds<Pixels>, colors: [u32; 4], unit: f32, window: &mut Window) {
+        let at = |x: f32, y: f32| bounds.origin + point(px(x * unit), px(y * unit));
+        let [ground, main, branch, idle] = colors.map(|color| Hsla::from(rgb(color)));
+        let width = px(10. * unit);
+        stroke(&[at(0., 114.), at(20., 114.)], width, main, window);
+        stroke(&[at(20., 114.), at(200., 114.)], width, idle, window);
+        stroke(
+            &[at(20., 114.), at(114., 20.), at(200., 20.)],
+            width,
+            branch,
+            window,
+        );
+        for (radius, color) in [(15., branch), (6., ground)] {
+            let radii = point(px(radius * unit), px(radius * unit));
+            let mut circle = PathBuilder::fill();
+            circle.move_to(at(150. - radius, 20.));
+            circle.arc_to(radii, px(0.), false, true, at(150. + radius, 20.));
+            circle.arc_to(radii, px(0.), false, true, at(150. - radius, 20.));
+            circle.close();
+            if let Ok(circle) = circle.build() {
+                window.paint_path(circle, color);
+            }
+        }
+    }
+
+    impl Render for RouteView {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            if self.animates {
+                window.request_animation_frame();
+            }
+            let mut costs = self.costs.borrow_mut();
+            let now = Instant::now();
+            if let Some(last) = costs.last.replace(now) {
+                costs.intervals.push(now - last);
+            }
+            let physical = 1. / window.scale_factor();
+            div().size_full().flex().children(THEMES.map(|colors| {
+                div()
+                    .h_full()
+                    .w(px(WIDTH * 2. * physical))
+                    .bg(rgb(colors[0]))
+                    .children(SCALES.map(|scale| {
+                        let unit = scale * physical;
+                        let (draws, costs) = (self.draws, Rc::clone(&self.costs));
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds, _, window, _| {
+                                if draws {
+                                    let start = Instant::now();
+                                    draw(bounds, colors, unit, window);
+                                    costs.borrow_mut().paint.push(start.elapsed());
+                                }
+                            },
+                        )
+                        .w(px(WIDTH * unit))
+                        .h(px(HEIGHT * unit))
+                    }))
+            }))
+        }
+    }
+
+    fn median(mut values: Vec<Duration>) -> Duration {
+        values.sort();
+        values.get(values.len() / 2).copied().unwrap_or_default()
+    }
+
+    pub fn run(hold: bool) {
+        gpui_platform::application()
+            .with_quit_mode(QuitMode::LastWindowClosed)
+            .run(move |cx: &mut App| {
+                let costs = Rc::new(RefCell::new(Costs::default()));
+                let shared = Rc::clone(&costs);
+                let options = WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                        None,
+                        size(px(WIDTH * 6.), px(HEIGHT * 4.5)),
+                        cx,
+                    ))),
+                    ..Default::default()
+                };
+                let window = cx
+                    .open_window(options, |_, cx| {
+                        cx.new(|_| RouteView {
+                            draws: true,
+                            animates: !hold,
+                            costs: shared,
+                        })
+                    })
+                    .expect("fenêtre de la sonde");
+                if hold {
+                    return;
+                }
+                cx.spawn(async move |cx| {
+                    let executor = cx.background_executor().clone();
+                    executor.timer(Duration::from_secs(1)).await;
+                    for draws in [false, true, false, true] {
+                        let _ = window.update(cx, |view, _, _| view.draws = draws);
+                        executor.timer(Duration::from_millis(200)).await;
+                        *costs.borrow_mut() = Costs::default();
+                        let cpu = cpu_time();
+                        while costs.borrow().intervals.len() < FRAMES {
+                            executor.timer(Duration::from_millis(20)).await;
+                        }
+                        let spent = cpu_time() - cpu;
+                        let costs = costs.take();
+                        let frames = costs.intervals.len();
+                        println!(
+                            "route draws={draws} frames={frames} interval_median={:?} \
+                             motif_median={:?} cpu_per_frame={:?}",
+                            median(costs.intervals),
+                            median(costs.paint),
+                            spent / frames as u32,
+                        );
+                    }
+                    cx.update(|cx| cx.quit());
+                })
+                .detach();
+            });
     }
 }

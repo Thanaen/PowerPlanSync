@@ -605,7 +605,14 @@ Bientôt GPUI : écarté, l'application n'avait pas d'identité propre.
 **Risques.**
 
 - `canvas` et `paint_path` sur GPUI 0.3.9 : netteté des diagonales à 100 %, coût d'une image et
-  rendu en thème de contraste. T082 les vérifie avant de construire la page.
+  rendu en thème de contraste. **Levé par T082** (2026-12-22, Windows 11, écran à 240 Hz) :
+  `gpui_probe --route` trace neuf motifs, trois thèmes et trois tailles physiques de trait (10, 15 et
+  20 px, soit 100, 150 et 200 %). Les diagonales sont lissées et les traits horizontaux nets
+  ([capture](evidence/route-probe/trace.png)). À 15 px, un bord tombe entre deux pixels et se voit
+  atténué sur une ligne : la vue aligne donc ses traits sur les pixels. Construire un motif prend
+  environ 14 µs. Les neuf ensemble ajoutent 0,4 à 0,8 ms de CPU par image, sans changer l'intervalle
+  médian de 4,2 ms. Les tailles sont simulées par le facteur d'échelle de la fenêtre : l'échelle de
+  Windows n'a pas été changée.
 - Mémoire fenêtre ouverte : 95,1 Mio mesurés pour 100 Mio (T081). Les polices et le schéma
   s'ajoutent. T090 mesure de nouveau ; un dépassement arrête la phase.
 - Le ressenti de la cinquième transition n'a été jugé que sur maquette HTML. Il reste à juger dans
