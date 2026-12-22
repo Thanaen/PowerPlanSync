@@ -10,6 +10,7 @@ mod keyboard_tests;
 pub mod messages;
 pub mod motion;
 pub mod palette;
+pub mod route;
 pub mod rule_dialog;
 pub mod settings_page;
 pub mod software_page;

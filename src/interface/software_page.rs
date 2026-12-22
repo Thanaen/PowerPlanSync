@@ -1,34 +1,51 @@
-//! La page **Logiciels** : **Plan actif dans Windows**, l'état et le plan de retour, puis les
-//! actions, le message intégré et la liste **Logiciels associés** (FR-001, FR-006, FR-018,
+//! La page **Logiciels** : **Plan actif dans Windows**, l'état, les actions et le schéma du trajet,
+//! puis le message intégré et la liste **Logiciels associés** (FR-001, FR-006, FR-018,
 //! FR-024). Sans contrôle, actions et liste laissent place au seul message (FR-016).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
-    App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight, HighlightStyle, Hsla,
-    IntoElement, KeyBinding, ParentElement, Pixels, Render, Role, SharedString, Styled, StyledText,
-    Subscription, Window, actions, div, prelude::*, px,
+    App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Font, FontWeight, HighlightStyle,
+    Hsla, IntoElement, KeyBinding, ParentElement, Pixels, Rems, Render, Role, SharedString, Styled,
+    StyledText, Subscription, TextRun, Window, actions, div, prelude::*, px,
 };
 
 use crate::interface::first_launch::{self, AddRequested, FirstLaunch};
 use crate::interface::messages;
 use crate::interface::motion::{self, Entrance};
+use crate::interface::route;
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
-use crate::interface::theme::{Theme, TypeStyled as _, radius, rem, size as token, text};
-use crate::interface::widgets::{
-    self, Button, ButtonStyle, FocusRing, Message, MessageKind, Switch, Tooltip, message_colors,
-    readable,
+use crate::interface::theme::{
+    CONDENSED_FONT_FAMILY, FONT_FAMILY, Theme, TypeStyle, TypeStyled as _, radius, rem, text,
 };
-use crate::interface::window::{is_narrow, needs_action, status_dot};
-use crate::presentation::{Automation, RuleDisplay, UiAction, UiDisplayModel};
+use crate::interface::widgets::{
+    self, Button, ButtonStyle, FocusRing, Message, MessageKind, ROW_PILL, Switch, Tooltip,
+    plan_pill, readable,
+};
+use crate::interface::window::{is_narrow, needs_action, status_color};
+use crate::presentation::{
+    Automation, Badge, Notice, Route, RuleDisplay, UiAction, UiDisplayModel,
+};
 
-const PLAN_WIDTH: gpui::Rems = rem(178.);
-const ONE_LINE_ROW_WIDTH: gpui::Rems = rem(840.);
-const RANK_WIDTH: gpui::Rems = rem(12.);
+const PLAN_WIDTH: gpui::Rems = rem(234.);
+/// Les stations de la liste : leur colonne, puis leur cercle.
+/// Le coordinateur relève les logiciels ouverts chaque seconde : un changement de plan peut suivre
+/// un geste d'autant.
+const QUIET: Duration = Duration::from_secs(2);
+const STATION_COLUMN: gpui::Rems = rem(58.);
+const STATION: gpui::Rems = rem(30.);
+const STATION_RING: Pixels = px(3.);
+const STATION_LINE: Pixels = px(4.);
+/// Du haut de la ligne au haut de sa station, au centre des lignes d'un seul niveau.
+const STATION_TOP: gpui::Rems = rem(14.);
+const ROW_HEIGHT: gpui::Rems = rem(58.);
+/// La place des actions à côté du plan actif : deux boutons de front, ou une colonne.
+const ACTIONS_WIDTH: gpui::Rems = rem(458.);
+const ACTIONS_COLUMN_WIDTH: gpui::Rems = rem(232.);
 
 actions!(software_page, [PreviousRow, NextRow, FirstRow, LastRow]);
 
@@ -59,6 +76,12 @@ type OnAction = Rc<dyn Fn(UiAction, &mut App)>;
 pub struct SoftwarePage {
     model: UiDisplayModel,
     on_action: OnAction,
+    /// Le schéma affiché : il reste pendant le délai de grâce et un changement en cours.
+    route: Option<Route>,
+    /// La station qui prend la déviation quand un logiciel suivi vient de s'ouvrir.
+    opening: Entrance,
+    /// Le dernier geste ou réglage changé : ce qui le suit ne s'anime pas.
+    touched: Rc<Cell<Option<Instant>>>,
     /// « Pour commencer », créé au premier affichage qui en a besoin.
     first_launch: Option<(Entity<FirstLaunch>, Subscription)>,
     focus: HashMap<i32, RowFocus>,
@@ -82,9 +105,20 @@ impl EventEmitter<SoftwareEvent> for SoftwarePage {}
 
 impl SoftwarePage {
     pub fn new(model: UiDisplayModel, on_action: impl Fn(UiAction, &mut App) + 'static) -> Self {
+        let touched = Rc::new(Cell::new(None));
+        let touch = Rc::clone(&touched);
         Self {
+            route: model.route.clone(),
+            opening: Entrance::at_rest(),
+            touched,
             model,
-            on_action: Rc::new(on_action),
+            on_action: Rc::new(move |action, cx: &mut App| {
+                // Les logiciels simulés s'ouvrent comme de vrais logiciels.
+                if action != UiAction::DemoStart {
+                    touch.set(Some(cx.background_executor().now()));
+                }
+                on_action(action, cx)
+            }),
             first_launch: None,
             focus: HashMap::new(),
             moving: None,
@@ -100,6 +134,24 @@ impl SoftwarePage {
 
     pub fn set_model(&mut self, model: UiDisplayModel, cx: &mut Context<Self>) {
         if self.model != model {
+            let now = cx.background_executor().now();
+            if configured_differently(&self.model, &model) {
+                self.touched.set(Some(now));
+            }
+            if (self.route.is_none() || !model.route_settling) && self.route != model.route {
+                let opened = matches!(self.route, Some(Route::Waiting { next: Some(_), .. }))
+                    && matches!(model.route, Some(Route::Cycle { .. }));
+                let quiet = self
+                    .touched
+                    .get()
+                    .is_some_and(|touched| now.saturating_duration_since(touched) < QUIET);
+                self.opening = if opened && !quiet {
+                    Entrance::default()
+                } else {
+                    Entrance::at_rest()
+                };
+                self.route = model.route.clone();
+            }
             match (&self.model.removed, &model.removed) {
                 (_, Some(label)) if model.removed != self.model.removed => {
                     self.announcement = Some(strings::removed(label));
@@ -143,6 +195,11 @@ impl SoftwarePage {
         }
     }
 
+    /// La page n'est pas à l'écran : à son retour, le schéma est déjà en place.
+    pub fn settle(&mut self) {
+        self.opening = Entrance::at_rest();
+    }
+
     fn first_launch(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<FirstLaunch> {
         if let Some((steps, _)) = &self.first_launch {
             return steps.clone();
@@ -158,132 +215,189 @@ impl SoftwarePage {
         steps
     }
 
-    fn header(&self, narrow: bool, theme: &Theme) -> impl IntoElement {
-        let model = &self.model;
-        let color = status_color(model, theme);
-        div()
-            .px(if narrow { BASE_16 } else { BASE_24 })
-            .pt(BASE_20)
-            .pb(BASE_16)
-            .flex()
-            .flex_col()
-            .gap(BASE_04)
-            .border_b_1()
-            .border_color(theme.border_variant)
-            .child(
-                div()
-                    .id("active-plan")
-                    .role(Role::Label)
-                    .aria_label(strings::ACTIVE_PLAN)
-                    .type_style(text::LABEL_XS)
-                    .text_color(theme.text_muted)
-                    .child(strings::ACTIVE_PLAN.to_uppercase()),
-            )
-            .child(
-                div()
-                    .type_style(text::HEADLINE_LG)
-                    .text_color(theme.text)
-                    .child(readable("observed-plan", model.observed_plan.clone())),
-            )
-            .child(
-                div()
-                    .id("status")
-                    .role(Role::Status)
-                    // Le Narrateur annonce le changement d'état sans déplacer le focus.
-                    .a11y_synthetic_children(|children| {
-                        children
-                            .parent_node()
-                            .set_live(gpui::accesskit::Live::Polite)
-                    })
-                    .aria_label(if model.status_detail.is_empty() {
-                        strings::automation(model.automation).to_string()
-                    } else {
-                        format!(
-                            "{}, {}",
-                            strings::automation(model.automation),
-                            model.status_detail
-                        )
-                    })
-                    .flex()
-                    .items_start()
-                    .gap(BASE_06)
-                    .type_style(text::LABEL_MD)
-                    .text_color(theme.text_muted)
-                    .child(
-                        div()
-                            .h(text::LABEL_MD.line_height)
-                            .flex()
-                            .items_center()
-                            .child(widgets::icon(status_icon(model), color).size(token::ICON_MD)),
-                    )
-                    // Une seule ligne de texte : étroite, elle se coupe entre les mots et le
-                    // point reste avec l'état.
-                    .child(div().flex_1().min_w_0().child(status_text(model, color))),
-            )
-            .when_some(note(model), |header, note| {
-                header.child(
-                    div()
-                        .type_style(text::LABEL_SM)
-                        .text_color(theme.text_muted)
-                        .child(readable("note", note)),
-                )
-            })
-    }
-
-    fn actions(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    /// Les actions de la page, la principale en premier. Un message porte les siennes : **Ajouter un
+    /// logiciel** lui cède alors ce rôle.
+    fn actions(&self, theme: &Theme, cx: &mut Context<Self>) -> Vec<Button> {
+        let suspended = chosen_in_windows(&self.model).is_some();
         let resume = self.model.pause_toggle() == Some(UiAction::Resume);
-        // Un message porte ses propres actions : **Ajouter un logiciel** cède l'accent.
-        let add = Button::new(
+        let button = |id: &'static str, label: &'static str, primary: bool| {
+            let style = if primary {
+                ButtonStyle::Primary
+            } else {
+                ButtonStyle::Outlined
+            };
+            Button::new(id, label, style).backdrop(theme.background)
+        };
+        let send = |action: UiAction| {
+            let on_action = Rc::clone(&self.on_action);
+            move |_: &ClickEvent, _: &mut Window, cx: &mut App| on_action(action.clone(), cx)
+        };
+        let add = button(
             "add",
             strings::ADD_SOFTWARE,
-            if resume || self.model.notice.is_some() {
-                ButtonStyle::Subtle
-            } else {
-                ButtonStyle::Tinted
-            },
+            !resume && self.model.notice.is_none(),
         )
         .icon("plus")
         .keys(strings::ADD_KEYS)
-        .backdrop(theme.editor)
         .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
             cx.emit(SoftwareEvent::Add {
                 keyboard: event.is_keyboard(),
             })
         }));
-        let on_action = Rc::clone(&self.on_action);
-        let toggle = Button::new(
-            "pause",
-            if resume {
-                strings::TRAY_RESUME
-            } else {
-                strings::TRAY_PAUSE
-            },
-            if resume {
-                ButtonStyle::Tinted
-            } else {
-                ButtonStyle::Subtle
-            },
-        )
-        .icon(if resume { "play" } else { "pause" })
-        .keys(strings::PAUSE_KEYS)
-        .backdrop(theme.editor)
-        .on_click(move |_, _, cx| {
-            on_action(
-                if resume {
-                    UiAction::Resume
-                } else {
-                    UiAction::Pause
-                },
-                cx,
-            )
-        });
-        // En pause, **Reprendre** passe en premier : une seule action principale par surface.
-        let row = div().flex().flex_wrap().items_center().gap(BASE_12);
         if resume {
-            row.child(toggle).child(add)
-        } else {
-            row.child(add).child(toggle)
+            let resume = button("pause", strings::TRAY_RESUME, self.model.notice.is_none())
+                .icon("play")
+                .keys(strings::PAUSE_KEYS)
+                .on_click(send(UiAction::Resume));
+            return vec![resume, add];
         }
+        let pause = button("pause", strings::TRAY_PAUSE, false)
+            .icon("pause")
+            .keys(strings::PAUSE_KEYS)
+            .on_click(send(UiAction::Pause));
+        let mut actions = vec![add, pause];
+        if suspended {
+            let resume = button("resume", strings::RESUME_AUTOMATION, true)
+                .icon("play")
+                .on_click(send(UiAction::Resume));
+            actions.insert(0, resume);
+        }
+        actions
+    }
+
+    /// Le plan actif et l'état, avec les actions à leur droite.
+    fn header(
+        &self,
+        actions: Vec<Button>,
+        narrow: bool,
+        theme: &Theme,
+        window: &Window,
+    ) -> impl IntoElement + use<> {
+        let model = &self.model;
+        let color = status_color(model, theme);
+        let side = if narrow { BASE_16 } else { BASE_24 };
+        let (pill, gap) = if narrow {
+            (rem(38.), px(12.))
+        } else {
+            (rem(46.), px(15.))
+        };
+        // Suspendue, l'explication tient à côté des trois actions en colonne.
+        let column = actions.len() > 2;
+        let beside = match actions.len() {
+            0 => px(0.),
+            _ if column => ACTIONS_COLUMN_WIDTH.to_pixels(window.rem_size()) + BASE_24,
+            _ => ACTIONS_WIDTH.to_pixels(window.rem_size()) + BASE_24,
+        };
+        let style = if narrow {
+            text::DISPLAY_NARROW
+        } else {
+            let room = window.viewport_size().width
+                - side * 2.
+                - beside
+                - pill.to_pixels(window.rem_size())
+                - gap;
+            let width = text_width(&model.observed_plan, text::DISPLAY, window);
+            if width <= room {
+                text::DISPLAY
+            } else {
+                text::DISPLAY_LONG
+            }
+        };
+        let status = div()
+            .id("status")
+            .role(Role::Status)
+            // Le Narrateur annonce le changement d'état sans déplacer le focus.
+            .a11y_synthetic_children(|children| {
+                children
+                    .parent_node()
+                    .set_live(gpui::accesskit::Live::Polite)
+            })
+            .aria_label(if model.status_detail.is_empty() {
+                strings::automation(model.automation).to_string()
+            } else {
+                format!(
+                    "{}, {}",
+                    strings::automation(model.automation),
+                    model.status_detail
+                )
+            })
+            .mt(px(10.))
+            .flex()
+            .items_start()
+            .gap(BASE_08)
+            .type_style(text::BODY)
+            .text_color(theme.text)
+            .child(
+                div()
+                    .h(text::BODY.line_height)
+                    .flex()
+                    .items_center()
+                    .child(widgets::icon(status_icon(model), color)),
+            )
+            // Une seule ligne de texte : étroite, elle se coupe entre les mots et le point reste
+            // avec l'état.
+            .child(div().flex_1().min_w_0().child(status_text(model, color)));
+        let explanation = chosen_in_windows(model).map(|explanation| {
+            div()
+                .mt(BASE_08)
+                .max_w(rem(640.))
+                .type_style(text::SECONDARY)
+                .text_color(theme.text)
+                .child(readable("note", explanation))
+        });
+        let title = div()
+            .flex_1()
+            .min_w_0()
+            .child(
+                div()
+                    .id("active-plan")
+                    .role(Role::Label)
+                    .aria_label(strings::ACTIVE_PLAN)
+                    .type_style(text::SECONDARY)
+                    .text_color(theme.text_muted)
+                    .child(strings::ACTIVE_PLAN),
+            )
+            .child(
+                div()
+                    .mt(px(5.))
+                    .flex()
+                    .items_center()
+                    .gap(gap)
+                    .when_some(model.observed_mark.as_ref(), |plan, mark| {
+                        plan.child(plan_pill(Some(mark), true, pill, theme))
+                    })
+                    .child(
+                        div()
+                            .min_w_0()
+                            .type_style(style)
+                            .text_color(theme.text)
+                            .when(!narrow, |name| name.truncate())
+                            .child(readable("observed-plan", model.observed_plan.clone())),
+                    ),
+            );
+        // De front, les actions s'arrêtent au-dessus de l'état, qui garde toute la largeur.
+        let (title, below) = if column {
+            (title.child(status).children(explanation), None)
+        } else {
+            (title, Some(div().child(status).children(explanation)))
+        };
+        div()
+            .px(side)
+            .pt(BASE_20)
+            .child(div().flex().items_start().gap(BASE_24).child(title).when(
+                !narrow && !actions.is_empty(),
+                |header| {
+                    header.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .gap(BASE_08)
+                            .when(column, |row| row.flex_col())
+                            .children(actions),
+                    )
+                },
+            ))
+            .children(below)
     }
 
     fn list(
@@ -307,9 +421,16 @@ impl SoftwarePage {
         let mut rows = Vec::with_capacity(count);
         for (index, rule) in rules.into_iter().enumerate() {
             let focus = &self.focus[&rule.id];
+            // Pendant un échange, l'ordre dessiné diffère un instant de celui de la liste.
+            let followed = |rank: usize| {
+                let neighbor = self.model.rules.get(rank.checked_sub(1)?)?;
+                Some(neighbor.enabled && rule.enabled)
+            };
             let place = Place {
                 first: index == 0,
                 last: index + 1 == count,
+                line_above: followed(rule.rank - 1),
+                line_below: followed(rule.rank + 1),
             };
             let row = self.row(rule, focus, place, stacked, theme, cx);
             let (offset, rising) = lifts.get(&rule.id).copied().unwrap_or_default();
@@ -335,23 +456,24 @@ impl SoftwarePage {
         div()
             .flex()
             .flex_col()
-            .gap(BASE_08)
+            .gap(px(9.))
             .child(
                 div()
                     .flex()
-                    .flex_col()
+                    .when(stacked, |title| title.flex_col().gap(BASE_02))
+                    .when(!stacked, |title| title.items_baseline().gap(BASE_12))
                     .child(
                         div()
                             .id("associated-software")
                             .role(Role::Heading)
                             .aria_label(strings::ASSOCIATED_SOFTWARE)
-                            .type_style(text::HEADLINE_SM)
+                            .type_style(text::SECTION)
                             .text_color(theme.text)
                             .child(strings::ASSOCIATED_SOFTWARE),
                     )
                     .child(
                         div()
-                            .type_style(text::LABEL_SM)
+                            .type_style(text::SECONDARY)
                             .text_color(theme.text_muted)
                             .child(readable("priority", strings::PRIORITY)),
                     ),
@@ -394,12 +516,12 @@ impl SoftwarePage {
             })
     }
 
-    /// En démonstration, le bandeau de la maquette `Demo.png` : rien n'est réel, et le logiciel
-    /// simulé, le premier de la liste, se lance et s'arrête d'ici.
+    /// En démonstration, rien n'est réel : les logiciels simulés, les deux premiers suivis de la
+    /// liste, se lancent et s'arrêtent d'ici.
     /// Avant l'activation, rien ne peut être simulé : le bandeau ne garde que son texte.
-    fn demo(&self, simulate: bool, theme: &Theme) -> Message {
-        let backdrop = message_colors(MessageKind::Info, theme).background;
+    fn demo(&self, simulate: bool) -> Message {
         let running = self.model.demo_process_running;
+        let touched = Rc::clone(&self.touched);
         let on_action = Rc::clone(&self.on_action);
         let banner = Message::new("demo", MessageKind::Info, strings::DEMO_TEXT)
             .title(strings::DEMO_TITLE)
@@ -419,8 +541,10 @@ impl SoftwarePage {
                 ButtonStyle::Outlined,
             )
             .icon(if running { "square" } else { "play" })
-            .backdrop(backdrop)
-            .on_click(move |_, _, cx| {
+            .on_click(move |event, _, cx| {
+                if event.is_keyboard() {
+                    touched.set(Some(cx.background_executor().now()));
+                }
                 on_action(
                     if running {
                         UiAction::DemoStop
@@ -434,31 +558,20 @@ impl SoftwarePage {
     }
 
     /// Le message sous la liste après **Supprimer** : **Annuler** ou Ctrl+Z remet le logiciel.
-    /// Étroite, **Annuler** passe sous le texte, comme dans les autres messages.
-    fn removal(
-        &self,
-        label: &str,
-        undo_focus: &FocusHandle,
-        narrow: bool,
-        theme: &Theme,
-    ) -> Message {
-        let backdrop = message_colors(MessageKind::Success, theme).background;
+    fn removal(&self, label: &str, undo_focus: &FocusHandle) -> Message {
         let (undo, dismiss) = (Rc::clone(&self.on_action), Rc::clone(&self.on_action));
         // La région d'annonce de la page dit déjà le retrait : le message ne le répète pas.
-        let message =
-            Message::new("removed", MessageKind::Success, strings::removed(label)).quiet();
-        if narrow { message } else { message.inline() }
+        Message::new("removed", MessageKind::Success, strings::removed(label))
+            .quiet()
             .action(
                 Button::new("undo", strings::CANCEL, ButtonStyle::Outlined)
                     .icon("undo-2")
                     .keys(strings::UNDO_KEYS)
-                    .backdrop(backdrop)
                     .focus(undo_focus)
                     .on_click(move |_, _, cx| undo(UiAction::UndoDelete, cx)),
             )
             .close(
                 Button::icon_only("dismiss", "x", strings::CLOSE)
-                    .backdrop(backdrop)
                     .on_click(move |_, _, cx| dismiss(UiAction::DismissRemoval, cx)),
             )
     }
@@ -537,12 +650,48 @@ impl SoftwarePage {
                 (page.on_action)(action.clone(), cx);
             })
         };
-        let rank = div()
-            .w(RANK_WIDTH)
-            .flex_none()
-            .type_style(text::LABEL_MD)
-            .text_color(theme.text_muted)
-            .child(rule.rank.to_string());
+        let applied = rule.badge == Some(Badge::Applied);
+        let station = {
+            // Appliqué, la station prend la couleur du plan ; suivi, elle est sur la voie.
+            let plan = rule
+                .mark
+                .as_ref()
+                .filter(|_| applied)
+                .map(|mark| theme.plan(mark.tint));
+            let ring = if rule.enabled {
+                theme.text
+            } else {
+                theme.border
+            };
+            let number = match plan {
+                Some(_) => theme.on_plan,
+                None => name_color,
+            };
+            div()
+                .absolute()
+                .left(rem(14.))
+                .top(STATION_TOP)
+                .size(STATION)
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border(STATION_RING)
+                .border_color(plan.unwrap_or(ring))
+                .bg(plan.unwrap_or(theme.surface))
+                .type_style(text::STRONG)
+                .font_family(CONDENSED_FONT_FAMILY)
+                .text_color(number)
+                .child(rule.rank.to_string())
+        };
+        let line = |followed: bool| {
+            div()
+                .absolute()
+                .left(rem(29.))
+                .ml(-STATION_LINE / 2.)
+                .w(STATION_LINE)
+                .bg(if followed { theme.text } else { theme.untaken })
+        };
         let name = div()
             .flex_1()
             .min_w_0()
@@ -556,17 +705,20 @@ impl SoftwarePage {
                     .min_w_0()
                     .child(
                         div()
-                            .type_style(text::LABEL_STRONG)
+                            .type_style(text::NAME)
                             .text_color(name_color)
                             .truncate()
                             .child(label.clone()),
                     )
-                    .children(rule.badge.map(|badge| widgets::badge(badge, theme))),
+                    .children(
+                        rule.badge
+                            .map(|badge| widgets::badge(badge, rule.mark.as_ref(), theme)),
+                    ),
             )
             .child(
                 div()
                     .id(("path", id as u64))
-                    .type_style(text::LABEL_SM)
+                    .type_style(text::CAPTION)
                     .text_color(theme.text_muted)
                     .truncate()
                     .tooltip(Tooltip::text(rule.path.clone()))
@@ -575,11 +727,11 @@ impl SoftwarePage {
         let plan = div()
             .flex()
             .items_center()
-            .gap(BASE_06)
+            .gap(px(9.))
             .min_w_0()
-            .type_style(text::LABEL_MD)
+            .type_style(text::CONTROL)
             .text_color(name_color)
-            .child(widgets::icon("zap", theme.text_muted).size(token::ICON_SM))
+            .child(plan_pill(rule.mark.as_ref(), rule.enabled, ROW_PILL, theme))
             .child(div().truncate().child(rule.plan.clone()));
         let follow = Switch::new(("follow", id as u64), named(strings::FOLLOW), rule.enabled)
             .backdrop(theme.surface)
@@ -596,7 +748,6 @@ impl SoftwarePage {
             .flex()
             .flex_none()
             .items_center()
-            .gap(BASE_02)
             .child(
                 Button::icon_only(("up", id as u64), "chevron-up", named(strings::MOVE_UP))
                     .backdrop(theme.surface)
@@ -637,21 +788,34 @@ impl SoftwarePage {
             .key_context(ROW_CONTEXT)
             .track_focus(&focus.clone().tab_index(0).tab_stop(true))
             .focus_visible(move |style| ring.apply_inside(style))
-            .pl(BASE_16)
-            // Les boutons d'icône portent leur propre marge : le bord droit reste à 16 px.
-            .pr(BASE_08)
-            .py(BASE_08)
-            .when(!place.first, |row| {
-                row.border_t_1().border_color(theme.border_variant)
-            })
+            .relative()
+            .pl(STATION_COLUMN)
+            // Les boutons d'icône portent leur propre marge.
+            .pr(px(10.))
             .when(place.first, |row| row.rounded_t(inside_list_border))
-            .when(place.last, |row| row.rounded_b(inside_list_border));
+            .when(place.last, |row| row.rounded_b(inside_list_border))
+            .children(
+                place
+                    .line_above
+                    .map(|followed| line(followed).top_0().h(STATION_TOP)),
+            )
+            .children(place.line_below.map(|followed| {
+                line(followed)
+                    .top(Rems(STATION_TOP.0 + STATION.0))
+                    .bottom_0()
+            }))
+            .child(station);
+        let separated = |content: gpui::Div| {
+            content.when(!place.first, |content| {
+                content.border_t_1().border_color(theme.border_variant)
+            })
+        };
         if stacked {
             // Étroite, la ligne passe sur trois niveaux plutôt que de serrer ses contrôles.
-            return row.flex().items_start().gap(BASE_12).child(rank).child(
+            return row.child(separated(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .pt(BASE_12)
+                    .pb(BASE_08)
                     .flex()
                     .flex_col()
                     .gap(BASE_06)
@@ -664,18 +828,21 @@ impl SoftwarePage {
                             .child(follow),
                     )
                     .child(plan)
-                    .child(actions),
-            );
+                    // L'icône du premier bouton s'aligne sur le texte.
+                    .child(actions.ml(-BASE_08)),
+            ));
         }
-        row.min_h(px(54.))
-            .flex()
-            .items_center()
-            .gap(BASE_12)
-            .child(rank)
-            .child(name)
-            .child(div().w(PLAN_WIDTH).flex_none().child(plan))
-            .child(follow)
-            .child(actions)
+        row.child(separated(
+            div()
+                .h(ROW_HEIGHT)
+                .flex()
+                .items_center()
+                .gap(BASE_16)
+                .child(name)
+                .child(div().w(PLAN_WIDTH).flex_none().child(plan))
+                .child(follow)
+                .child(actions),
+        ))
     }
 }
 
@@ -683,6 +850,9 @@ impl SoftwarePage {
 struct Place {
     first: bool,
     last: bool,
+    /// La voie vers la ligne voisine, s'il y en a une ; vrai quand les deux logiciels sont suivis.
+    line_above: Option<bool>,
+    line_below: Option<bool>,
 }
 
 struct RowFocus {
@@ -779,8 +949,26 @@ impl Swap {
     }
 }
 
-fn fits_one_line_rows(width: Pixels, rem_size: Pixels) -> bool {
-    width >= ONE_LINE_ROW_WIDTH.to_pixels(rem_size)
+/// Un choix de l'utilisateur, ou l'alimentation, sépare ces deux états : s'il fait changer de plan,
+/// ce n'est pas l'ouverture d'un logiciel.
+fn configured_differently(before: &UiDisplayModel, after: &UiDisplayModel) -> bool {
+    let settings = |model: &UiDisplayModel| {
+        (
+            model.automation_enabled,
+            model.paused,
+            model.read_only,
+            model.allow_on_battery,
+            model.power,
+            model.return_plan_index,
+        )
+    };
+    let rule = |rule: &RuleDisplay| (rule.id, rule.enabled, rule.plan_index, rule.path.clone());
+    settings(before) != settings(after)
+        || !before
+            .rules
+            .iter()
+            .map(rule)
+            .eq(after.rules.iter().map(rule))
 }
 
 /// L'ordre de la liste, par identifiant.
@@ -824,31 +1012,43 @@ fn status_text(model: &UiDisplayModel, color: Hsla) -> StyledText {
         0..keyword.len(),
         HighlightStyle {
             color: Some(color),
-            font_weight: Some(FontWeight::SEMIBOLD),
+            font_weight: Some(FontWeight::BOLD),
             ..HighlightStyle::default()
         },
     )])
 }
 
-/// La ligne sous l'état : avant l'activation, la promesse de « Pour commencer » ; ensuite, ce
-/// que fera le plan de retour.
-pub fn note(model: &UiDisplayModel) -> Option<String> {
-    if first_launch::shown(model) {
-        Some(strings::NOTHING_BEFORE_ACTIVATION.into())
-    } else {
-        (!model.return_line.is_empty()).then(|| model.return_line.clone())
+/// L'explication de la suspension, sous l'état : ce qui se passera et ce que ferait la reprise.
+fn chosen_in_windows(model: &UiDisplayModel) -> Option<String> {
+    let Some(Notice::ChosenInWindows { chosen, resume }) = &model.notice else {
+        return None;
+    };
+    let mut text = strings::chosen_text(chosen);
+    if let Some((plan, label)) = resume {
+        text.push(' ');
+        text.push_str(&strings::chosen_hint(plan, label));
     }
+    Some(text)
 }
 
-/// Le mot-clé de l'état est coloré comme le point de la barre d'état ; en pause ou en
-/// attente, il garde la couleur du texte.
-fn status_color(model: &UiDisplayModel, theme: &Theme) -> Hsla {
-    let dot = status_dot(model, theme);
-    if dot == theme.text_placeholder {
-        theme.text
-    } else {
-        dot
-    }
+/// La largeur de `content` sur une ligne.
+fn text_width(content: &str, style: TypeStyle, window: &Window) -> Pixels {
+    let run = TextRun {
+        len: content.len(),
+        font: Font {
+            weight: style.weight,
+            ..gpui::font(FONT_FAMILY)
+        },
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let size = style.size.to_pixels(window.rem_size());
+    window
+        .text_system()
+        .shape_line(content.to_owned().into(), size, &[run], None)
+        .width
 }
 
 /// L'icône porte l'état avec le mot : la couleur seule ne le dit jamais.
@@ -862,7 +1062,8 @@ pub fn status_icon(model: &UiDisplayModel) -> &'static str {
         Automation::Paused => "circle-pause",
         Automation::Stopped => "square",
         Automation::Waiting if model.status_detail == strings::ON_BATTERY => "battery",
-        Automation::Waiting | Automation::Disabled => "circle",
+        Automation::Waiting => "clock",
+        Automation::Disabled => "circle-pause",
     }
 }
 
@@ -870,8 +1071,6 @@ impl Render for SoftwarePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(window, cx);
         let narrow = is_narrow(window);
-        let stacked =
-            narrow || !fits_one_line_rows(window.viewport_size().width, window.rem_size());
         let ids = order(&self.model);
         self.focus.retain(|id, _| ids.contains(id));
         for id in ids {
@@ -888,7 +1087,7 @@ impl Render for SoftwarePage {
             .clone();
         let body = div()
             .px(if narrow { BASE_16 } else { BASE_24 })
-            .pt(BASE_16)
+            .pt(BASE_24)
             .pb(BASE_24)
             .flex()
             .flex_col()
@@ -897,13 +1096,13 @@ impl Render for SoftwarePage {
             .model
             .notice
             .as_ref()
-            .map(|notice| messages::message(notice, &self.on_action, &theme));
+            .and_then(|notice| messages::message(notice, &self.on_action, &theme));
         let removal = self
             .model
             .removed
             .as_deref()
             .filter(|_| self.model.can_undo())
-            .map(|label| self.removal(label, &undo_focus, narrow, &theme))
+            .map(|label| self.removal(label, &undo_focus))
             .map(|removal| {
                 let time = self.removal_entrance.time(motion::MENU, window, cx);
                 motion::slide_in(time, px(4.))
@@ -914,33 +1113,56 @@ impl Render for SoftwarePage {
             self.focus_undo = None;
             undo_focus.focus(window, cx);
         }
+        let steps_shown = first_launch::shown(&self.model);
+        let mut actions = if self.model.read_only || steps_shown {
+            Vec::new()
+        } else {
+            self.actions(&theme, cx)
+        };
+        let below = if narrow {
+            std::mem::take(&mut actions)
+        } else {
+            Vec::new()
+        };
         let body = if self.model.read_only {
             body.children(message)
-        } else if first_launch::shown(&self.model) {
+        } else if steps_shown {
             // Retirer le dernier logiciel suivi ramène « Pour commencer » : **Annuler** reste.
             let steps = self.first_launch(window, cx);
             let list = first_launch::list_shown(&self.model)
-                .then(|| self.list(stacked, &theme, window, cx));
-            let demo = self.model.demo_mode.then(|| self.demo(false, &theme));
+                .then(|| self.list(narrow, &theme, window, cx));
+            let demo = self.model.demo_mode.then(|| self.demo(false));
             body.children(demo)
                 .children(message)
                 .child(steps)
                 .children(list)
                 .children(removal)
         } else {
-            let demo = self.model.demo_mode.then(|| self.demo(true, &theme));
-            body.child(self.actions(&theme, cx))
-                .children(demo)
-                .children(message)
-                .child(self.list(stacked, &theme, window, cx))
-                .children(removal)
+            let demo = self.model.demo_mode.then(|| self.demo(true));
+            body.when(!below.is_empty(), |body| {
+                body.child(div().flex().flex_wrap().gap(BASE_08).children(below))
+            })
+            .children(demo)
+            .children(message)
+            .child(self.list(narrow, &theme, window, cx))
+            .children(removal)
         };
+        if narrow {
+            self.settle();
+        }
+        let opening = self.opening.time(motion::DIALOG, window, cx);
+        let diagram = self.route.as_ref().map(|route| {
+            div()
+                .pt(if narrow { BASE_16 } else { px(26.) })
+                .child(route::view(route, narrow, opening, &theme, window))
+        });
         // Hors de l'écran, la région vivante dit ce que la liste ne montre qu'en bougeant.
         let live = self.announcement.clone().unwrap_or_default();
         div()
             .flex()
             .flex_col()
-            .child(self.header(narrow, &theme))
+            .child(self.header(actions, narrow, &theme, window))
+            .children(diagram)
             .child(body)
             .child(
                 div()
@@ -965,31 +1187,6 @@ mod keyboard_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interface::theme::TextScale;
-    use crate::interface::window::OPENING_SIZE;
-
-    #[test]
-    fn rows_keep_one_line_at_the_opening_size_only_with_text_at_100_percent() {
-        let at = |percent| TextScale::from_percent(percent).rem_size();
-        assert!(fits_one_line_rows(OPENING_SIZE.width, at(100)));
-        assert!(!fits_one_line_rows(OPENING_SIZE.width, at(125)));
-        assert!(fits_one_line_rows(px(1280.), at(150)));
-        assert!(!fits_one_line_rows(px(1280.), at(200)));
-    }
-
-    #[test]
-    fn before_activation_the_header_promises_no_change() {
-        let mut model = UiDisplayModel {
-            return_line: "Plan de retour : Équilibré".into(),
-            ..UiDisplayModel::default()
-        };
-        assert_eq!(
-            note(&model).as_deref(),
-            Some(strings::NOTHING_BEFORE_ACTIVATION)
-        );
-        model.automation_enabled = true;
-        assert_eq!(note(&model).as_deref(), Some("Plan de retour : Équilibré"));
-    }
 
     fn rules(labels: &[&str]) -> Vec<RuleDisplay> {
         labels
@@ -1038,6 +1235,8 @@ mod tests {
             ..UiDisplayModel::default()
         };
         assert_eq!(status_icon(&model), "zap");
+        model.automation = Automation::Waiting;
+        assert_eq!(status_icon(&model), "clock");
         model.automation = Automation::Paused;
         assert_eq!(status_icon(&model), "circle-pause");
         model.blocked = true;

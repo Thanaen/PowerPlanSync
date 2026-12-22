@@ -1,27 +1,32 @@
 //! « Pour commencer », à la place des actions tant que l'automatisation n'est pas activée :
 //! **Ajouter un logiciel**, **Confirmer le plan de retour** puis **Activer l'automatisation**,
-//! indisponible avant les deux premières étapes. Rien ne change dans Windows avant l'étape 3
+//! indisponible avant les deux premières étapes. Trois stations sur la voie du plan actif, une
+//! carte chacune ; l'étape en cours est pleine et sa carte cerclée. Rien ne change dans Windows avant l'étape 3
 //! (FR-002, FR-025). Un logiciel qui ne compte pas pour l'étape 1 reste dans la liste dessous.
 
 use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight, Global,
-    IntoElement, ParentElement, Render, Role, SharedString, Styled, Subscription, Window, div,
-    prelude::*, px,
+    AnyElement, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Global, Hsla,
+    IntoElement, ParentElement, Pixels, Render, Role, SharedString, Styled, Subscription, Window,
+    div, prelude::*, px,
 };
 
 use crate::interface::motion::{self, Entrance};
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
-use crate::interface::theme::{Theme, TypeStyled as _, radius, rem, size as token, text};
+use crate::interface::theme::{Theme, TypeStyled as _, radius, rem, text};
 use crate::interface::widgets::{self, Button, ButtonStyle, Select, SelectChanged, SelectOption};
 use crate::interface::window::is_narrow;
 use crate::presentation::{PlanDisplay, RuleDisplay, UiAction, UiDisplayModel};
 
-const PILL: gpui::Pixels = px(20.);
-const SELECT_WIDTH: gpui::Rems = rem(186.);
+/// Une station, posée sur la voie.
+const STATION: Pixels = px(30.);
+const STATION_RING: Pixels = px(3.);
+const LINE: Pixels = px(10.);
+const CARD_PADDING: Pixels = px(16.);
+const CARD_HEIGHT: gpui::Rems = rem(284.);
 
 /// L'entrée qui vient de valider une étape, notée au moment du clic ou de la touche : la pastille
 /// ne paraît qu'au retour de l'état, après d'autres entrées possibles.
@@ -111,12 +116,14 @@ pub fn shown(model: &UiDisplayModel) -> bool {
     !model.automation_enabled && !model.read_only
 }
 
-/// Une ligne de « Pour commencer » : sa pastille, son texte et sa commande.
+/// Une étape : sa station, son texte et sa commande.
 struct Step {
-    number: usize,
     title: &'static str,
     hint: String,
+    /// Ce qui manque avant l'étape.
+    locked: Option<&'static str>,
     done: bool,
+    current: bool,
     scale: f32,
     control: AnyElement,
 }
@@ -148,11 +155,7 @@ impl FirstLaunch {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let plan = cx.new(|cx| {
-            let mut select = Select::new(strings::RETURN_PLAN, window, cx);
-            select.set_width(SELECT_WIDTH);
-            select
-        });
+        let plan = cx.new(|cx| Select::new(strings::RETURN_PLAN, window, cx));
         let subscription = cx.subscribe(&plan, |_, _, _: &SelectChanged, cx| cx.notify());
         let mut this = Self {
             model: UiDisplayModel::default(),
@@ -202,13 +205,7 @@ impl FirstLaunch {
         if proposed == self.proposed {
             return;
         }
-        let options = model
-            .plans
-            .iter()
-            .map(|plan| SelectOption {
-                label: strings::plan_label(&plan.name).into(),
-            })
-            .collect();
+        let options = model.plans.iter().map(SelectOption::plan).collect();
         let selected = usize::try_from(model.return_plan_index).ok();
         self.plan
             .update(cx, |plan, cx| plan.set_options(options, selected, cx));
@@ -223,108 +220,137 @@ impl FirstLaunch {
             .map(|plan| plan.id.clone())
     }
 
-    fn step(&self, step: Step, narrow: bool, theme: &Theme) -> impl IntoElement + use<> {
-        let Step {
-            number,
-            title,
-            hint,
-            done,
-            scale,
-            control,
-        } = step;
-        let pill = div()
-            .size(PILL)
+    fn station(number: usize, step: &Step, theme: &Theme) -> impl IntoElement + use<> {
+        let disc = div()
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full();
-        let pill = if done {
-            // La pastille entre dans une place fixe : la ligne ne bouge pas pendant le rebond.
-            div()
-                .size(PILL)
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    pill.debug_selector(|| format!("step-done-{number}"))
-                        .size(PILL * scale.max(0.))
-                        .opacity(scale.clamp(0., 1.))
-                        .bg(theme.success_background)
-                        .border_1()
-                        .border_color(theme.success_border)
-                        .child(widgets::icon("check", theme.success).size(token::ICON_XS)),
-                )
-                .into_any_element()
-        } else {
-            pill.flex_none()
-                .bg(theme.element_active)
-                .type_style(text::LABEL_SM)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.text)
-                .child(number.to_string())
-                .into_any_element()
+            .rounded_full()
+            .type_style(text::STRONG);
+        let filled = disc
+            .size(STATION)
+            .bg(theme.control)
+            .text_color(theme.on_control);
+        // La coche entre dans une place fixe, sur la voie : rien ne bouge pendant le rebond.
+        div()
+            .relative()
+            .size(STATION)
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .map(|place| {
+                if step.done {
+                    place.child(
+                        filled
+                            .debug_selector(|| format!("step-done-{number}"))
+                            .size(STATION * step.scale.max(0.))
+                            .opacity(step.scale.clamp(0., 1.))
+                            .child(widgets::icon("check", theme.on_control)),
+                    )
+                } else if step.current {
+                    place.child(filled.child(number.to_string()))
+                } else {
+                    place.child(
+                        div()
+                            .size_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .border(STATION_RING)
+                            .border_color(theme.border)
+                            .bg(theme.surface)
+                            .type_style(text::STRONG)
+                            .text_color(theme.text_muted)
+                            .child(number.to_string()),
+                    )
+                }
+            })
+    }
+
+    /// La station et sa carte : dessous, ou à sa droite dans une fenêtre étroite. `line` est la
+    /// couleur de la voie qui part de la station, `reach` ce qu'elle parcourt après la carte.
+    fn step(
+        number: usize,
+        step: Step,
+        (line, reach): (Hsla, Pixels),
+        narrow: bool,
+        theme: &Theme,
+    ) -> impl IntoElement + use<> {
+        let station = Self::station(number, &step, theme);
+        let Step {
+            title,
+            hint,
+            locked,
+            done,
+            current,
+            control,
+            ..
+        } = step;
+        let track = div().absolute().bg(line).map(|track| {
+            let inset = (STATION - LINE) / 2.;
+            if narrow {
+                track.left(inset).w(LINE).top(STATION / 2.).bottom(-reach)
+            } else {
+                track.top(inset).h(LINE).left(STATION / 2.).right(-reach)
+            }
+        });
+        let description = match locked {
+            Some(locked) => format!("{hint} {locked}"),
+            None => hint.clone(),
         };
+        let paragraph = |content: String| {
+            div()
+                .type_style(text::SECONDARY)
+                .text_color(theme.text_muted)
+                .child(content)
+        };
+        let card = div()
+            .flex_1()
+            .min_w_0()
+            .p(CARD_PADDING)
+            .flex()
+            .flex_col()
+            .gap(BASE_08)
+            .rounded(radius::LG)
+            .border_1()
+            .border_color(if current {
+                theme.control
+            } else {
+                theme.border_variant
+            })
+            .bg(theme.surface)
+            .child(
+                div()
+                    .type_style(text::SECTION)
+                    .text_color(theme.text)
+                    .child(title),
+            )
+            .child(paragraph(hint))
+            .children(locked.map(|locked| paragraph(locked.into()).mt(BASE_08)))
+            .when(!narrow, |card| card.child(div().flex_1()))
+            .child(control);
         div()
             .id(("step", number))
             .role(Role::ListItem)
             .aria_label(strings::step_name(number, title, done))
-            .aria_description(hint.clone())
+            .aria_description(description)
             .aria_position_in_set(number - 1)
-            .px(BASE_16)
-            .py(BASE_12)
+            .relative()
             .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_x(BASE_12)
-            .gap_y(BASE_08)
-            .when(number > 1, |row| {
-                row.border_t_1().border_color(theme.border_variant)
+            .gap(BASE_12)
+            .when(!narrow, |column| {
+                column.flex_1().min_w_0().flex_col().min_h(CARD_HEIGHT)
             })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(240.))
-                    .flex()
-                    .items_start()
-                    .gap(BASE_12)
-                    .child(pill)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .type_style(text::LABEL_STRONG)
-                                    .text_color(theme.text)
-                                    .child(title),
-                            )
-                            .child(
-                                div()
-                                    .type_style(text::LABEL_SM)
-                                    .text_color(theme.text_muted)
-                                    .child(hint),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    // Étroite, la commande passe sous le texte, alignée sur lui.
-                    .when(narrow, |control| control.ml(PILL + BASE_12))
-                    .when(!narrow, |control| control.ml_auto())
-                    .flex()
-                    .items_center()
-                    .gap(BASE_08)
-                    .child(control),
-            )
+            .child(track)
+            .child(station)
+            .child(card)
     }
 
     fn summary(content: impl Into<SharedString>, theme: &Theme) -> impl IntoElement {
         div()
-            .type_style(text::LABEL_SM)
+            .type_style(text::SECONDARY)
             .text_color(theme.text_muted)
             .child(widgets::readable("summary", content))
     }
@@ -339,6 +365,15 @@ impl Render for FirstLaunch {
             let spring = motion::spring(motion::STEP_DONE, motion::STEP_DONE_BOUNCE);
             *scale = 1. - self.pills[index].spring(spring, Duration::ZERO, window, cx);
         }
+        let side = if narrow { BASE_16 } else { BASE_24 };
+        let card = if narrow {
+            window.viewport_size().width - side * 2. - STATION - BASE_12
+        } else {
+            (window.viewport_size().width - side * 2. - BASE_16 * 2.) / 3.
+        };
+        let field = (card - CARD_PADDING * 2. - px(2.)) / window.rem_size();
+        self.plan
+            .update(cx, |plan, _| plan.set_width(gpui::Rems(field)));
         let model = &self.model;
         let steps = Steps::of(model);
         let followed = followed(model);
@@ -350,9 +385,9 @@ impl Render for FirstLaunch {
                 .collect();
             Self::summary(strings::step_add_summary(&rules), &theme).into_any_element()
         } else {
-            Button::new("first-add", strings::ADD_SOFTWARE, ButtonStyle::Tinted)
+            Button::new("first-add", strings::ADD_SOFTWARE, ButtonStyle::Primary)
                 .icon("plus")
-                .keys(strings::ADD_KEYS)
+                .wide()
                 .focus(&self.add_focus)
                 .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
                     cx.emit(AddRequested {
@@ -371,6 +406,11 @@ impl Render for FirstLaunch {
             Self::summary(name, &theme).into_any_element()
         } else {
             let chosen = self.chosen_plan(cx);
+            let confirm_style = if steps.software {
+                ButtonStyle::Primary
+            } else {
+                ButtonStyle::Outlined
+            };
             let on_action = Rc::clone(&self.on_action);
             let next = if steps.software {
                 self.activate_focus.clone()
@@ -379,11 +419,13 @@ impl Render for FirstLaunch {
             };
             div()
                 .flex()
-                .items_center()
+                .flex_col()
                 .gap(BASE_08)
                 .child(self.plan.clone())
                 .child(
-                    Button::new("confirm-return", strings::CONFIRM, ButtonStyle::Outlined)
+                    Button::new("confirm-return", strings::CONFIRM, confirm_style)
+                        .backdrop(theme.surface)
+                        .wide()
                         .disabled(chosen.is_none())
                         .on_click(move |event, window, cx| {
                             if let Some(plan_id) = chosen.clone() {
@@ -402,79 +444,103 @@ impl Render for FirstLaunch {
             "activate",
             strings::ACTIVATE,
             if can_activate {
-                ButtonStyle::Tinted
+                ButtonStyle::Primary
             } else {
                 ButtonStyle::Outlined
             },
         )
+        .backdrop(theme.surface)
+        .wide()
         .disabled(!can_activate)
         .focus(&self.activate_focus)
         .on_click(move |_, _, cx| on_action(UiAction::SetAutomation(true), cx))
         .into_any_element();
 
         let labels: Vec<_> = followed.iter().map(|rule| rule.label.as_str()).collect();
-        let return_hint = return_hint(model);
-        let list = div()
+        let current = [steps.software, steps.return_plan, false]
+            .iter()
+            .position(|done| !done)
+            .unwrap_or(2);
+        let cards = [
+            Step {
+                title: strings::ADD_SOFTWARE,
+                hint: add_hint(model).into(),
+                locked: None,
+                done: steps.software,
+                current: current == 0,
+                scale: scales[0],
+                control: add,
+            },
+            Step {
+                title: strings::STEP_RETURN,
+                hint: return_hint(model).into(),
+                locked: None,
+                done: steps.return_plan,
+                current: current == 1,
+                scale: scales[1],
+                control: return_plan,
+            },
+            Step {
+                title: strings::ACTIVATE,
+                hint: strings::activate_ready(&labels),
+                locked: (!steps.software || !steps.return_plan)
+                    .then_some(strings::STEP_ACTIVATE_LOCKED),
+                done: false,
+                current: current == 2,
+                scale: 1.,
+                control: activate,
+            },
+        ];
+        // La voie porte la couleur du plan actif jusqu'à l'étape en cours.
+        let traveled = model
+            .observed_mark
+            .as_ref()
+            .map_or(theme.untaken, |mark| theme.plan(mark.tint));
+        let mut list = div()
             .id("getting-started")
             .role(Role::List)
             .aria_label(strings::GETTING_STARTED)
             .aria_size_of_set(3)
+            .relative()
             .flex()
-            .flex_col()
-            .rounded(radius::LG)
-            .border_1()
-            .border_color(theme.border_variant)
-            .bg(theme.surface)
-            .child(self.step(
-                Step {
-                    number: 1,
-                    title: strings::ADD_SOFTWARE,
-                    hint: add_hint(model).into(),
-                    done: steps.software,
-                    scale: scales[0],
-                    control: add,
-                },
-                narrow,
-                &theme,
-            ))
-            .child(self.step(
-                Step {
-                    number: 2,
-                    title: strings::STEP_RETURN,
-                    hint: return_hint.into(),
-                    done: steps.return_plan,
-                    scale: scales[1],
-                    control: return_plan,
-                },
-                narrow,
-                &theme,
-            ))
-            .child(self.step(
-                Step {
-                    number: 3,
-                    title: strings::ACTIVATE,
-                    hint: if can_activate {
-                        strings::activate_ready(&labels)
-                    } else {
-                        strings::STEP_ACTIVATE_LOCKED.into()
-                    },
-                    done: false,
-                    scale: 1.,
-                    control: activate,
-                },
-                narrow,
-                &theme,
-            ));
+            .gap(BASE_16)
+            .when(narrow, |list| list.flex_col())
+            .when(!narrow, |list| {
+                list.child(
+                    div()
+                        .absolute()
+                        .left(-side)
+                        .w(side + STATION / 2.)
+                        .top((STATION - LINE) / 2.)
+                        .h(LINE)
+                        .bg(traveled),
+                )
+            });
+        for (index, step) in cards.into_iter().enumerate() {
+            let color = if index < current {
+                traveled
+            } else {
+                theme.untaken
+            };
+            // La voie relie la station suivante ; après la dernière, elle sort de la fenêtre.
+            let reach = match index {
+                2 if narrow => px(0.),
+                2 => side,
+                _ if narrow => BASE_16 + STATION / 2.,
+                _ => BASE_16,
+            };
+            list = list.child(Self::step(index + 1, step, (color, reach), narrow, &theme));
+        }
         div()
             .flex()
             .flex_col()
-            .gap(BASE_08)
+            .gap(BASE_12)
             .child(
                 div()
                     .id("getting-started-title")
                     .role(Role::Heading)
                     .aria_label(strings::GETTING_STARTED)
-                    .type_style(text::HEADLINE_SM)
+                    .type_style(text::TITLE)
                     .text_color(theme.text)
                     .child(strings::GETTING_STARTED),
             )
@@ -495,6 +561,7 @@ mod tests {
             short_path: String::new(),
             plan: "Haute performance".into(),
             plan_index,
+            mark: None,
             enabled,
             badge: None,
             state: String::new(),

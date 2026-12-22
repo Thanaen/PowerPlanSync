@@ -1,13 +1,13 @@
-//! La fenêtre principale : barre de titre dessinée avec **Commandes**, barre latérale
-//! (**Logiciels**, **Réglages**, **Aide et limites**, puis **Quitter** en bas), page qui défile et
-//! barre d'état. Créée à la demande, détruite à sa fermeture : l'application reste dans la zone
-//! de notification. Sous [`NARROW_WIDTH`], la barre latérale se réduit à ses icônes.
+//! La fenêtre principale : barre de titre dessinée avec les onglets **Logiciels**, **Réglages**,
+//! **Aide et limites** et **Commandes**, page qui défile et barre d'état terminée par **Quitter**.
+//! Créée à la demande, détruite à sa fermeture : l'application reste dans la zone de notification.
+//! Sous [`NARROW_WIDTH`], les onglets passent sous la barre de titre.
 
 use gpui::{
     AnyView, App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    Global, Hsla, KeyBinding, Pixels, Rems, Role, SharedString, Size, Subscription, Window,
-    WindowBounds, WindowControlArea, WindowHandle, WindowOptions, actions, div, prelude::*, px,
-    size,
+    FontWeight, Global, Hsla, KeyBinding, Pixels, Rems, Role, SharedString, Size, Subscription,
+    Window, WindowBounds, WindowControlArea, WindowHandle, WindowOptions, actions, div, prelude::*,
+    px, size,
 };
 
 use crate::domain::PowerSource;
@@ -37,16 +37,11 @@ actions!(
 
 const KEY_CONTEXT: &str = "MainWindow";
 
-pub const OPENING_SIZE: Size<Pixels> = size(px(880.), px(620.));
+pub const OPENING_SIZE: Size<Pixels> = size(px(960.), px(660.));
 pub const MINIMUM_SIZE: Size<Pixels> = size(px(360.), px(420.));
-/// En dessous, la barre latérale ne garde que ses icônes et la barre de titre perd
-/// **Commandes**, toujours offert par Ctrl+Maj+P.
-pub const NARROW_WIDTH: Rems = rem(600.);
-pub const SIDEBAR_WIDTH: Rems = rem(200.);
-pub const NARROW_SIDEBAR_WIDTH: Pixels = px(44.);
-const NARROW_ITEM: Pixels = px(28.);
-/// La zone de **Quitter** : 48 px sous son filet de 1 px, comme dans les maquettes.
-const QUIT_AREA_HEIGHT: Rems = rem(49.);
+/// En dessous, la fenêtre est étroite : les onglets ont leur ligne, **Commandes** n'a plus que son
+/// icône et les pages s'empilent.
+pub const NARROW_WIDTH: Rems = rem(840.);
 /// Les glyphes des boutons de fenêtre, plus fins que les icônes, comme ceux de Windows.
 const CONTROL_GLYPH: Pixels = px(10.);
 
@@ -65,7 +60,7 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// Les pages de la barre latérale, dans l'ordre.
+/// Les pages, dans l'ordre des onglets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Page {
     #[default]
@@ -82,14 +77,6 @@ impl Page {
             Page::Software => strings::PAGE_SOFTWARE,
             Page::Settings => strings::PAGE_SETTINGS,
             Page::Help => strings::PAGE_HELP,
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Page::Software => "app-window",
-            Page::Settings => "sliders-horizontal",
-            Page::Help => "circle-help",
         }
     }
 
@@ -141,18 +128,15 @@ pub fn needs_action(model: &UiDisplayModel) -> bool {
     }
 }
 
-/// La pastille de la barre d'état : bleue quand l'automatisation applique un plan, rouge quand
-/// une action est nécessaire, orange quand elle est suspendue, grise sinon. Le mot qui la suit
-/// porte l'état ; la couleur ne fait que le répéter.
-pub fn status_dot(model: &UiDisplayModel, theme: &Theme) -> Hsla {
+/// La couleur du mot qui dit l'état : ocre quand l'automatisation est suspendue, rouge quand une
+/// action est nécessaire. Le mot et son icône portent l'état ; la couleur ne fait que le répéter.
+pub fn status_color(model: &UiDisplayModel, theme: &Theme) -> Hsla {
     if needs_action(model) {
         theme.error
+    } else if model.automation == Automation::Suspended {
+        theme.warning
     } else {
-        match model.automation {
-            Automation::Active => theme.accent,
-            Automation::Suspended => theme.warning,
-            _ => theme.text_placeholder,
-        }
+        theme.text
     }
 }
 
@@ -161,39 +145,6 @@ pub fn power_icon(power: PowerSource) -> &'static str {
         PowerSource::Ac => "plug",
         PowerSource::Battery => "battery",
         PowerSource::Unknown => "circle-help",
-    }
-}
-
-/// Couleurs d'une entrée de la barre latérale.
-#[derive(Debug, PartialEq)]
-struct NavColors {
-    pressed: Hsla,
-    text: Hsla,
-    icon: Hsla,
-}
-
-impl NavColors {
-    /// En contraste élevé, Highlight n'est garanti que sous HighlightText : l'appui reste plat,
-    /// et l'entrée choisie, sur `element_active`, passe ses textes en `*_on_active`.
-    fn of(theme: &Theme, selected: bool) -> Self {
-        let pressed = if theme.high_contrast {
-            theme.element_hover
-        } else {
-            theme.element_active
-        };
-        // Hors contraste élevé, l'icône garde `text_muted`, comme dans les maquettes.
-        let (text, icon) = if selected && theme.high_contrast {
-            (theme.text_on_active, theme.text_muted_on_active)
-        } else if selected {
-            (theme.text_on_active, theme.text_muted)
-        } else {
-            (theme.text, theme.text_muted)
-        };
-        Self {
-            pressed,
-            text,
-            icon,
-        }
     }
 }
 
@@ -388,11 +339,11 @@ impl MainWindow {
         let maximized = window.is_maximized();
         let control = |id: &'static str, icon: &'static str, name, area: WindowControlArea| {
             let (hover, close_hover, close_text) = (
-                theme.element_hover,
+                theme.title_bar_hover,
                 theme.close_hover,
                 theme.close_hover_text,
             );
-            let glyph = widgets::icon(icon, theme.text_muted).size(CONTROL_GLYPH);
+            let glyph = widgets::icon(icon, theme.title_bar_text).size(CONTROL_GLYPH);
             div()
                 .id(id)
                 .role(Role::Button)
@@ -426,29 +377,11 @@ impl MainWindow {
                     control.on_click(move |_, window, _| act(area, window))
                 })
         };
-        let commands = (!narrow).then(|| {
-            // Dans la zone de déplacement, l'appui doit s'arrêter ici, sinon Windows le prend
-            // pour le début d'un déplacement de la fenêtre et le clic n'arrive jamais.
-            div()
-                .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
-                .child(
-                    Button::new("commands", strings::COMMANDS, ButtonStyle::Subtle)
-                        .icon("command")
-                        .keys(strings::COMMANDS_KEYS)
-                        .backdrop(theme.background)
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.open_commands(window, cx)),
-                        ),
-                )
-        });
-        div()
+        let bar = div()
             .h(token::TITLEBAR_HEIGHT)
             .flex_none()
             .flex()
             .items_center()
-            .bg(theme.background)
-            .border_b_1()
-            .border_color(theme.border_variant)
             .child(
                 div()
                     .id("title")
@@ -456,22 +389,29 @@ impl MainWindow {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .pl(BASE_08)
+                    .pl(if narrow { px(19.) } else { px(21.) })
+                    .pr(BASE_12)
                     .flex()
                     .items_center()
-                    .gap(BASE_16)
+                    .child(logo(theme))
                     .child(
                         div()
+                            .ml(px(13.))
                             .flex()
                             .items_center()
-                            .gap(BASE_06)
-                            .type_style(text::LABEL_SM)
-                            .text_color(theme.text_muted)
+                            .gap(BASE_08)
+                            .type_style(text::CONTROL)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.title_bar_text)
                             .whitespace_nowrap()
                             .child(strings::APP_NAME)
                             .when(self.model.demo_mode, |title| title.child(demo_badge(theme))),
                     )
-                    .children(commands),
+                    .when(!narrow, |bar| {
+                        bar.child(self.tabs(theme, cx).h_full().ml(px(18.)))
+                    })
+                    .child(div().flex_1())
+                    .child(self.commands(narrow, theme, window, cx)),
             )
             .child(control(
                 "minimize",
@@ -494,181 +434,234 @@ impl MainWindow {
                 "x",
                 strings::CLOSE,
                 WindowControlArea::Close,
-            ))
-    }
-
-    fn sidebar(&self, narrow: bool, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let item = |id: SharedString, label: &'static str, icon: &'static str, selected: bool| {
-            let ring = FocusRing::of(theme);
-            let hover = theme.element_hover;
-            let NavColors {
-                pressed,
-                text,
-                icon: muted,
-            } = NavColors::of(theme, selected);
-            div()
-                .id(id)
-                .aria_label(label)
-                .when(narrow, |item| item.tooltip(widgets::Tooltip::text(label)))
-                .tab_index(0)
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(BASE_08)
-                .rounded(radius::SM)
-                .when(narrow, |item| item.size(NARROW_ITEM).justify_center())
-                .when(!narrow, |item| item.h(token::BUTTON_MEDIUM).px(BASE_08))
-                .when(selected, |item| item.bg(theme.element_active))
-                .when(!selected, |item| {
-                    item.hover(move |style| style.bg(hover))
-                        .active(move |style| style.bg(pressed))
-                })
-                .cursor_pointer()
-                .focus_visible(move |style| ring.apply(style))
-                .type_style(text::LABEL_MD)
-                .text_color(text)
-                .child(widgets::icon(icon, muted))
-                .when(!narrow, |item| item.child(label))
-        };
-        let pages = Page::ALL.map(|page| {
-            item(
-                format!("page-{}", page.index()).into(),
-                page.label(),
-                page.icon(),
-                page == self.page,
-            )
-            .role(Role::Tab)
-            .aria_selected(page == self.page)
-            .aria_position_in_set(page.index())
-            .when(!page.keys().is_empty(), |item| {
-                item.aria_keyshortcuts(page.keys().join("+"))
-            })
-            .on_click(cx.listener(move |this, _, _, cx| this.show_page(page, cx)))
-        });
-        // Étroite, les entrées de 28 px sont centrées dans les 43 px laissés par le filet.
-        let padding = if narrow { px(0.) } else { BASE_08 };
+            ));
         div()
-            .when(narrow, |sidebar| sidebar.w(NARROW_SIDEBAR_WIDTH))
-            .when(!narrow, |sidebar| sidebar.w(SIDEBAR_WIDTH))
             .flex_none()
-            .h_full()
             .flex()
             .flex_col()
-            .bg(theme.surface)
-            .border_r_1()
-            .border_color(theme.border_variant)
-            .child(
-                div()
-                    .id("pages")
-                    .role(Role::TabList)
-                    .aria_label(strings::NAVIGATION)
-                    .aria_size_of_set(Page::ALL.len())
-                    .flex_1()
-                    .min_h_0()
-                    .pt(BASE_12)
-                    .px(padding)
-                    .flex()
-                    .flex_col()
-                    .gap(BASE_02)
-                    .when(narrow, |list| list.items_center())
-                    .children(pages),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .h(QUIT_AREA_HEIGHT)
-                    .px(padding)
-                    .flex()
-                    .items_center()
-                    .when(narrow, |area| area.justify_center())
-                    .border_t_1()
-                    .border_color(theme.border_variant)
-                    // Large, le filet s'arrête aux marges des entrées, comme dans les maquettes.
-                    .when(!narrow, |area| area.mx(BASE_08).px_0())
-                    .child(
-                        item("quit".into(), strings::QUIT, "log-out", false)
-                            .when(!narrow, |item| item.flex_1())
-                            .role(Role::Button)
-                            .aria_keyshortcuts(strings::QUIT_KEYS.join("+"))
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ShellEvent::Quit))),
-                    ),
-            )
+            .bg(theme.title_bar)
+            .when(theme.high_contrast, |bar| {
+                bar.border_b_1().border_color(theme.border)
+            })
+            .child(bar)
+            .when(narrow, |bar| {
+                bar.child(self.tabs(theme, cx).h(token::TABS_HEIGHT).px(BASE_02))
+            })
     }
 
-    fn status_bar(&self, narrow: bool, theme: &Theme) -> impl IntoElement {
-        let model = &self.model;
-        let muted = |id: &'static str, content: SharedString| {
+    /// L'anneau des contrôles de la barre de titre, tracé à l'intérieur : elle n'a pas de marge.
+    fn title_ring(theme: &Theme) -> FocusRing {
+        FocusRing {
+            color: if theme.high_contrast {
+                theme.border_focused
+            } else {
+                theme.title_bar_text
+            },
+            gap: theme.title_bar,
+        }
+    }
+
+    fn tabs(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let ring = Self::title_ring(theme);
+        let hover = theme.title_bar_text;
+        let tabs = Page::ALL.map(|page| {
+            let selected = page == self.page;
             div()
+                .debug_selector(|| format!("page-{}", page.index()))
+                .id(("page-tab", page.index()))
+                .role(Role::Tab)
+                .aria_label(page.label())
+                .aria_selected(selected)
+                .aria_position_in_set(page.index())
+                .when(!page.keys().is_empty(), |tab| {
+                    tab.aria_keyshortcuts(page.keys().join("+"))
+                })
+                .tab_index(0)
+                .relative()
+                .h_full()
+                .px(px(14.))
+                .flex()
+                .items_center()
+                .rounded(radius::MD)
                 .whitespace_nowrap()
-                .overflow_hidden()
-                .text_ellipsis()
+                .type_style(text::CONTROL)
+                .focus_visible(move |style| ring.apply_inside(style))
+                .cursor_pointer()
+                .map(|tab| {
+                    if selected {
+                        tab.font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.title_bar_text)
+                            .child(
+                                div()
+                                    .absolute()
+                                    .bottom_0()
+                                    .left_0()
+                                    .right_0()
+                                    .h(px(4.))
+                                    .bg(theme.title_bar_text),
+                            )
+                    } else {
+                        tab.text_color(theme.title_bar_muted)
+                            .hover(move |style| style.text_color(hover))
+                    }
+                })
+                .child(page.label())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    // Le voile du dialogue s'arrête sous la barre de titre, pas sa retenue.
+                    if this.dialog.is_none() {
+                        this.close_commands(window, cx);
+                        this.show_page(page, cx);
+                    }
+                }))
+        });
+        div()
+            // Dans la zone de déplacement, l'appui doit s'arrêter ici, sinon Windows le prend
+            // pour le début d'un déplacement de la fenêtre et le clic n'arrive jamais.
+            .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+            .id("pages")
+            .role(Role::TabList)
+            .aria_label(strings::NAVIGATION)
+            .aria_size_of_set(Page::ALL.len())
+            .flex_none()
+            .flex()
+            .children(tabs)
+    }
+
+    fn commands(
+        &self,
+        narrow: bool,
+        theme: &Theme,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let ring = Self::title_ring(theme);
+        let hover = theme.title_bar_hover;
+        let color = theme.title_bar_muted;
+        div()
+            // Voir `tabs`.
+            .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+            .debug_selector(|| "commands".into())
+            .id("commands")
+            .role(Role::Button)
+            .aria_label(strings::COMMANDS)
+            .aria_keyshortcuts(strings::COMMANDS_KEYS.join("+"))
+            .tab_index(0)
+            .flex_none()
+            .h(token::ICON_BUTTON)
+            .when(narrow, |button| {
+                button
+                    .w(token::ICON_BUTTON)
+                    .justify_center()
+                    .tooltip(widgets::Tooltip::text(strings::COMMANDS))
+            })
+            .when(!narrow, |button| button.px(BASE_08))
+            .flex()
+            .items_center()
+            .gap(BASE_08)
+            .rounded(radius::MD)
+            .whitespace_nowrap()
+            .type_style(text::CONTROL)
+            .text_color(color)
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .focus_visible(move |style| ring.apply_inside(style))
+            .child(widgets::icon("search", color))
+            .when(!narrow, |button| {
+                button
+                    .child(strings::COMMANDS)
+                    .when(widgets::shows_key_caps(window), |button| {
+                        let caps = strings::COMMANDS_KEYS.map(SharedString::from).to_vec();
+                        button.child(widgets::tinted_keys(caps, color, theme))
+                    })
+            })
+            .on_click(cx.listener(|this, _, window, cx| this.open_commands(window, cx)))
+    }
+
+    fn status_bar(&self, narrow: bool, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = &self.model;
+        let line = |id: &'static str, content: SharedString| {
+            div()
+                .min_w_0()
+                .truncate()
                 .text_color(theme.text_muted)
                 .child(readable(id, content))
         };
         div()
             .h(token::STATUSBAR_HEIGHT)
             .flex_none()
-            .px(BASE_08)
+            .pl(if narrow { BASE_16 } else { BASE_24 })
+            // **Quitter** porte sa propre marge.
+            .pr(if narrow { px(3.) } else { px(11.) })
             .flex()
             .items_center()
-            .gap(BASE_12)
-            .bg(theme.background)
+            .gap(px(18.))
+            .bg(theme.surface)
             .border_t_1()
             .border_color(theme.border_variant)
-            .type_style(text::LABEL_SM)
+            .type_style(text::CAPTION)
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(BASE_06)
-                    .min_w_0()
-                    .child(
-                        div()
-                            .size(px(6.))
-                            .flex_none()
-                            .rounded_full()
-                            .bg(status_dot(model, theme)),
-                    )
-                    .child(muted(
-                        "status-automation",
-                        strings::automation(model.automation).into(),
-                    )),
+                line(
+                    "status-automation",
+                    strings::automation(model.automation).into(),
+                )
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(status_color(model, theme)),
             )
             // Sans contrôle, la configuration n'est pas lue : le compte serait faux.
             .when(!narrow && !model.read_only, |bar| {
-                bar.child(muted("status-followed", model.followed.clone().into()))
+                bar.child(line("status-followed", model.followed.clone().into()))
             })
             .child(div().flex_1())
             .child(
                 div()
                     .flex()
-                    .flex_none()
+                    .min_w_0()
                     .items_center()
                     .gap(BASE_06)
-                    .child(
-                        widgets::icon(power_icon(model.power), theme.text_muted)
-                            .size(token::ICON_SM),
-                    )
-                    .child(muted("status-power", model.power_source.clone().into())),
+                    .child(widgets::icon(power_icon(model.power), theme.text_muted))
+                    .child(line("status-power", model.power_source.clone().into())),
+            )
+            .child(
+                Button::new("quit", strings::QUIT, ButtonStyle::Subtle)
+                    .icon("log-out")
+                    .keys(strings::QUIT_KEYS)
+                    .quiet_keys()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        if this.dialog.is_none() {
+                            this.close_commands(window, cx);
+                            this.run(Command::Quit, cx);
+                        }
+                    })),
             )
     }
 }
 
-fn demo_badge(theme: &Theme) -> impl IntoElement {
+/// Le « P » de l'application, sans son fond : la barre de titre a déjà sa couleur.
+fn logo(theme: &Theme) -> impl IntoElement {
+    let part = |name, color| {
+        widgets::icon(name, color)
+            .w(px(12.))
+            .h(px(18.5))
+            .absolute()
+            .inset_0()
+    };
     div()
+        .relative()
+        .flex_none()
+        .w(px(12.))
+        .h(px(18.5))
+        .child(part("logo-loop", theme.logo))
+        .child(part("logo-bar", theme.title_bar_text))
+}
+
+fn demo_badge(theme: &Theme) -> impl IntoElement {
+    widgets::cap(theme.title_bar_outline)
         .id("demo-badge")
         .role(Role::Label)
         .aria_label(strings::DEMO_TITLE)
-        .flex_none()
-        .h(widgets::BADGE_HEIGHT)
+        .h(token::BADGE)
         .px(BASE_06)
-        .flex()
-        .items_center()
-        .rounded(radius::SM)
-        .border_1()
-        .border_color(theme.border_variant)
-        .bg(theme.element)
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .text_color(theme.title_bar_text)
         .child(strings::DEMO_BADGE)
 }
 
@@ -714,29 +707,22 @@ impl Render for MainWindow {
             .size_full()
             .flex()
             .flex_col()
-            .bg(theme.editor)
+            .bg(theme.background)
             .font_family(crate::interface::theme::FONT_FAMILY)
             .text_color(theme.text)
             .child(self.title_bar(narrow, &theme, window, cx))
             .child(
                 div()
+                    .id(("page", self.page.index()))
+                    .role(Role::TabPanel)
+                    .aria_label(self.page.label())
                     .flex_1()
                     .min_h_0()
-                    .flex()
-                    .child(self.sidebar(narrow, &theme, cx))
-                    .child(
-                        div()
-                            .id(("page", self.page.index()))
-                            .role(Role::TabPanel)
-                            .aria_label(self.page.label())
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .overflow_y_scroll()
-                            .children(page),
-                    ),
+                    .w_full()
+                    .overflow_y_scroll()
+                    .children(page),
             )
-            .child(self.status_bar(narrow, &theme))
+            .child(self.status_bar(narrow, &theme, cx))
             .children(self.dialog.clone())
             .children(
                 self.palette
@@ -792,6 +778,15 @@ pub fn handle(cx: &mut App) -> Option<WindowHandle<MainWindow>> {
     cx.default_global::<Opened>().0
 }
 
+/// La fenêtre est ouverte sur `page`.
+pub fn shows(page: Page, cx: &mut App) -> bool {
+    handle(cx).is_some_and(|handle| {
+        handle
+            .read_with(cx, |main, _| main.page == page)
+            .unwrap_or(false)
+    })
+}
+
 /// Montre `model` dans la fenêtre ouverte. Rend faux quand elle est fermée.
 pub fn update(model: UiDisplayModel, cx: &mut App) -> bool {
     let Some(handle) = cx.default_global::<Opened>().0 else {
@@ -819,23 +814,21 @@ mod tests {
     }
 
     #[test]
-    fn the_sidebar_folds_to_icons_below_the_narrow_width() {
+    fn the_tabs_leave_the_title_bar_below_the_narrow_width() {
         let rem = TextScale::NONE.rem_size();
-        assert!(narrow_at(px(420.), rem));
-        assert!(narrow_at(px(599.), rem));
-        assert!(!narrow_at(px(600.), rem));
-        assert!(!narrow_at(OPENING_SIZE.width, rem));
         assert!(narrow_at(MINIMUM_SIZE.width, rem));
+        assert!(narrow_at(px(839.), rem));
+        assert!(!narrow_at(px(840.), rem));
+        assert!(!narrow_at(OPENING_SIZE.width, rem));
     }
 
     #[test]
-    fn enlarged_text_folds_the_sidebar_sooner() {
+    fn enlarged_text_makes_the_window_narrow_sooner() {
         let at = |percent| TextScale::from_percent(percent).rem_size();
-        assert!(!narrow_at(OPENING_SIZE.width, at(125)));
-        assert!(narrow_at(px(749.), at(125)));
-        assert!(narrow_at(OPENING_SIZE.width, at(150)));
-        assert!(!narrow_at(px(1200.), at(200)));
-        assert!(narrow_at(px(1199.), at(200)));
+        assert!(narrow_at(OPENING_SIZE.width, at(125)));
+        assert!(!narrow_at(px(1050.), at(125)));
+        assert!(narrow_at(px(1679.), at(200)));
+        assert!(!narrow_at(px(1680.), at(200)));
     }
 
     #[test]
@@ -848,7 +841,7 @@ mod tests {
     }
 
     #[test]
-    fn the_status_dot_repeats_the_state_in_color() {
+    fn the_status_color_repeats_only_a_suspension_or_an_error() {
         let contrast = Theme::contrast(SystemColors {
             window: 0x000000,
             window_text: 0xffffff,
@@ -857,55 +850,30 @@ mod tests {
             gray_text: 0x3ff23f,
         });
         for theme in [Theme::dark(), Theme::light(), contrast] {
-            assert_eq!(status_dot(&model(Automation::Active), &theme), theme.accent);
             assert_eq!(
-                status_dot(&model(Automation::Suspended), &theme),
+                status_color(&model(Automation::Suspended), &theme),
                 theme.warning
             );
             for quiet in [
+                Automation::Active,
                 Automation::Waiting,
                 Automation::Paused,
                 Automation::Disabled,
                 Automation::Stopped,
             ] {
-                assert_eq!(status_dot(&model(quiet), &theme), theme.text_placeholder);
+                assert_eq!(status_color(&model(quiet), &theme), theme.text);
             }
             let blocked = UiDisplayModel {
                 blocked: true,
                 ..model(Automation::Active)
             };
-            assert_eq!(status_dot(&blocked, &theme), theme.error);
+            assert_eq!(status_color(&blocked, &theme), theme.error);
             let refused = UiDisplayModel {
                 error_message: Some("refus".into()),
                 ..model(Automation::Active)
             };
-            assert_eq!(status_dot(&refused, &theme), theme.error);
+            assert_eq!(status_color(&refused, &theme), theme.error);
         }
-    }
-
-    #[test]
-    fn the_selected_page_stays_readable_in_high_contrast() {
-        let colors = SystemColors {
-            window: 0x000000,
-            window_text: 0xffffff,
-            highlight: 0x1aebff,
-            highlight_text: 0x202020,
-            gray_text: 0x3ff23f,
-        };
-        let theme = Theme::contrast(colors);
-        let selected = NavColors::of(&theme, true);
-        assert_eq!(selected.text, theme.text_on_active);
-        assert_eq!(selected.icon, theme.text_on_active);
-        // L'anneau est tracé hors de l'entrée, sur la barre latérale.
-        let ring = FocusRing::of(&theme);
-        assert_eq!(
-            (ring.color, ring.gap),
-            (theme.border_focused, theme.surface)
-        );
-        assert_eq!(theme.surface, theme.background);
-        let other = NavColors::of(&theme, false);
-        assert_eq!(other.pressed, theme.background);
-        assert_eq!(other.text, theme.text);
     }
 
     #[test]

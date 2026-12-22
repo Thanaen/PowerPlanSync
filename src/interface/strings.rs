@@ -28,7 +28,6 @@ pub fn automation(automation: Automation) -> &'static str {
 }
 
 pub const ACTIVE_PLAN: &str = "Plan actif dans Windows";
-pub const NO_RETURN: &str = "Aucun retour prévu pour ce cycle.";
 pub const ADD_SOFTWARE: &str = "Ajouter un logiciel";
 pub const ADD_KEYS: [&str; 2] = ["Ctrl", "N"];
 pub const PAUSE_KEYS: [&str; 3] = ["Ctrl", "Alt", "P"];
@@ -37,8 +36,8 @@ pub const DEMO_TITLE: &str = "Démonstration";
 pub const DEMO_BADGE: &str = "Démo";
 pub const DEMO_TEXT: &str =
     "Les logiciels et les changements de plan sont simulés. Aucun réglage Windows n’est modifié.";
-pub const DEMO_START: &str = "Lancer le logiciel simulé";
-pub const DEMO_STOP: &str = "Arrêter le logiciel simulé";
+pub const DEMO_START: &str = "Lancer les logiciels simulés";
+pub const DEMO_STOP: &str = "Arrêter les logiciels simulés";
 pub const ASSOCIATED_SOFTWARE: &str = "Logiciels associés";
 pub const FOLLOW: &str = "Suivre";
 pub const MOVE_UP: &str = "Monter";
@@ -84,26 +83,27 @@ pub const CANCEL: &str = "Annuler";
 pub const ENTER_KEYS: [&str; 1] = ["Entrée"];
 pub const ESCAPE_KEYS: [&str; 1] = ["Échap"];
 
-/// La ligne sous l'état, quand le plan de retour s'appliquera.
-pub fn return_when_closed(plan: &str) -> String {
-    format!(
-        "Plan de retour\u{a0}: {}, quand le dernier logiciel suivi se fermera.",
-        plan_name(plan)
-    )
-}
+// Schéma du trajet.
+pub const ROUTE_NOW: &str = "Maintenant";
+pub const ROUTE_NEXT: &str = "Ensuite, s’il est encore ouvert";
+pub const ROUTE_ALL_CLOSED: &str = "Quand tous seront fermés";
+pub const ROUTE_CLOSED: &str = "Quand il sera fermé";
+pub const ROUTE_NEXT_OPENING: &str = "À la prochaine ouverture";
+pub const ROUTE_SOFTWARE_PLAN: &str = "Plan du logiciel suivi";
+pub const ROUTE_OTHER_PLAN: &str = "Différent du plan de retour";
+pub const ROUTE_BEFORE: &str = "Avant";
+pub const ROUTE_CHOSEN: &str = "Choisi dans Windows";
+pub const ROUTE_NO_RETURN: &str = "Aucun retour prévu";
+/// Lu seulement : à l'écran, la croix ferme la voie.
+pub const ROUTE_REFUSED: &str = "Changement refusé";
 
-pub fn return_on_battery(plan: &str) -> String {
-    format!(
-        "Plan de retour\u{a0}: {}, appliqué si un logiciel suivi tourne au passage sur batterie.",
-        plan_name(plan)
-    )
-}
-
-pub fn return_on_pause(plan: &str) -> String {
-    format!(
-        "Plan de retour\u{a0}: {}, appliqué si un logiciel suivi tourne à la mise en pause.",
-        plan_name(plan)
-    )
+/// Une étape lue : « Maintenant : Battlefield 6, Haute performance. »
+pub fn route_step(when: &str, details: &str) -> String {
+    if details.is_empty() {
+        format!("{when}.")
+    } else {
+        format!("{when}\u{a0}: {details}.")
+    }
 }
 
 /// Le nom accessible d'une action de ligne : « Monter Blender ».
@@ -152,17 +152,10 @@ pub const RETURN_PLAN_MISSING: &str = "plan de retour à confirmer";
 pub const NO_CHANGE: &str = "aucun plan ne sera changé";
 pub const CHOSEN_IN_WINDOWS: &str = "plan choisi dans Windows";
 pub const REFUSED: &str = "Windows a refusé le changement de plan";
-pub const RETURN_PLAN_UNAVAILABLE: &str = "indisponible";
 pub const REFUSED_DETAIL: &str = "changement de plan refusé";
-pub const NO_AUTOMATIC_RETRY: &str = "PowerPlanSync ne réessaiera pas seul.";
 
 pub fn windows_kept(plan: &str) -> String {
     format!("Windows garde le plan {}", plan_name(plan))
-}
-
-/// La ligne sous l'état quand le retour a échoué en quittant.
-pub fn return_plan(plan: &str) -> String {
-    format!("Plan de retour\u{a0}: {}.", plan_name(plan))
 }
 
 pub fn return_failed_detail(active: &str) -> String {
@@ -252,8 +245,8 @@ pub const PAGE_HELP: &str = "Aide et limites";
 
 // Réglages.
 pub const AFTER_CLOSING: &str = "Après fermeture";
-pub const RETURN_PLAN_HINT: &str = "Appliqué quand le dernier logiciel suivi se ferme, même si ce plan \
-était déjà actif avant le cycle.";
+pub const RETURN_PLAN_HINT: &str = "Appliqué quand le dernier logiciel suivi se ferme, même si un \
+autre plan était actif avant son ouverture.";
 pub const CONDITIONS: &str = "Conditions";
 pub const ALLOW_ON_BATTERY: &str = "Changer de plan sur batterie";
 pub const ALLOW_ON_BATTERY_HINT: &str = "Sinon, sur batterie, aucun logiciel ne change le plan et un \
@@ -385,7 +378,7 @@ pub fn tray_tooltip(plan: &str, status: &str) -> String {
 }
 
 pub const GETTING_STARTED: &str = "Pour commencer";
-pub const NOTHING_BEFORE_ACTIVATION: &str = "Rien ne change dans Windows avant l’étape 3.";
+pub const NOTHING_BEFORE_ACTIVATION: &str = "rien ne change dans Windows avant l’étape 3";
 pub const STEP_ADD_HINT: &str =
     "Choisissez le fichier du logiciel ou une application déjà ouverte, puis son plan.";
 pub const STEP_ADD_FOLLOW: &str =
@@ -445,8 +438,6 @@ fn of(label: &str) -> String {
 }
 
 pub const SETTINGS_UNREADABLE_DETAIL: &str = "réglages illisibles";
-pub const SETTINGS_UNREADABLE_NOTE: &str =
-    "Les logiciels associés s’afficheront une fois les réglages lus.";
 pub const SETTINGS_UNREADABLE: &str = "Les réglages sont illisibles";
 pub const SETTINGS_UNREADABLE_TEXT: &str = "PowerPlanSync n’a pas pu lire config.json. Le \
 fichier et sa copie de secours sont conservés sans modification. L’automatisation reste arrêtée \
@@ -479,8 +470,8 @@ pub fn chosen_hint(plan: &str, label: &str) -> String {
 
 pub fn refused_text(plan: &str, label: &str) -> String {
     format!(
-        "Le plan {} n’a pas été appliqué pour {}. Réessayez, ou vérifiez ce plan dans les \
-         options d’alimentation.",
+        "Le plan {} n’a pas été appliqué pour {}. PowerPlanSync ne réessaiera pas seul. \
+         Réessayez, ou vérifiez ce plan dans les options d’alimentation.",
         plan_name(plan),
         software_name(label)
     )

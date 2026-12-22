@@ -120,7 +120,13 @@ fn handle(shell: &Rc<RefCell<Shell>>, command: UiCommand, cx: &mut App) -> bool 
                     settings.update(cx, |settings, cx| settings.set_model(model, cx));
                 }
                 if let Some(page) = page {
-                    page.update(cx, |page, cx| page.set_model(model, cx));
+                    let on_screen = window::shows(Page::Software, cx);
+                    page.update(cx, |page, cx| {
+                        page.set_model(model, cx);
+                        if !on_screen {
+                            page.settle();
+                        }
+                    });
                 }
             }
             // Une nouvelle erreur ramène la fenêtre, ouverte ou non, au premier plan.
@@ -192,7 +198,10 @@ fn show(shell: &Rc<RefCell<Shell>>, cx: &mut App, notify: bool) -> bool {
     let existed = window::update(model.clone(), cx);
     if existed && let Some(page) = page {
         let model = model.clone();
-        page.update(cx, |page, cx| page.set_model(model, cx));
+        page.update(cx, |page, cx| {
+            page.set_model(model, cx);
+            page.settle();
+        });
     }
     let settings = shell.borrow().settings.clone();
     if existed && let Some(settings) = settings {
@@ -286,7 +295,10 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, edit: Option<i32>, animate: bool, cx:
                 return;
             };
             let missing = !std::path::Path::new(&rule.path).is_file();
-            RuleDialogMode::Edit { rule, missing }
+            RuleDialogMode::Edit {
+                rule: Box::new(rule),
+                missing,
+            }
         }
     };
     let opened = Rc::clone(shell);

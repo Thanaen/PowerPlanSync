@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// À changer à chaque modification des messages ou des types qu'ils portent.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 /// Le plus grand message accepté, en octets de JSON.
 pub const MAX_FRAME: usize = 1 << 20;
@@ -152,6 +152,7 @@ mod tests {
             error_message: Some("Windows a refusé le plan.".into()),
             demo_mode: true,
             rules: vec![RuleDisplay {
+                mark: None,
                 id: 7,
                 rank: 1,
                 label: "Blender".into(),
@@ -160,6 +161,10 @@ mod tests {
                 ..Default::default()
             }],
             plans: vec![PlanDisplay {
+                mark: crate::presentation::PlanMark {
+                    tint: crate::presentation::PlanTint::High,
+                    initials: "H".into(),
+                },
                 id: "381b4222-f694-41f0-9685-ff5bb260df2e".into(),
                 name: "Utilisation normale".into(),
             }],
@@ -249,21 +254,21 @@ mod tests {
 
     #[test]
     fn another_version_is_refused_before_reading_the_message() {
-        let bytes = frame(r#"{"version":6,"message":"Ouvrir la fenêtre autrement"}"#);
+        let bytes = frame(r#"{"version":7,"message":"Ouvrir la fenêtre autrement"}"#);
         assert!(matches!(
             read_frame::<UiCommand>(&mut bytes.as_slice()),
-            Err(ProtocolError::Version(6))
+            Err(ProtocolError::Version(7))
         ));
     }
 
     #[test]
     fn unknown_messages_and_fields_are_refused() {
         for json in [
-            r#"{"version":5,"message":"Explode"}"#,
-            r#"{"version":5,"message":{"DeleteRule":{"rule_id":1,"force":true}}}"#,
-            r#"{"version":5,"message":"WindowOpened","sender":"autre"}"#,
-            r#"{"version":5,"message":{"DeleteRule":{}}}"#,
-            r#"{"version":5}"#,
+            r#"{"version":6,"message":"Explode"}"#,
+            r#"{"version":6,"message":{"DeleteRule":{"rule_id":1,"force":true}}}"#,
+            r#"{"version":6,"message":"WindowOpened","sender":"autre"}"#,
+            r#"{"version":6,"message":{"DeleteRule":{}}}"#,
+            r#"{"version":6}"#,
             r#"{"message":"WindowOpened"}"#,
             "pas du JSON",
         ] {
@@ -305,12 +310,12 @@ mod tests {
     #[test]
     fn a_missing_optional_field_never_reads_as_none() {
         let result = read_frame::<UiAction>(
-            &mut frame(r#"{"version":5,"message":{"BrowseForExecutable":{}}}"#).as_slice(),
+            &mut frame(r#"{"version":6,"message":{"BrowseForExecutable":{}}}"#).as_slice(),
         );
         assert!(matches!(result, Err(ProtocolError::Malformed(_))));
         let explicit = read_frame::<UiAction>(
             &mut frame(
-                r#"{"version":5,"message":{"BrowseForExecutable":{"editing_rule_id":null}}}"#,
+                r#"{"version":6,"message":{"BrowseForExecutable":{"editing_rule_id":null}}}"#,
             )
             .as_slice(),
         );
@@ -324,7 +329,7 @@ mod tests {
 
     #[test]
     fn a_frame_cut_short_is_truncated_not_closed() {
-        let whole = frame(r#"{"version":5,"message":"WindowOpened"}"#);
+        let whole = frame(r#"{"version":6,"message":"WindowOpened"}"#);
         for cut in [2, 4, whole.len() - 1] {
             let result = read_frame::<UiAction>(&mut &whole[..cut]);
             assert!(matches!(result, Err(ProtocolError::Truncated)), "{cut}");

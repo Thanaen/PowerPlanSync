@@ -22,7 +22,9 @@ use crate::interface::window::is_narrow;
 use crate::interface::{messages, strings};
 use crate::presentation::{Notice, PlanDisplay, UiAction, UiDisplayModel};
 
-const SELECT_WIDTH: gpui::Rems = rem(220.);
+const SELECT_WIDTH: gpui::Rems = rem(250.);
+/// Avec la bordure de la carte, le texte commence à 19 px de son bord.
+const CARD_PADDING: gpui::Pixels = gpui::px(18.);
 
 type OnAction = Rc<dyn Fn(UiAction, &mut App)>;
 
@@ -75,13 +77,7 @@ impl SettingsPage {
         let selected = usize::try_from(model.return_plan_index).ok();
         // Un choix refusé laisse la liste sur le plan enregistré.
         if shown != self.shown || self.plan.read(cx).selected() != selected {
-            let options = model
-                .plans
-                .iter()
-                .map(|plan| SelectOption {
-                    label: strings::plan_label(&plan.name).into(),
-                })
-                .collect();
+            let options = model.plans.iter().map(SelectOption::plan).collect();
             self.plan.update(cx, |plan, cx| {
                 plan.set_options(options, selected, cx);
                 cx.notify();
@@ -106,7 +102,7 @@ impl SettingsPage {
                     | Notice::SettingsUnreadable
             )
         })?;
-        Some(messages::message(notice, &self.on_action, theme))
+        messages::message(notice, &self.on_action, theme)
     }
 
     fn return_plan(&self, narrow: bool, theme: &Theme) -> impl IntoElement + use<> {
@@ -125,7 +121,7 @@ impl SettingsPage {
                 narrow,
                 theme,
             ))
-            .children(note.map(|note| div().px(BASE_16).pb(BASE_12).child(note)))
+            .children(note.map(|note| div().px(CARD_PADDING).pb(CARD_PADDING).child(note)))
     }
 
     fn conditions(&self, theme: &Theme) -> impl IntoElement + use<> {
@@ -197,7 +193,7 @@ fn section(title: &'static str, card: impl IntoElement, theme: &Theme) -> impl I
                 .id(title)
                 .role(Role::Heading)
                 .aria_label(title)
-                .type_style(text::HEADLINE_SM)
+                .type_style(text::SECTION)
                 .text_color(theme.text)
                 .child(title),
         )
@@ -228,20 +224,19 @@ fn setting(
         .min_w_0()
         .flex()
         .flex_col()
-        .gap(BASE_02)
         .child(
             div()
-                .type_style(text::LABEL_STRONG)
+                .type_style(text::NAME)
                 .text_color(theme.text)
                 .child(readable((title, 0usize), title)),
         )
         .child(
             div()
-                .type_style(text::LABEL_SM)
+                .type_style(text::SECONDARY)
                 .text_color(theme.text_muted)
                 .child(readable((title, 1usize), hint)),
         );
-    let row = div().px(BASE_16).py(BASE_12).flex().gap(BASE_16);
+    let row = div().p(CARD_PADDING).flex().gap(BASE_24);
     if stack {
         row.flex_col()
             .items_start()
@@ -261,7 +256,7 @@ impl Render for SettingsPage {
         let narrow = is_narrow(window);
         div()
             .px(if narrow { BASE_16 } else { BASE_24 })
-            .pt(BASE_20)
+            .pt(BASE_24)
             .pb(BASE_24)
             .flex()
             .flex_col()
@@ -271,7 +266,7 @@ impl Render for SettingsPage {
                     .id("title")
                     .role(Role::Heading)
                     .aria_label(strings::PAGE_SETTINGS)
-                    .type_style(text::HEADLINE_LG)
+                    .type_style(text::DISPLAY)
                     .text_color(theme.text)
                     .child(strings::PAGE_SETTINGS),
             )

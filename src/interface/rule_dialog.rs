@@ -65,7 +65,7 @@ pub enum RuleDialogMode {
     Add,
     /// `missing` : le fichier enregistré n'est plus à son emplacement.
     Edit {
-        rule: RuleDisplay,
+        rule: Box<RuleDisplay>,
         missing: bool,
     },
 }
@@ -258,15 +258,11 @@ impl RuleDialog {
         selected: Option<usize>,
         cx: &mut Context<Self>,
     ) {
-        let mut options: Vec<SelectOption> = plans
-            .iter()
-            .map(|plan| SelectOption {
-                label: strings::plan_label(&plan.name).into(),
-            })
-            .collect();
+        let mut options: Vec<SelectOption> = plans.iter().map(SelectOption::plan).collect();
         if selected == Some(plans.len()) {
             options.push(SelectOption {
                 label: strings::PLAN_UNAVAILABLE.into(),
+                mark: None,
             });
         }
         self.plans = plans;
@@ -502,14 +498,14 @@ impl RuleDialog {
             .pb(BASE_08)
             .child(
                 div()
-                    .type_style(text::HEADLINE_SM)
+                    .type_style(text::TITLE)
                     .text_color(theme.text)
                     .truncate()
                     .child(title),
             )
             .child(
                 Button::icon_only("close", "x", strings::CLOSE)
-                    .backdrop(theme.elevated_surface)
+                    .backdrop(theme.surface)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
             )
     }
@@ -538,7 +534,7 @@ impl RuleDialog {
                         )
                         .icon("folder-open")
                         .toggled(self.running.is_none())
-                        .backdrop(theme.elevated_surface)
+                        .backdrop(theme.surface)
                         .on_click(cx.listener(|this, _, _, cx| this.browse(cx))),
                     )
                     .child(
@@ -549,7 +545,7 @@ impl RuleDialog {
                         )
                         .icon("app-window")
                         .toggled(self.running.is_some())
-                        .backdrop(theme.elevated_surface)
+                        .backdrop(theme.surface)
                         .on_click(cx.listener(|this, _, _, cx| this.open_running(cx))),
                     ),
             )
@@ -568,7 +564,7 @@ impl RuleDialog {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let visible = matching(apps, self.filter.read(cx).text());
-        let ring = FocusRing::on(theme, Some(theme.editor));
+        let ring = FocusRing::on(theme, Some(theme.background));
         let mut rows = Vec::with_capacity(visible.len());
         let count = visible.len();
         for (position, index) in visible.into_iter().enumerate() {
@@ -620,21 +616,21 @@ impl RuleDialog {
                         .flex_col()
                         .child(
                             div()
-                                .type_style(text::LABEL_MD)
+                                .type_style(text::BODY)
                                 .text_color(text_color)
                                 .truncate()
                                 .child(app.label.clone()),
                         )
                         .child(
                             div()
-                                .type_style(text::LABEL_SM)
+                                .type_style(text::SECONDARY)
                                 .text_color(theme.text_muted)
                                 .truncate()
                                 .child(detail),
                         ),
                 )
                 .when(chosen, |row| {
-                    row.child(widgets::icon("check", theme.accent).size(token::ICON_SM))
+                    row.child(widgets::icon("check", theme.text).size(token::ICON_SM))
                 });
             let row = if app.accessible {
                 let path = app.path.clone();
@@ -660,7 +656,7 @@ impl RuleDialog {
             .rounded(radius::MD)
             .border_1()
             .border_color(theme.border_variant)
-            .bg(theme.editor)
+            .bg(theme.background)
             .overflow_hidden()
             .child(
                 div()
@@ -693,7 +689,7 @@ impl RuleDialog {
                         list.child(
                             div()
                                 .p(BASE_04)
-                                .type_style(text::LABEL_SM)
+                                .type_style(text::SECONDARY)
                                 .text_color(theme.text_muted)
                                 .child(if self.loading {
                                     strings::RUNNING_LOADING
@@ -722,13 +718,13 @@ impl RuleDialog {
             .when(!self.path.is_empty(), |file| {
                 file.child(
                     div()
-                        .type_style(text::LABEL_SM)
+                        .type_style(text::SECONDARY)
                         .text_color(theme.text)
                         .child(widgets::readable("path", self.path.clone())),
                 )
                 .child(
                     div()
-                        .type_style(text::LABEL_SM)
+                        .type_style(text::SECONDARY)
                         .text_color(theme.text_muted)
                         .child(widgets::readable("same-name", strings::SAME_NAME)),
                 )
@@ -753,7 +749,7 @@ impl RuleDialog {
                             ButtonStyle::Outlined,
                         )
                         .icon("folder-open")
-                        .backdrop(theme.elevated_surface)
+                        .backdrop(theme.surface)
                         .on_click(cx.listener(|this, _, _, cx| this.browse(cx))),
                     ),
                 )
@@ -819,23 +815,23 @@ impl RuleDialog {
             .child(
                 Button::new("cancel", strings::CANCEL, ButtonStyle::Subtle)
                     .keys(strings::ESCAPE_KEYS)
-                    .backdrop(theme.elevated_surface)
+                    .backdrop(theme.surface)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
             )
             .child(
-                Button::new("confirm", primary, ButtonStyle::Tinted)
+                Button::new("confirm", primary, ButtonStyle::Primary)
                     .keys(strings::ENTER_KEYS)
-                    .backdrop(theme.elevated_surface)
+                    .backdrop(theme.surface)
                     .disabled(!self.invalid(cx).is_empty())
                     .on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))),
             )
     }
 }
 
-/// La source choisie est pleine, l'autre seulement bordée.
+/// La source choisie est enfoncée, l'autre seulement bordée.
 fn source_style(chosen: bool) -> ButtonStyle {
     if chosen {
-        ButtonStyle::Filled
+        ButtonStyle::Chosen
     } else {
         ButtonStyle::Outlined
     }
@@ -843,20 +839,20 @@ fn source_style(chosen: bool) -> ButtonStyle {
 
 fn label(text: &'static str, theme: &Theme) -> impl IntoElement {
     div()
-        .type_style(text::LABEL_STRONG)
+        .type_style(text::NAME)
         .text_color(theme.text)
         .child(widgets::readable(text, text))
 }
 
 /// **Introuvable**, dans les couleurs du badge **Suspendu**.
 fn not_found_badge(theme: &Theme) -> impl IntoElement {
-    let colors = widgets::badge_colors(Badge::Suspended, theme);
+    let colors = widgets::badge_colors(Badge::Suspended, None, theme);
     div()
         .px(BASE_06)
         .rounded(radius::SM)
         .bg(colors.background)
         .text_color(colors.text)
-        .type_style(text::LABEL_SM)
+        .type_style(text::SECONDARY)
         .font_weight(FontWeight::MEDIUM)
         .child(strings::NOT_FOUND_BADGE)
 }
@@ -936,10 +932,10 @@ impl Render for RuleDialog {
             )
             .flex()
             .flex_col()
-            .rounded(radius::LG)
+            .rounded(radius::XL)
             .border_1()
             .border_color(theme.border)
-            .bg(theme.elevated_surface)
+            .bg(theme.surface)
             .shadow(theme.shadow_modal())
             .child(self.header(&theme, cx))
             .child(body)

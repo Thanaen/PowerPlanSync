@@ -320,24 +320,22 @@ impl Worker {
         if self.options.demo {
             return Snapshot {
                 now_ms,
-                verified: if self.demo_running {
-                    config
-                        .rules
-                        .first()
-                        .map(|r| {
-                            vec![ProcessInstance {
-                                key: ProcessKey {
-                                    pid: 1,
-                                    creation_time: 1,
-                                    session_id: self.owner.session_id,
-                                },
-                                executable: r.executable.clone(),
-                            }]
-                        })
-                        .unwrap_or_default()
-                } else {
-                    vec![]
-                },
+                // Deux logiciels, pour que le schéma montre aussi l'étape « Ensuite ».
+                verified: config
+                    .rules
+                    .iter()
+                    .filter(|rule| self.demo_running && rule.enabled)
+                    .take(2)
+                    .zip(1..)
+                    .map(|(rule, pid)| ProcessInstance {
+                        key: ProcessKey {
+                            pid,
+                            creation_time: 1,
+                            session_id: self.owner.session_id,
+                        },
+                        executable: rule.executable.clone(),
+                    })
+                    .collect(),
                 uncertain_pids: vec![],
                 complete: true,
                 power_source: PowerSource::Ac,
@@ -1202,6 +1200,7 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::presentation::{BALANCED, HIGH_PERFORMANCE};
 
     #[test]
     fn a_lock_held_or_denied_reads_as_another_session_in_control() {
@@ -1279,21 +1278,21 @@ mod tests {
             .action(UiAction::AddRule {
                 label: "Témoin".into(),
                 path,
-                plan_id: PlanId(2).to_string(),
+                plan_id: HIGH_PERFORMANCE.to_string(),
             })
             .unwrap();
         worker
             .action(UiAction::SetReturnPlan {
-                plan_id: PlanId(1).to_string(),
+                plan_id: BALANCED.to_string(),
             })
             .unwrap();
-        assert_eq!(worker.view().observed_plan, Some(PlanId(1)));
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
         worker.action(UiAction::SetAutomation(true)).unwrap();
         worker.action(UiAction::DemoStart).unwrap();
-        assert_eq!(worker.view().observed_plan, Some(PlanId(2)));
+        assert_eq!(worker.view().observed_plan, Some(HIGH_PERFORMANCE));
         assert!(worker.view().cycle.is_some());
         worker.action(UiAction::Quit).unwrap();
-        assert_eq!(worker.view().observed_plan, Some(PlanId(1)));
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
         assert_eq!(worker.view().status, Status::Exited);
         assert!(
             worker
@@ -1317,7 +1316,7 @@ mod tests {
                 .action(UiAction::AddRule {
                     label: label.into(),
                     path: path.to_string_lossy().into_owned(),
-                    plan_id: PlanId(2).to_string(),
+                    plan_id: HIGH_PERFORMANCE.to_string(),
                 })
                 .unwrap();
         }
@@ -1380,7 +1379,7 @@ mod tests {
             .action(UiAction::AddRule {
                 label: "Premier".into(),
                 path: path.clone(),
-                plan_id: PlanId(2).to_string(),
+                plan_id: HIGH_PERFORMANCE.to_string(),
             })
             .unwrap();
         let saved = worker.view().configuration;
@@ -1389,7 +1388,7 @@ mod tests {
                 .action(UiAction::AddRule {
                     label: "Double".into(),
                     path: path.clone(),
-                    plan_id: PlanId(1).to_string()
+                    plan_id: BALANCED.to_string()
                 })
                 .is_err()
         );
@@ -1399,11 +1398,11 @@ mod tests {
                 rule_id: saved.rules[0].id.0 as i32,
                 label: "Modifié".into(),
                 path,
-                plan_id: PlanId(1).to_string(),
+                plan_id: BALANCED.to_string(),
             })
             .unwrap();
         assert_eq!(worker.view().configuration.rules[0].id, saved.rules[0].id);
-        assert_eq!(worker.view().configuration.rules[0].plan, PlanId(1));
+        assert_eq!(worker.view().configuration.rules[0].plan, BALANCED);
         cleanup(worker);
     }
     #[test]
@@ -1418,7 +1417,7 @@ mod tests {
             .action(UiAction::AddRule {
                 label: "Témoin".into(),
                 path: path.clone(),
-                plan_id: PlanId(2).to_string(),
+                plan_id: HIGH_PERFORMANCE.to_string(),
             })
             .unwrap();
         let saved = worker.view().configuration;
@@ -1430,7 +1429,7 @@ mod tests {
             rule_id: saved.rules[0].id.0 as i32,
             label: "Modifié".into(),
             path,
-            plan_id: PlanId(1).to_string(),
+            plan_id: BALANCED.to_string(),
         };
         assert_eq!(worker.action(update), Err(unsaved.clone()));
         let other = directory.join("Autre.exe");
@@ -1438,7 +1437,7 @@ mod tests {
         let add = UiAction::AddRule {
             label: "Autre".into(),
             path: other.to_string_lossy().into_owned(),
-            plan_id: PlanId(2).to_string(),
+            plan_id: HIGH_PERFORMANCE.to_string(),
         };
         assert_eq!(worker.action(add), Err(unsaved));
         assert_eq!(worker.view().configuration, saved);
@@ -1455,12 +1454,12 @@ mod tests {
                     .unwrap()
                     .to_string_lossy()
                     .into_owned(),
-                plan_id: PlanId(2).to_string(),
+                plan_id: HIGH_PERFORMANCE.to_string(),
             })
             .unwrap();
         worker
             .action(UiAction::SetReturnPlan {
-                plan_id: PlanId(1).to_string(),
+                plan_id: BALANCED.to_string(),
             })
             .unwrap();
         worker.action(UiAction::SetAutomation(true)).unwrap();
@@ -1472,7 +1471,7 @@ mod tests {
         let journal = std::fs::read(&journal_path).unwrap();
         let cycle = worker.view().cycle;
         worker.power_notification(windows::power::PowerNotification::Suspend);
-        assert_eq!(worker.view().observed_plan, Some(PlanId(2)));
+        assert_eq!(worker.view().observed_plan, Some(HIGH_PERFORMANCE));
         assert_eq!(worker.view().cycle, cycle);
         assert_eq!(std::fs::read(journal_path).unwrap(), journal);
         worker.demo_running = false;
@@ -1541,7 +1540,7 @@ mod tests {
         assert!(worker.action(UiAction::ReloadConfiguration).is_err());
         assert!(worker.controller.is_none());
         let repaired = Configuration {
-            return_plan: Some(PlanId(1)),
+            return_plan: Some(BALANCED),
             ..Default::default()
         };
         std::fs::write(&path, serde_json::to_vec(&repaired).unwrap()).unwrap();
@@ -1549,7 +1548,7 @@ mod tests {
         assert!(worker.controller.is_some());
         assert!(!worker.settings_unreadable);
         assert_eq!(worker.view().configuration, repaired);
-        assert_eq!(worker.view().observed_plan, Some(PlanId(1)));
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
         cleanup(worker);
     }
     #[test]
@@ -1561,8 +1560,8 @@ mod tests {
         assert!(worker.acquire().is_err());
         assert!(worker.controller.is_none());
         worker.action(UiAction::WindowOpened).unwrap();
-        assert_eq!(worker.view().observed_plan, Some(PlanId(1)));
-        assert_eq!(worker.view().plans.len(), 2);
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
+        assert_eq!(worker.view().plans.len(), 3);
         assert!(worker.action(UiAction::SetAutomation(true)).is_err());
         assert_eq!(
             std::fs::read_to_string(directory.join("config.json")).unwrap(),
@@ -1612,7 +1611,7 @@ mod tests {
                 id: RuleId(i32::MAX as u64 + 1),
                 label: "Témoin".into(),
                 executable: ExecutablePath(vec![65]),
-                plan: PlanId(1),
+                plan: BALANCED,
                 enabled: true,
                 alternatives: vec![],
             }],
@@ -1665,7 +1664,7 @@ mod tests {
         UiAction::AddGames {
             list,
             games: games.iter().map(|(g, f)| choice(*g, *f)).collect(),
-            plan_id: PlanId(2).to_string(),
+            plan_id: HIGH_PERFORMANCE.to_string(),
         }
     }
 
@@ -1690,7 +1689,7 @@ mod tests {
         assert!(
             rules
                 .iter()
-                .all(|rule| rule.enabled && rule.plan == PlanId(2))
+                .all(|rule| rule.enabled && rule.plan == HIGH_PERFORMANCE)
         );
         assert_eq!(rules[0].alternatives, []);
         assert!(
@@ -1708,7 +1707,7 @@ mod tests {
             rule_id: rules[1].id.0 as i32,
             label: "Phare".into(),
             path,
-            plan_id: PlanId(1).to_string(),
+            plan_id: BALANCED.to_string(),
         };
         worker
             .action(update(rules[1].executable.display()))
@@ -1736,7 +1735,7 @@ mod tests {
                     file: game_list::GameFile::Other(r"C:\Absent\jeu.exe".into()),
                 },
             ],
-            plan_id: PlanId(2).to_string(),
+            plan_id: HIGH_PERFORMANCE.to_string(),
         };
         for refused in [
             add_games(1, &[]),
@@ -1814,16 +1813,21 @@ mod tests {
             id: RuleId(id),
             label: format!("Jeu {id}"),
             executable: stored(path),
-            plan: PlanId(plan),
+            plan,
             enabled: true,
             alternatives: alternatives.iter().map(|path| stored(path)).collect(),
         };
         let configuration = Configuration {
             rules: vec![
-                rule(1, r"C:\Jeu\a.exe", 2, &[r"C:\Jeu\b.exe", r"C:\Jeu\c.exe"]),
-                rule(2, r"C:\Autre\x.exe", 2, &[]),
+                rule(
+                    1,
+                    r"C:\Jeu\a.exe",
+                    HIGH_PERFORMANCE,
+                    &[r"C:\Jeu\b.exe", r"C:\Jeu\c.exe"],
+                ),
+                rule(2, r"C:\Autre\x.exe", HIGH_PERFORMANCE, &[]),
             ],
-            return_plan: Some(PlanId(1)),
+            return_plan: Some(BALANCED),
             automation_enabled: true,
             ..Default::default()
         };
@@ -1887,7 +1891,7 @@ mod tests {
         ] {
             observed(&mut worker, seconds, &open, &unreadable);
             let view = worker.view();
-            assert_eq!(view.observed_plan, Some(PlanId(1)));
+            assert_eq!(view.observed_plan, Some(BALANCED));
             assert_eq!((view.status, view.cycle), (Status::Idle, None));
             assert!(view.open_rules.is_empty());
         }
@@ -1897,7 +1901,7 @@ mod tests {
         assert!(shown.plan_unchanged);
 
         observed(&mut worker, 201, &[r"C:\Autre\x.exe"], &[]);
-        assert_eq!(worker.view().observed_plan, Some(PlanId(2)));
+        assert_eq!(worker.view().observed_plan, Some(HIGH_PERFORMANCE));
         assert!(!worker.other_files.display().unwrap().plan_unchanged);
         // Un autre fichier illisible ne met pas en doute le logiciel qui décide.
         for seconds in 202..=230 {
@@ -1966,7 +1970,7 @@ mod tests {
         let replaced = (stored(r"C:\Jeu\c.exe"), vec![stored(r"C:\Jeu\a.exe")]);
         assert_eq!(files(&worker), replaced);
         observed(&mut worker, 220, &[r"C:\Jeu\c.exe"], &[]);
-        assert_eq!(worker.view().observed_plan, Some(PlanId(2)));
+        assert_eq!(worker.view().observed_plan, Some(HIGH_PERFORMANCE));
         cleanup(worker);
     }
 
@@ -2004,7 +2008,7 @@ mod tests {
                 id: RuleId(1),
                 label: "Témoin".into(),
                 executable: stored(followed.to_str().unwrap()),
-                plan: PlanId(2),
+                plan: HIGH_PERFORMANCE,
                 enabled: true,
                 alternatives: vec![stored(other.to_str().unwrap())],
             }],

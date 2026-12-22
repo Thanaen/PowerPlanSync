@@ -1,4 +1,4 @@
-//! Les composants de GPUI Kit que dessinent les pages : boutons, interrupteur, badge, liste
+//! Les composants que dessinent les pages : boutons, interrupteur, pastille de plan, badge, liste
 //! déroulante de plans, message intégré, touches et anneau de focus. Repris de Bientôt
 //! (`widgets.rs`, `week_view.rs`, `settings_view.rs`, `flyout.rs`, licence MIT) avec les écarts
 //! de `specs/001-app-power-profiles/design/README.md`. Chaque composant porte un rôle, un nom et
@@ -17,8 +17,11 @@ use gpui::{
 use crate::interface::motion;
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
-use crate::interface::theme::{Theme, TypeStyled as _, radius, rem, size as token, text};
-use crate::presentation::Badge;
+use crate::interface::theme::{
+    CONDENSED_FONT_FAMILY, Theme, TypeStyled as _, radius, rem, size as token, text,
+};
+use crate::interface::window::is_narrow;
+use crate::presentation::{Badge, PlanDisplay, PlanMark};
 
 type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 type OnToggle = Box<dyn Fn(bool, &mut Window, &mut App) + 'static>;
@@ -43,8 +46,8 @@ pub fn icon(name: &str, color: Hsla) -> Svg {
 }
 
 /// Anneau de focus de 2 px (écart) en `border_focused`, séparé du contrôle par 1 px du fond
-/// sur lequel il est posé (`surface` par défaut, sinon `backdrop`), comme dans les maquettes. La bordure garde sa couleur : l'anneau reste visible
-/// autour d'un champ invalide, d'un contrôle rempli d'`accent` et en contraste élevé.
+/// sur lequel il est posé (`surface` par défaut, sinon `backdrop`). La bordure garde sa couleur :
+/// l'anneau reste visible autour d'un champ invalide et en contraste élevé.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FocusRing {
     pub color: Hsla,
@@ -56,19 +59,11 @@ impl FocusRing {
         Self::on(theme, None)
     }
 
-    /// L'anneau d'un contrôle posé sur `backdrop` : `editor`, un message teinté… Un fond
-    /// translucide, comme les teintes de message du thème sombre, est d'abord composé sur
-    /// `editor`, où se posent les messages : sinon l'anneau transparaîtrait dans l'espace.
-    /// Pour un message posé ailleurs, passez sa couleur déjà composée.
+    /// L'anneau d'un contrôle posé sur `backdrop` : la page, la barre de titre, un message…
     pub fn on(theme: &Theme, backdrop: Option<Hsla>) -> Self {
-        let gap = match backdrop {
-            Some(tint) if tint.a < 1. => theme.editor.blend(tint),
-            Some(color) => color,
-            None => theme.surface,
-        };
         Self {
             color: theme.border_focused,
-            gap,
+            gap: backdrop.unwrap_or(theme.surface),
         }
     }
 
@@ -115,27 +110,27 @@ impl Render for Tooltip {
             .whitespace_nowrap()
             .px(BASE_08)
             .py(BASE_04)
-            .rounded(radius::LG)
+            .rounded(radius::MD)
             .border_1()
             .border_color(theme.border)
-            .bg(theme.elevated_surface)
+            .bg(theme.surface)
             .shadow(theme.shadow_elevated())
-            .type_style(text::LABEL_SM)
+            .type_style(text::SECONDARY)
             .text_color(theme.text)
             .child(self.0.clone())
     }
 }
 
-/// Les styles de bouton de GPUI Kit employés par les maquettes.
+/// Les styles de bouton.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonStyle {
-    /// Fond `element-active` : **Parcourir…**.
-    Filled,
-    /// L'action principale d'une surface, teintée d'accent : **Ajouter un logiciel**.
-    Tinted,
-    /// Bordé : **Confirmer**, **Ouvrir le dossier**.
+    /// L'action principale d'une surface, une seule à la fois : **Ajouter un logiciel**.
+    Primary,
+    /// **Mettre en pause**, **Ouvrir le dossier**.
     Outlined,
-    /// Sans fond ni bordure au repos : **Mettre en pause**, **Annuler**, boutons d'icône.
+    /// Le choix enfoncé d'un groupe de boutons à bascule.
+    Chosen,
+    /// Sans fond ni bordure au repos : boutons d'icône, **Quitter**.
     Subtle,
 }
 
@@ -154,10 +149,10 @@ pub struct ButtonColors {
 pub fn button_colors(style: ButtonStyle, disabled: bool, theme: &Theme) -> ButtonColors {
     let clear = transparent_black();
     if disabled {
-        // Écart : un Tinted désactivé garde sa bordure `border`, comme un bouton bordé.
-        let border = match style {
-            ButtonStyle::Tinted | ButtonStyle::Outlined => theme.border,
-            ButtonStyle::Filled | ButtonStyle::Subtle => clear,
+        let border = if style == ButtonStyle::Subtle {
+            clear
+        } else {
+            theme.border
         };
         return ButtonColors {
             background: clear,
@@ -169,32 +164,38 @@ pub fn button_colors(style: ButtonStyle, disabled: bool, theme: &Theme) -> Butto
             pressed_background: clear,
         };
     }
+    // En contraste élevé, Highlight n'est garanti que sous HighlightText : l'appui reste plat.
+    let pressed = if theme.high_contrast {
+        theme.element_hover
+    } else {
+        theme.element_active
+    };
     match style {
-        ButtonStyle::Filled => ButtonColors {
+        ButtonStyle::Primary => ButtonColors {
+            background: theme.primary,
+            border: theme.primary,
+            text: theme.on_control,
+            icon: theme.on_control,
+            hover_background: theme.primary_hover,
+            hover_border: theme.primary_hover,
+            pressed_background: theme.primary_hover,
+        },
+        ButtonStyle::Outlined => ButtonColors {
+            background: theme.surface,
+            border: theme.border,
+            text: theme.text,
+            icon: theme.text,
+            hover_background: theme.element_hover,
+            hover_border: theme.border,
+            pressed_background: pressed,
+        },
+        ButtonStyle::Chosen => ButtonColors {
             background: theme.element_active,
-            border: clear,
+            border: theme.control,
             text: theme.text_on_active,
             icon: theme.text_on_active,
             hover_background: theme.element_active,
-            hover_border: theme.border_on_tint,
-            pressed_background: theme.element_active,
-        },
-        ButtonStyle::Tinted => ButtonColors {
-            background: theme.accent_background,
-            border: theme.accent_border,
-            text: theme.tinted_text,
-            icon: theme.tinted_text,
-            hover_background: theme.accent_background,
-            hover_border: theme.accent,
-            pressed_background: theme.accent_background,
-        },
-        ButtonStyle::Outlined => ButtonColors {
-            background: clear,
-            border: theme.border,
-            text: theme.text,
-            icon: theme.text_muted,
-            hover_background: theme.element_hover,
-            hover_border: theme.border,
+            hover_border: theme.control,
             pressed_background: theme.element_active,
         },
         ButtonStyle::Subtle => ButtonColors {
@@ -205,7 +206,7 @@ pub fn button_colors(style: ButtonStyle, disabled: bool, theme: &Theme) -> Butto
             icon: theme.text,
             hover_background: theme.element_hover,
             hover_border: clear,
-            pressed_background: theme.element_active,
+            pressed_background: pressed,
         },
     }
 }
@@ -219,7 +220,9 @@ pub struct Button {
     style: ButtonStyle,
     icon: Option<&'static str>,
     icon_only: bool,
+    wide: bool,
     keys: Vec<SharedString>,
+    quiet_keys: bool,
     toggled: Option<bool>,
     backdrop: Option<Hsla>,
     disabled: bool,
@@ -239,7 +242,9 @@ impl Button {
             style,
             icon: None,
             icon_only: false,
+            wide: false,
             keys: Vec::new(),
+            quiet_keys: false,
             toggled: None,
             backdrop: None,
             disabled: false,
@@ -266,9 +271,21 @@ impl Button {
         self
     }
 
+    /// Toute la largeur de sa carte, libellé centré.
+    pub fn wide(mut self) -> Self {
+        self.wide = true;
+        self
+    }
+
     /// Le raccourci affiché après le libellé, une touche par élément.
     pub fn keys<S: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = S>) -> Self {
         self.keys = keys.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Le raccourci est annoncé, mais pas affiché.
+    pub fn quiet_keys(mut self) -> Self {
+        self.quiet_keys = true;
         self
     }
 
@@ -306,7 +323,7 @@ impl Button {
 
 const KEY_CAPS_MIN_WIDTH: Rems = rem(400.);
 
-fn shows_key_caps(window: &Window) -> bool {
+pub fn shows_key_caps(window: &Window) -> bool {
     window.viewport_size().width >= KEY_CAPS_MIN_WIDTH.to_pixels(window.rem_size())
 }
 
@@ -314,8 +331,12 @@ impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::of(window, cx);
         let mut colors = button_colors(self.style, self.disabled, &theme);
-        if self.icon_only && !self.disabled {
-            colors.icon = theme.text_muted;
+        if self.icon_only {
+            colors.icon = match self.disabled {
+                false => theme.text_muted,
+                true if theme.high_contrast => theme.text_placeholder,
+                true => theme.untaken,
+            };
         }
         let ring = FocusRing::on(&theme, self.backdrop);
         let shortcut = (!self.keys.is_empty()).then(|| {
@@ -325,6 +346,7 @@ impl RenderOnce for Button {
                 .collect::<Vec<_>>()
                 .join("+")
         });
+        let shows_caps = !self.keys.is_empty() && !self.quiet_keys && shows_key_caps(window);
         let id = self.id;
         let base = div()
             .debug_selector(|| id.to_string())
@@ -335,34 +357,32 @@ impl RenderOnce for Button {
             .when_some(self.toggled, |button, on| {
                 button.aria_toggled(if on { Toggled::True } else { Toggled::False })
             })
-            .h(token::BUTTON_MEDIUM)
             .when(self.icon_only, |button| {
-                button.w(token::BUTTON_MEDIUM).justify_center()
+                button.size(token::ICON_BUTTON).justify_center()
             })
-            .when(!self.icon_only, |button| button.px(BASE_08))
+            .when(!self.icon_only, |button| {
+                button.h(token::BUTTON).px(px(13.))
+            })
+            .when(self.wide, |button| button.w_full().justify_center())
             .flex()
             .flex_none()
             .items_center()
-            .gap(BASE_04)
-            .rounded(radius::SM)
+            .gap(BASE_08)
+            .rounded(radius::MD)
             .border_1()
+            .when(self.disabled && !self.icon_only, |button| {
+                button.border_dashed()
+            })
             .border_color(colors.border)
             .bg(colors.background)
             .whitespace_nowrap()
-            .type_style(text::LABEL_MD)
+            .type_style(text::CONTROL)
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(colors.text)
-            .when(self.style == ButtonStyle::Tinted, |button| {
-                button.font_weight(FontWeight::MEDIUM)
-            })
             .children(self.icon.map(|name| icon(name, colors.icon)))
             .when(!self.icon_only, |button| button.child(self.label))
-            .when(!self.keys.is_empty() && shows_key_caps(window), |button| {
-                let key_color = if self.disabled {
-                    theme.text_placeholder
-                } else {
-                    theme.text_muted
-                };
-                button.child(tinted_keys(self.keys, key_color, &theme))
+            .when(shows_caps, |button| {
+                button.child(tinted_keys(self.keys, colors.text, &theme))
             });
         // Avec un focus tenu, GPUI ignore l'index posé sur l'élément : il va sur le focus.
         let base = match self.focus {
@@ -387,9 +407,10 @@ impl RenderOnce for Button {
     }
 }
 
-pub const SWITCH_WIDTH: Pixels = px(28.);
-pub const SWITCH_HEIGHT: Pixels = px(16.);
-const KNOB: Pixels = px(10.);
+pub const SWITCH_WIDTH: Pixels = px(38.);
+pub const SWITCH_HEIGHT: Pixels = px(20.);
+const KNOB: Pixels = px(12.);
+const SWITCH_BORDER: Pixels = px(2.);
 const KNOB_INSET: Pixels = px(2.);
 
 #[derive(Default)]
@@ -445,29 +466,24 @@ pub struct SwitchColors {
 pub fn switch_colors(on: bool, enabled: bool, theme: &Theme) -> SwitchColors {
     match (enabled, on) {
         (true, true) => SwitchColors {
-            track: theme.accent,
-            border: theme.accent,
-            knob: theme.switch_knob_on,
+            track: theme.control,
+            border: theme.control,
+            knob: theme.on_control,
         },
         (true, false) => SwitchColors {
-            track: theme.switch_track_off,
+            track: theme.surface,
+            border: theme.border,
+            knob: theme.border,
+        },
+        (false, _) => SwitchColors {
+            track: theme.surface,
             border: theme.text_placeholder,
-            knob: theme.switch_knob_off,
-        },
-        (false, true) => SwitchColors {
-            track: theme.element_active,
-            border: theme.border,
-            knob: theme.text_placeholder,
-        },
-        (false, false) => SwitchColors {
-            track: theme.element,
-            border: theme.border,
             knob: theme.text_placeholder,
         },
     }
 }
 
-/// Interrupteur de 28 × 16 px, annoncé avec son état.
+/// Interrupteur de 38 × 20 px, annoncé avec son état.
 #[derive(IntoElement)]
 pub struct Switch {
     id: ElementId,
@@ -516,7 +532,7 @@ impl RenderOnce for Switch {
         let on = self.on;
         let slide = window.use_keyed_state(self.id.clone(), cx, |_, _| KnobSlide::default());
         let position = slide.update(cx, |slide, cx| slide.position(on, window, cx));
-        let travel = SWITCH_WIDTH - KNOB - (KNOB_INSET + px(1.)) * 2.;
+        let travel = SWITCH_WIDTH - KNOB - (KNOB_INSET + SWITCH_BORDER) * 2.;
         let selector = self.id.to_string();
         let knob = format!("{selector}-knob");
         let control = div()
@@ -532,7 +548,7 @@ impl RenderOnce for Switch {
             .flex()
             .items_center()
             .rounded_full()
-            .border_1()
+            .border_2()
             .border_color(colors.border)
             .bg(colors.track)
             .child(
@@ -562,9 +578,45 @@ impl RenderOnce for Switch {
     }
 }
 
-pub const BADGE_HEIGHT: Rems = rem(18.);
+/// La pastille d'un plan : un carré arrondi à sa couleur, avec son initiale. Son nom est toujours
+/// écrit à côté, donc elle n'est pas lue. `mark` manque quand le plan a disparu de Windows ;
+/// `active` est faux pour un logiciel non suivi.
+pub fn plan_pill(
+    mark: Option<&PlanMark>,
+    active: bool,
+    size: Rems,
+    theme: &Theme,
+) -> impl IntoElement + use<> {
+    let initials = mark.map_or("?", |mark| mark.initials.as_str());
+    let scale = if initials.chars().count() > 1 {
+        0.5
+    } else {
+        0.66
+    };
+    let filled = mark.filter(|_| active).map(|mark| theme.plan(mark.tint));
+    let corner = Rems(size.0 * 0.25);
+    div()
+        .size(size)
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(corner)
+        .font_family(CONDENSED_FONT_FAMILY)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(Rems(size.0 * scale))
+        .line_height(size)
+        .map(|pill| match filled {
+            Some(color) => pill.bg(color).text_color(theme.on_plan),
+            None => pill
+                .border(px(1.5))
+                .border_color(theme.border)
+                .text_color(theme.text_muted),
+        })
+        .child(initials.to_owned())
+}
 
-/// Couleurs d'un badge : fond teinté et bord de 1 px de la même teinte.
+/// Couleurs d'un badge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BadgeColors {
     pub background: Hsla,
@@ -572,54 +624,53 @@ pub struct BadgeColors {
     pub border: Hsla,
 }
 
-pub fn badge_colors(badge: Badge, theme: &Theme) -> BadgeColors {
-    let (background, text, border) = match badge {
-        Badge::Applied => (
-            theme.accent_background,
-            theme.badge_accent_text,
-            theme.accent_border,
-        ),
-        Badge::Open => (theme.element_active, theme.text_on_active, theme.border),
-        Badge::Suspended => (
-            theme.warning_background,
-            theme.warning,
-            theme.warning_border,
-        ),
-        Badge::Refused => (
-            theme.error_background,
-            theme.badge_error_text,
-            theme.error_border,
-        ),
+/// `mark` : le plan du logiciel, dont le badge **Appliqué** prend la couleur.
+pub fn badge_colors(badge: Badge, mark: Option<&PlanMark>, theme: &Theme) -> BadgeColors {
+    let (background, text, border) = match (badge, mark) {
+        (Badge::Applied, Some(mark)) => {
+            let plan = theme.plan(mark.tint);
+            (plan, theme.on_plan, plan)
+        }
+        (Badge::Applied | Badge::Open, _) => (theme.surface, theme.text, theme.border),
+        (Badge::Suspended, _) => (theme.warning_background, theme.warning, theme.warning),
+        (Badge::Refused, _) => (theme.error_background, theme.error, theme.error),
     };
     BadgeColors {
         background,
         text,
-        // En contraste élevé, le fond se confond avec la surface : le bord dessine le badge.
-        border: if theme.high_contrast {
-            theme.border
-        } else {
-            border
-        },
+        border,
     }
 }
 
 /// L'état d'une ligne de logiciel. Il est lu avec le nom de la ligne : pas de rôle à lui.
-pub fn badge(badge: Badge, theme: &Theme) -> impl IntoElement {
-    let colors = badge_colors(badge, theme);
+pub fn badge(badge: Badge, mark: Option<&PlanMark>, theme: &Theme) -> impl IntoElement {
+    let colors = badge_colors(badge, mark, theme);
+    let glyph = match badge {
+        Badge::Applied => Some("check"),
+        Badge::Refused => Some("circle-x"),
+        Badge::Open | Badge::Suspended => None,
+    };
+    cap(colors.border)
+        .h(token::BADGE)
+        .px(BASE_06)
+        .gap(BASE_04)
+        .bg(colors.background)
+        .text_color(colors.text)
+        .children(glyph.map(|name| icon(name, colors.text).size(token::ICON_XS)))
+        .child(strings::badge(badge))
+}
+
+/// Un cadre de texte étroit : badge ou touche.
+pub fn cap(border: Hsla) -> gpui::Div {
     div()
         .flex_none()
-        .h(BADGE_HEIGHT)
-        .px(BASE_06)
         .flex()
         .items_center()
+        .justify_center()
         .rounded(radius::SM)
         .border_1()
-        .border_color(colors.border)
-        .bg(colors.background)
-        .type_style(text::LABEL_SM)
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(colors.text)
-        .child(strings::badge(badge))
+        .border_color(border)
+        .type_style(text::CAP)
 }
 
 /// Les touches d'un raccourci, en capuchons.
@@ -634,24 +685,29 @@ pub fn keys<S: Into<SharedString>>(
     )
 }
 
-fn tinted_keys(caps: Vec<SharedString>, color: Hsla, theme: &Theme) -> impl IntoElement {
+/// Les touches d'un bouton, dans la couleur de son texte.
+pub fn tinted_keys(caps: Vec<SharedString>, color: Hsla, theme: &Theme) -> impl IntoElement {
+    let border = if theme.high_contrast {
+        color
+    } else {
+        color.opacity(0.6)
+    };
     div()
         .flex()
         .flex_none()
-        .gap(BASE_02)
-        .children(caps.into_iter().map(|cap| {
-            div()
+        .gap(px(3.))
+        .children(caps.into_iter().map(|key| {
+            cap(border)
+                .h(token::KEY_CAP)
                 .min_w(token::KEY_CAP)
-                .px(BASE_04)
-                .rounded(radius::XS)
-                .border_1()
-                .border_color(theme.border_variant)
-                .bg(theme.element)
-                .type_style(text::LABEL_SM)
+                .px(px(4.))
                 .text_color(color)
-                .flex()
-                .justify_center()
-                .child(cap)
+                // Barlow n'a pas ces flèches.
+                .map(|cap| match key.as_ref() {
+                    "↑" => cap.child(icon("chevron-up", color).size(token::ICON_XS)),
+                    "↓" => cap.child(icon("chevron-down", color).size(token::ICON_XS)),
+                    _ => cap.child(key),
+                })
         }))
 }
 
@@ -673,24 +729,18 @@ pub struct MessageColors {
 }
 
 pub fn message_colors(kind: MessageKind, theme: &Theme) -> MessageColors {
-    let (background, border, icon) = match kind {
-        MessageKind::Info => (theme.accent_background, theme.accent_border, theme.accent),
-        MessageKind::Success => (
-            theme.success_background,
-            theme.success_border,
-            theme.success,
-        ),
-        MessageKind::Warning => (
-            theme.warning_background,
-            theme.warning_border,
-            theme.warning,
-        ),
-        MessageKind::Error => (theme.error_background, theme.error_border, theme.error),
+    let (background, border) = match kind {
+        MessageKind::Info | MessageKind::Success => (theme.surface, theme.border),
+        MessageKind::Warning => (theme.warning_background, theme.warning),
+        MessageKind::Error => (theme.error_background, theme.error),
     };
     MessageColors {
         background,
         border,
-        icon,
+        icon: match kind {
+            MessageKind::Info | MessageKind::Success => theme.text,
+            MessageKind::Warning | MessageKind::Error => border,
+        },
         text: theme.text,
     }
 }
@@ -705,8 +755,8 @@ fn message_icon(kind: MessageKind) -> &'static str {
 }
 
 /// Un message dans la page, annoncé sans déplacer le focus : `Alert` pour une erreur,
-/// `Status` sinon. Un titre en gras peut précéder le texte ; les actions se rangent dessous,
-/// suivies d'une précision discrète.
+/// `Status` sinon. Un titre en gras peut précéder le texte. Une ou deux actions se rangent à droite,
+/// la première au bout ; plus nombreuses ou en fenêtre étroite, elles passent dessous.
 #[derive(IntoElement)]
 pub struct Message {
     id: ElementId,
@@ -716,7 +766,6 @@ pub struct Message {
     actions: Vec<AnyElement>,
     note: Option<SharedString>,
     close: Option<AnyElement>,
-    inline: bool,
     icon: Option<&'static str>,
     quiet: bool,
 }
@@ -731,7 +780,6 @@ impl Message {
             actions: Vec::new(),
             note: None,
             close: None,
-            inline: false,
             icon: None,
             quiet: false,
         }
@@ -748,13 +796,6 @@ impl Message {
     /// de sa teinte.
     pub fn icon(mut self, icon: &'static str) -> Self {
         self.icon = Some(icon);
-        self
-    }
-
-    /// Une seule ligne : les actions passent à droite du texte, comme **Annuler** après un
-    /// retrait.
-    pub fn inline(mut self) -> Self {
-        self.inline = true;
         self
     }
 
@@ -791,7 +832,6 @@ impl RenderOnce for Message {
             Some(title) => SharedString::from(format!("{title}. {}", self.text)),
             None => self.text.clone(),
         };
-        let inline = self.inline;
         // GPUI n'a pas de setter `aria-live` : sans région active, le Narrateur ne lit pas un
         // message qui paraît hors du focus. La région est un nœud caché qui porte le texte seul :
         // posée sur le message, elle passerait à ses boutons, annoncés à leur tour.
@@ -800,11 +840,13 @@ impl RenderOnce for Message {
         } else {
             Live::Polite
         };
-        let (below, beside) = if inline {
-            (Vec::new(), self.actions)
-        } else {
-            (self.actions, Vec::new())
-        };
+        let (mut below, mut beside) = (self.actions, Vec::new());
+        if below.len() <= 2 && !is_narrow(window) {
+            std::mem::swap(&mut below, &mut beside);
+            beside.reverse();
+        }
+        // Seul le texte d'une ligne se centre sur ses boutons.
+        let one_line = self.title.is_none() && self.note.is_none() && !beside.is_empty();
         div()
             .id(self.id)
             .role(if self.kind == MessageKind::Error {
@@ -832,20 +874,20 @@ impl RenderOnce for Message {
             })
             .relative()
             .flex()
-            .when(inline, |message| message.items_center())
-            .when(!inline, |message| message.items_start())
-            .gap(BASE_08)
-            .py(BASE_08)
-            .px(BASE_12)
-            .rounded(radius::MD)
+            .when(one_line, |message| message.items_center())
+            .when(!one_line, |message| message.items_start())
+            .gap(BASE_12)
+            .py(BASE_12)
+            .px(BASE_16)
+            .rounded(radius::LG)
             .border_1()
             .border_color(colors.border)
             .bg(colors.background)
-            .type_style(text::LABEL_MD)
+            .type_style(text::BODY)
             .text_color(colors.text)
             .child(
                 div()
-                    .h(text::LABEL_MD.line_height)
+                    .h(text::BODY.line_height)
                     .flex()
                     .items_center()
                     .child(icon(
@@ -862,7 +904,7 @@ impl RenderOnce for Message {
                     .gap(BASE_02)
                     .children(
                         self.title
-                            .map(|title| div().font_weight(FontWeight::SEMIBOLD).child(title)),
+                            .map(|title| div().type_style(text::STRONG).child(title)),
                     )
                     .child(self.text)
                     .when(!below.is_empty(), |content| {
@@ -879,24 +921,31 @@ impl RenderOnce for Message {
                         content.child(
                             div()
                                 .mt(BASE_04)
-                                .type_style(text::LABEL_SM)
+                                .type_style(text::SECONDARY)
                                 .text_color(note_color)
                                 .child(note),
                         )
                     }),
             )
             .when(!beside.is_empty(), |message| {
-                message.child(div().flex_none().flex().gap(BASE_08).children(beside))
+                message.child(
+                    div()
+                        .flex_none()
+                        .self_center()
+                        .flex()
+                        .gap(BASE_08)
+                        .children(beside),
+                )
             })
             // Le bouton déborde sur sa marge à droite ; sur plusieurs lignes, il se centre aussi
             // sur la première sans la grandir.
             .when_some(self.close, |message, close| {
-                let overhang = Rems((token::BUTTON_MEDIUM.0 - text::LABEL_MD.line_height.0) / 2.);
+                let overhang = Rems((token::ICON_BUTTON.0 - text::BODY.line_height.0) / 2.);
                 message.child(
                     div()
                         .flex_none()
                         .mr(px(-8.))
-                        .when(!inline, |close| close.my(-overhang))
+                        .when(!one_line, |close| close.my(-overhang))
                         .child(close),
                 )
             })
@@ -917,7 +966,7 @@ pub fn field_error(
         .flex()
         .items_center()
         .gap(BASE_06)
-        .type_style(text::LABEL_SM)
+        .type_style(text::SECONDARY)
         .text_color(theme.error)
         .child(icon("circle-x", theme.error).size(token::ICON_SM))
         .child(text)
@@ -933,6 +982,9 @@ actions!(
         SelectDismiss
     ]
 );
+
+/// La pastille d'une ligne : liste des plans et logiciels associés.
+pub const ROW_PILL: Rems = rem(22.);
 
 const SELECT_CONTEXT: &str = "Select";
 
@@ -1030,10 +1082,20 @@ impl Choice {
     }
 }
 
-/// Une option : le libellé affiché et lu.
+/// Un plan de la liste : son nom, affiché et lu, et sa pastille. Elle manque pour un plan disparu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectOption {
     pub label: SharedString,
+    pub mark: Option<PlanMark>,
+}
+
+impl SelectOption {
+    pub fn plan(plan: &PlanDisplay) -> Self {
+        Self {
+            label: strings::plan_label(&plan.name).into(),
+            mark: Some(plan.mark.clone()),
+        }
+    }
 }
 
 /// L'index de l'option choisie par l'utilisateur.
@@ -1165,8 +1227,12 @@ impl Render for Select {
         let border = if self.error.is_some() {
             theme.error
         } else {
-            theme.border_variant
+            theme.border
         };
+        let mark = self
+            .choice
+            .selected()
+            .and_then(|index| self.options.get(index)?.mark.clone());
         let button = div()
             .id("select")
             .role(Role::ComboBox)
@@ -1179,16 +1245,18 @@ impl Render for Select {
             .aria_expanded(self.choice.is_open())
             .w(self.width)
             .max_w_full()
-            .h(token::BUTTON_MEDIUM)
-            .px(BASE_08)
+            .h(token::FIELD)
+            .pl(px(9.))
+            .pr(BASE_12)
             .flex()
             .items_center()
             .justify_between()
-            .gap(BASE_08)
-            .rounded(radius::SM)
+            .gap(px(9.))
+            .rounded(radius::MD)
             .border_1()
             .border_color(border)
-            .type_style(text::LABEL_MD)
+            .type_style(text::CONTROL)
+            .children(mark.map(|mark| plan_pill(Some(&mark), !self.disabled, ROW_PILL, &theme)))
             .child(
                 div()
                     .flex_1()
@@ -1202,18 +1270,18 @@ impl Render for Select {
                     })
                     .child(value.unwrap_or_else(|| strings::SELECT_PLACEHOLDER.into())),
             )
-            .child(icon("chevron-down", theme.text_muted).size(token::ICON_SM));
+            .child(icon("chevron-down", theme.text));
         if self.disabled {
             return div().flex_none().child(
                 button
-                    .bg(theme.element)
+                    .bg(theme.surface)
                     .a11y_synthetic_children(|children| children.parent_node().set_disabled()),
             );
         }
         let button = button
             .key_context(SELECT_CONTEXT)
             .track_focus(&self.focus_handle)
-            .bg(theme.element)
+            .bg(theme.surface)
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .focus_visible(move |style| ring.apply(style))
@@ -1294,11 +1362,11 @@ impl Render for Select {
                     .aria_label(option.label.clone())
                     .aria_selected(chosen)
                     .aria_position_in_set(index)
-                    .h(token::BUTTON_MEDIUM)
-                    .px(BASE_08)
+                    .h(token::BUTTON)
+                    .px(BASE_04)
                     .flex()
                     .items_center()
-                    .gap(BASE_08)
+                    .gap(px(9.))
                     .rounded(radius::SM)
                     .cursor_pointer()
                     .when(index == highlighted, |option| {
@@ -1307,14 +1375,21 @@ impl Render for Select {
                     .when(index != highlighted, |option| {
                         option.hover(move |style| style.bg(hover))
                     })
-                    .child(div().flex_1().child(option.label.clone()))
+                    .child(plan_pill(option.mark.as_ref(), true, ROW_PILL, &theme))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(option.label.clone()),
+                    )
                     .when(chosen, |option| {
                         let check = if index == highlighted {
                             highlight_text
                         } else {
-                            theme.accent
+                            theme.text
                         };
-                        option.child(icon("check", check).size(token::ICON_SM))
+                        option.child(icon("check", check).size(token::ICON_SM).mr(BASE_04))
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.update(|choice| choice.choose(index), cx)
@@ -1338,9 +1413,9 @@ impl Render for Select {
                         .rounded(radius::MD)
                         .border_1()
                         .border_color(theme.border)
-                        .bg(theme.elevated_surface)
+                        .bg(theme.surface)
                         .shadow(theme.shadow_elevated())
-                        .type_style(text::LABEL_MD)
+                        .type_style(text::CONTROL)
                         .text_color(theme.text)
                         .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
                             this.dismissed_at =
@@ -1360,6 +1435,7 @@ impl Render for Select {
 mod tests {
     use super::*;
     use crate::interface::theme::SystemColors;
+    use crate::presentation::PlanTint;
 
     const CONTRAST: SystemColors = SystemColors {
         window: 0x000000,
@@ -1373,13 +1449,20 @@ mod tests {
         [Theme::light(), Theme::dark(), Theme::contrast(CONTRAST)]
     }
 
+    fn mark(tint: PlanTint) -> PlanMark {
+        PlanMark {
+            tint,
+            initials: "H".into(),
+        }
+    }
+
     #[test]
     fn disabled_buttons_keep_their_name_in_placeholder_text() {
         for theme in themes() {
             for style in [
-                ButtonStyle::Filled,
-                ButtonStyle::Tinted,
+                ButtonStyle::Primary,
                 ButtonStyle::Outlined,
+                ButtonStyle::Chosen,
                 ButtonStyle::Subtle,
             ] {
                 let colors = button_colors(style, true, &theme);
@@ -1388,68 +1471,52 @@ mod tests {
                 assert_eq!(colors.hover_background, colors.background, "{style:?}");
             }
             assert_eq!(
-                button_colors(ButtonStyle::Tinted, true, &theme).border,
+                button_colors(ButtonStyle::Primary, true, &theme).border,
                 theme.border
             );
         }
     }
 
     #[test]
-    fn mockup_buttons_use_their_tokens() {
-        let dark = Theme::dark();
-        let filled = button_colors(ButtonStyle::Filled, false, &dark);
-        assert_eq!(filled.background, dark.element_active);
-        let tinted = button_colors(ButtonStyle::Tinted, false, &dark);
-        assert_eq!(
-            (tinted.background, tinted.border, tinted.text),
-            (dark.accent_background, dark.accent_border, dark.tinted_text)
-        );
-        let light = Theme::light();
-        assert_eq!(
-            button_colors(ButtonStyle::Tinted, false, &light).text,
-            light.accent_on_active
-        );
-    }
-
-    #[test]
     fn high_contrast_controls_pair_only_guaranteed_colors() {
         let t = Theme::contrast(CONTRAST);
-        // Tinted, Outlined et Subtle posent du texte système sur le fond de la fenêtre.
+        let guaranteed = [
+            (t.text, t.surface),
+            (t.text, transparent_black()),
+            (t.on_control, t.control),
+            (t.surface, t.text),
+        ];
         for style in [
-            ButtonStyle::Tinted,
+            ButtonStyle::Primary,
             ButtonStyle::Outlined,
+            ButtonStyle::Chosen,
             ButtonStyle::Subtle,
         ] {
             let colors = button_colors(style, false, &t);
-            assert!(
-                [transparent_black(), t.surface].contains(&colors.background),
-                "{style:?}"
-            );
-            assert!([t.text, t.tinted_text].contains(&colors.text), "{style:?}");
+            for background in [
+                colors.background,
+                colors.hover_background,
+                colors.pressed_background,
+            ] {
+                assert!(guaranteed.contains(&(colors.text, background)), "{style:?}");
+            }
         }
-        let filled = button_colors(ButtonStyle::Filled, false, &t);
-        assert_eq!(
-            (filled.text, filled.background),
-            (t.text_on_active, t.element_active)
-        );
-        let on = switch_colors(true, true, &t);
-        assert_eq!((on.knob, on.track), (t.switch_knob_on, t.accent));
-        let off = switch_colors(false, true, &t);
-        assert_eq!(
-            (off.knob, off.track, off.border),
-            (t.switch_knob_off, t.switch_track_off, t.text_placeholder)
-        );
+        for on in [true, false] {
+            let colors = switch_colors(on, true, &t);
+            assert!(guaranteed.contains(&(colors.knob, colors.track)), "{on}");
+        }
         for badge in [
             Badge::Applied,
             Badge::Open,
             Badge::Suspended,
             Badge::Refused,
         ] {
-            let colors = badge_colors(badge, &t);
+            let colors = badge_colors(badge, Some(&mark(PlanTint::High)), &t);
+            assert!(
+                guaranteed.contains(&(colors.text, colors.background)),
+                "{badge:?}"
+            );
             assert_eq!(colors.border, t.border, "{badge:?}");
-            let readable = (colors.text == t.text && colors.background == t.surface)
-                || (colors.text == t.text_on_active && colors.background == t.element_active);
-            assert!(readable, "{badge:?}");
         }
         for kind in [
             MessageKind::Info,
@@ -1472,52 +1539,17 @@ mod tests {
             let ring = FocusRing::of(&theme);
             assert_eq!(ring.gap, theme.surface);
             assert_ne!(ring.color, ring.gap);
-            assert_eq!(FocusRing::on(&theme, Some(theme.editor)).gap, theme.editor);
-            let tinted = FocusRing::on(&theme, Some(theme.error_background)).gap;
-            assert_eq!(tinted.a, 1.);
+            let page = FocusRing::on(&theme, Some(theme.background));
+            assert_eq!(page.gap, theme.background);
         }
     }
 
     #[test]
-    fn a_translucent_backdrop_is_composed_like_the_mockup() {
-        // Error.png mesure l'espace autour de **Réessayer** à #383339.
-        let gap = gpui::Rgba::from(
-            FocusRing::on(&Theme::dark(), Some(Theme::dark().error_background)).gap,
-        );
-        let expected = [0x38, 0x33, 0x39];
-        for (channel, value) in [gap.r, gap.g, gap.b].into_iter().zip(expected) {
-            assert!((channel * 255. - value as f32).abs() < 1.5, "{gap:?}");
-        }
-    }
-
-    #[test]
-    fn badges_follow_the_mockup_outside_high_contrast() {
-        let dark = Theme::dark();
-        let applied = badge_colors(Badge::Applied, &dark);
-        assert_eq!(
-            (applied.background, applied.text, applied.border),
-            (
-                dark.accent_background,
-                dark.badge_accent_text,
-                dark.accent_border
-            )
-        );
-        assert_eq!(
-            badge_colors(Badge::Refused, &dark).text,
-            dark.badge_error_text
-        );
-    }
-
-    #[test]
-    fn switch_off_uses_the_deviation_knob() {
-        for theme in [Theme::light(), Theme::dark()] {
-            let off = switch_colors(false, true, &theme);
-            assert_eq!(
-                (off.knob, off.border),
-                (theme.text_muted, theme.text_placeholder)
-            );
-            let disabled = switch_colors(true, false, &theme);
-            assert_eq!(disabled.knob, theme.text_placeholder);
+    fn the_applied_badge_takes_the_color_of_its_plan() {
+        for theme in themes() {
+            let applied = badge_colors(Badge::Applied, Some(&mark(PlanTint::Ultimate)), &theme);
+            assert_eq!(applied.background, theme.plan(PlanTint::Ultimate));
+            assert_eq!(applied.text, theme.on_plan);
         }
     }
 

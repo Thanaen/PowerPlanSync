@@ -9,7 +9,10 @@ use gpui::{
 
 use crate::interface::rule_dialog::{RuleDialog, RuleDialogMode};
 use crate::interface::software_page::{SoftwareEvent, SoftwarePage};
-use crate::presentation::{PlanDisplay, RuleDisplay, UiAction, UiDisplayModel};
+use crate::presentation::{
+    PlanDisplay, PlanMark, PlanTint, Route, RoutePlan, RouteStep, RuleDisplay, UiAction,
+    UiDisplayModel,
+};
 
 type Actions = Rc<RefCell<Vec<UiAction>>>;
 
@@ -18,6 +21,7 @@ fn rules(labels: &[&str]) -> Vec<RuleDisplay> {
         .iter()
         .enumerate()
         .map(|(index, label)| RuleDisplay {
+            mark: None,
             id: *label.as_bytes().first().unwrap() as i32,
             rank: index + 1,
             label: (*label).into(),
@@ -42,6 +46,10 @@ fn model(labels: &[&str]) -> UiDisplayModel {
         return_plan_confirmed: true,
         return_plan_chosen: true,
         plans: vec![PlanDisplay {
+            mark: PlanMark {
+                tint: PlanTint::High,
+                initials: "H".into(),
+            },
             id: "hp".into(),
             name: "Haute performance".into(),
         }],
@@ -363,10 +371,10 @@ fn a_validated_step_pill_springs_in_after_a_click(cx: &mut TestAppContext) {
         sizes.push(pill(cx));
     }
     assert!(
-        sizes.iter().any(|size| (5. ..15.).contains(size)),
+        sizes.iter().any(|size| (7. ..23.).contains(size)),
         "the pill grows: {sizes:?}"
     );
-    assert_close(pill(cx), 20.);
+    assert_close(pill(cx), 30.);
 }
 
 #[gpui::test]
@@ -374,7 +382,7 @@ fn a_validated_step_pill_appears_at_rest_after_a_key(cx: &mut TestAppContext) {
     let (page, cx, actions) = open_page(cx, getting_started());
     focus_then_press_enter(cx, "confirm-return");
     confirm_return_plan(&page, cx, &actions);
-    assert_close(pill(cx), 20.);
+    assert_close(pill(cx), 30.);
     assert_at_rest(cx);
 }
 
@@ -384,7 +392,7 @@ fn a_pill_validated_by_a_key_stays_at_rest_after_a_later_mouse_move(cx: &mut Tes
     focus_then_press_enter(cx, "confirm-return");
     cx.simulate_mouse_move(point(px(10.), px(10.)), None, Modifiers::default());
     confirm_return_plan(&page, cx, &actions);
-    assert_close(pill(cx), 20.);
+    assert_close(pill(cx), 30.);
     assert_at_rest(cx);
 }
 
@@ -394,7 +402,7 @@ fn a_validated_step_pill_appears_at_rest_with_reduced_motion(cx: &mut TestAppCon
     let (page, cx, actions) = open_page(cx, getting_started());
     click(cx, "confirm-return");
     confirm_return_plan(&page, cx, &actions);
-    assert_close(pill(cx), 20.);
+    assert_close(pill(cx), 30.);
     assert_at_rest(cx);
 }
 
@@ -436,7 +444,7 @@ fn the_switch_knob_slides_after_a_click(cx: &mut TestAppContext) {
     let midway = knob(cx);
     while next_frame_requested(cx, Duration::from_millis(16)) {}
     let off = knob(cx);
-    assert_close(on - off, 12.);
+    assert_close(on - off, 18.);
     assert!(off < midway && midway < on, "{on} {midway} {off}");
     assert_eq!(cx.update(|window, cx| window.focused(cx)), focused);
 }
@@ -447,7 +455,7 @@ fn the_switch_knob_moves_at_once_after_a_key(cx: &mut TestAppContext) {
     let on = knob(cx);
     focus_then_press_enter(cx, "follow-66");
     follow_blender(false, &page, cx, &actions);
-    assert_close(on - knob(cx), 12.);
+    assert_close(on - knob(cx), 18.);
     assert_at_rest(cx);
 }
 
@@ -458,7 +466,7 @@ fn the_switch_knob_moves_at_once_with_reduced_motion(cx: &mut TestAppContext) {
     let on = knob(cx);
     click(cx, "follow-66");
     follow_blender(false, &page, cx, &actions);
-    assert_close(on - knob(cx), 12.);
+    assert_close(on - knob(cx), 18.);
     assert_at_rest(cx);
 }
 
@@ -467,7 +475,7 @@ fn the_switch_knob_moves_at_once_when_the_change_comes_from_elsewhere(cx: &mut T
     let (page, cx, _) = open_page(cx, blender_followed(true));
     let on = knob(cx);
     set_model(&page, blender_followed(false), cx);
-    assert_close(on - knob(cx), 12.);
+    assert_close(on - knob(cx), 18.);
     assert_at_rest(cx);
 }
 
@@ -491,4 +499,159 @@ fn a_second_click_sends_the_knob_back_from_where_it_is(cx: &mut TestAppContext) 
     next_frame_requested(cx, Duration::from_millis(50));
     assert_at_rest(cx);
     assert_close(knob(cx), on);
+}
+
+fn route_step(when: &str, what: &str) -> RouteStep {
+    RouteStep {
+        when: when.into(),
+        what: what.into(),
+        plan: Some(route_plan()),
+        shows_plan: false,
+    }
+}
+
+fn route_plan() -> RoutePlan {
+    RoutePlan {
+        name: "Haute performance".into(),
+        mark: None,
+    }
+}
+
+fn waiting() -> UiDisplayModel {
+    UiDisplayModel {
+        route: Some(Route::Waiting {
+            now: route_step("Maintenant", "Plan de retour"),
+            aside: false,
+            next: Some(route_step(
+                "À la prochaine ouverture",
+                "Plan du logiciel suivi",
+            )),
+            main: route_plan(),
+        }),
+        ..model(&["Atom", "Blender"])
+    }
+}
+
+fn opened(label: &str) -> UiDisplayModel {
+    UiDisplayModel {
+        route: Some(Route::Cycle {
+            now: route_step("Maintenant", label),
+            next: None,
+            back: route_step("Quand il sera fermé", ""),
+        }),
+        ..waiting()
+    }
+}
+
+/// Ce qui n'attend pas l'image suivante est déjà à sa place.
+fn assert_route_at_once(cx: &mut VisualTestContext) {
+    bounds(cx, "route");
+    assert_at_rest(cx);
+}
+
+#[gpui::test]
+fn the_route_opens_when_a_followed_software_starts(cx: &mut TestAppContext) {
+    let (page, cx, _) = open_page(cx, waiting());
+    assert_route_at_once(cx);
+    // Le changement passe par « en cours » : le schéma précédent reste jusqu'à la décision.
+    set_model(
+        &page,
+        UiDisplayModel {
+            route: None,
+            route_settling: true,
+            ..waiting()
+        },
+        cx,
+    );
+    assert_route_at_once(cx);
+    set_model(&page, opened("Atom"), cx);
+    assert!(next_frame_requested(cx, Duration::from_millis(125)));
+    assert!(next_frame_requested(cx, Duration::from_millis(100)));
+    next_frame_requested(cx, Duration::from_millis(50));
+    assert_at_rest(cx);
+}
+
+#[gpui::test]
+fn the_route_is_in_place_at_launch_and_back_on_the_page(cx: &mut TestAppContext) {
+    let (page, cx, _) = open_page(cx, opened("Atom"));
+    assert_route_at_once(cx);
+    set_model(&page, waiting(), cx);
+    // L'ouverture arrive pendant qu'une autre page est affichée.
+    page.update(cx, |page, cx| {
+        page.set_model(opened("Atom"), cx);
+        page.settle();
+    });
+    cx.run_until_parked();
+    assert_route_at_once(cx);
+}
+
+#[gpui::test]
+fn the_route_does_not_open_after_a_pause_or_a_list_change(cx: &mut TestAppContext) {
+    let (page, cx, _) = open_page(cx, waiting());
+    let paused = UiDisplayModel {
+        paused: true,
+        ..waiting()
+    };
+    set_model(&page, paused, cx);
+    set_model(&page, waiting(), cx);
+    cx.executor().advance_clock(Duration::from_secs(1));
+    set_model(&page, opened("Atom"), cx);
+    assert_route_at_once(cx);
+
+    let mut unfollowed = waiting();
+    unfollowed.rules[0].enabled = false;
+    set_model(&page, unfollowed, cx);
+    set_model(&page, waiting(), cx);
+    set_model(&page, opened("Atom"), cx);
+    assert_route_at_once(cx);
+
+    // Le geste est passé : l'ouverture suivante s'anime.
+    set_model(&page, waiting(), cx);
+    cx.executor().advance_clock(Duration::from_secs(3));
+    set_model(&page, opened("Atom"), cx);
+    assert!(next_frame_requested(cx, Duration::from_millis(125)));
+}
+
+#[gpui::test]
+fn the_simulated_software_opens_the_route_by_click_not_by_key(cx: &mut TestAppContext) {
+    let demo = |model: UiDisplayModel| UiDisplayModel {
+        demo_mode: true,
+        ..model
+    };
+    let (page, cx, _) = open_page(cx, demo(waiting()));
+    focus_then_press_enter(cx, "demo-run");
+    set_model(&page, demo(opened("Atom")), cx);
+    assert_route_at_once(cx);
+    set_model(&page, demo(waiting()), cx);
+    cx.executor().advance_clock(Duration::from_secs(3));
+    click(cx, "demo-run");
+    set_model(&page, demo(opened("Atom")), cx);
+    assert!(next_frame_requested(cx, Duration::from_millis(125)));
+}
+
+#[gpui::test]
+fn the_route_changes_at_once_with_reduced_motion_or_in_a_narrow_window(cx: &mut TestAppContext) {
+    reduce_motion(cx);
+    let (page, cx, _) = open_page(cx, waiting());
+    set_model(&page, opened("Atom"), cx);
+    assert_route_at_once(cx);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    set_model(&page, waiting(), cx);
+    cx.simulate_resize(gpui::size(px(500.), px(700.)));
+    set_model(&page, opened("Atom"), cx);
+    assert_route_at_once(cx);
+}
+
+#[gpui::test]
+fn a_change_during_the_opening_shows_the_new_state_at_once(cx: &mut TestAppContext) {
+    let (page, cx, _) = open_page(cx, waiting());
+    set_model(&page, opened("Atom"), cx);
+    assert!(next_frame_requested(cx, Duration::from_millis(100)));
+    set_model(&page, opened("Blender"), cx);
+    // L'image demandée avant le changement ne relance rien.
+    next_frame_requested(cx, Duration::from_millis(16));
+    assert_route_at_once(cx);
+    // La fin d'un cycle ne s'anime pas non plus.
+    set_model(&page, waiting(), cx);
+    assert_route_at_once(cx);
 }
