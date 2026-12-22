@@ -27,6 +27,19 @@ fn plan(id: &str, name: &str) -> PlanDisplay {
 
 /// **Modifier** Atom, le focus sur **Nom affiché** ; Tab passe à **Plan pendant l'exécution**.
 fn edit_atom(cx: &mut TestAppContext) -> (&mut VisualTestContext, Rc<RefCell<Seen>>) {
+    let (cx, seen, _) = edit(false, cx);
+    cx.simulate_keystrokes("tab");
+    (cx, seen)
+}
+
+fn edit(
+    missing: bool,
+    cx: &mut TestAppContext,
+) -> (
+    &mut VisualTestContext,
+    Rc<RefCell<Seen>>,
+    gpui::Entity<RuleDialog>,
+) {
     cx.update(|cx| {
         widgets::bind_keys(cx);
         text_input::bind_keys(cx);
@@ -54,7 +67,7 @@ fn edit_atom(cx: &mut TestAppContext) -> (&mut VisualTestContext, Rc<RefCell<See
         RuleDialog::new(
             RuleDialogMode::Edit {
                 rule: Box::new(rule),
-                missing: false,
+                missing,
             },
             &model,
             cx.new(|_| GameSearch::default()),
@@ -70,8 +83,7 @@ fn edit_atom(cx: &mut TestAppContext) -> (&mut VisualTestContext, Rc<RefCell<See
         })
         .detach()
     });
-    cx.simulate_keystrokes("tab");
-    (cx, seen)
+    (cx, seen, dialog)
 }
 
 fn saved_with(plan_id: &str) -> UiAction {
@@ -455,4 +467,33 @@ fn a_refused_games_choice_marks_nothing_in_the_other_tab(cx: &mut TestAppContext
     for error in ["file-error", "name-error", "plan-error"] {
         assert!(cx.debug_bounds(error).is_none(), "{error}");
     }
+}
+
+#[gpui::test]
+fn a_moved_software_takes_its_new_file_and_keeps_its_name_and_plan(cx: &mut TestAppContext) {
+    let (cx, seen, dialog) = edit(true, cx);
+    let choose = cx
+        .debug_bounds("choose-file")
+        .expect("choose-file")
+        .center();
+    cx.simulate_click(choose, gpui::Modifiers::none());
+    let sent = seen.borrow_mut().actions.split_off(0);
+    let [UiAction::BrowseForExecutable { request }] = sent.as_slice() else {
+        panic!("{sent:?}")
+    };
+    let moved = r"D:\Jeux\Atom 2.exe";
+    dialog.update(cx, |dialog, cx| {
+        dialog.set_executable(*request, moved.into(), "Atom 2".into(), cx)
+    });
+    let save = cx.debug_bounds("confirm").expect("confirm").center();
+    cx.simulate_click(save, gpui::Modifiers::none());
+    assert_eq!(
+        seen.borrow().actions,
+        [UiAction::UpdateRule {
+            rule_id: 1,
+            label: "Atom".into(),
+            path: moved.into(),
+            plan_id: "hp".into(),
+        }]
+    );
 }

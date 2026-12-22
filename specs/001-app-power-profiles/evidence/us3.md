@@ -26,7 +26,12 @@ Un exécutable du même nom dans un autre dossier ne déclenche pas la règle : 
 et la désactivation sont couverts par `ordered_rules_recompute_immediately_for_explicit_edits`
 (`tests/engine_scenarios.rs`).
 
-**Non exécuté** : le scénario 4 d'US3 dans [spec.md](../spec.md). Quand l'ancienne règle ne
-trouve plus le programme, **Modifier** propose de choisir le nouveau fichier
-(`src/interface/rule_dialog.rs`, mode `Edit { missing: true }`), et le plan doit rester. Aucun
-test ni essai réel ne le prouve encore. T038 reste ouverte pour ce point.
+Le scénario 4 d'US3 dans [spec.md](../spec.md) est couvert par deux tests. Quand l'ancien fichier est
+introuvable, **Modifier** demande le nouveau et garde le nom et le plan
+(`a_moved_software_takes_its_new_file_and_keeps_its_name_and_plan`, `src/interface/keyboard_tests.rs`).
+Un fichier vraiment déplacé d'un dossier à l'autre est ensuite enregistré : seul le chemin de la règle
+change, en mémoire et dans `config.json`
+(`a_moved_software_gets_its_new_file_and_keeps_its_plan`, `src/runtime.rs`).
+
+**Non exécuté** : ce parcours dans la vraie fenêtre, avec le sélecteur de fichier de Windows ; il est
+suivi par T080.
