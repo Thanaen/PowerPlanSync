@@ -38,6 +38,7 @@ Les maquettes sont dans `design/aiguillage/`. Les écarts voulus sont dans `desi
 | `add-games-none.png`, `add-games-searching.png` | `ajouter-aucun-jeu.png` | Conforme. La recherche en cours n'a pas de maquette. |
 | `add-rule*.png` | `ajouter-application.png` | Conforme : fichier complet et **Nom affiché** sous la liste. |
 | `other-file.png`, `other-file-narrow.png` | `autre-fichier.png` | Conforme : message sous la liste, **Remplacer** en action principale. |
+| `other-file-minimum.png` | aucune | 360 × 420, la plus petite fenêtre : le message défile et laisse sa place à la page. |
 | `edit-rule.png` | aucune | Composition précédente avec les jetons d'Aiguillage. |
 | `palette*.png`, `help*.png`, `unavailable-*.png` | aucune | Composition précédente, jetons d'Aiguillage. |
 | `demo.png`, `demo-light.png` | aucune | Badge **Démo** à côté du nom, message **Démonstration** sous le schéma. |
