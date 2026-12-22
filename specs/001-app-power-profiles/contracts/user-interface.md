@@ -26,7 +26,9 @@ est **étroite** : ce seuil unique remplace les deux précédents. Les onglets p
 titre et **Commandes** se réduit à son icône. La page **Logiciels** commence par **Plan
 actif dans Windows**, la pastille et le nom du plan observé. Sous ce nom, un statut associe une
 icône, un mot-clé en gras et une phrase, par exemple « Automatisation active · Battlefield 6 est
-ouvert ». L'état ne repose jamais sur la couleur seule.
+ouvert ». L'état ne repose jamais sur la couleur seule. Le mot-clé devient rouge, avec une croix,
+seulement quand une erreur arrête l'automatisation. Une action qui échoue sans l'arrêter, ou une
+entrée de démarrage qui lance une autre copie, n'a que son message.
 
 Les actions sont **Ajouter un logiciel** (Ctrl+N) et **Mettre en pause** ou **Reprendre**
 (Ctrl+Alt+P). Chaque surface n'a qu'une action principale. En pause, c'est **Reprendre**, placé
@@ -240,7 +242,7 @@ clic ouvre la fenêtre. L'infobulle donne le plan actif et sa raison. La forme e
 l'icône suivent l'état : le « P » de l'application sur fond marine pour un plan de logiciel
 appliqué, une barre seule sur fond ardoise quand aucun ne l'est, un « P » interrompu sur fond ocre
 pour une automatisation suspendue par un choix fait dans Windows, une croix sur fond rouge quand
-une action est nécessaire. Fermer la fenêtre
+une erreur arrête l'automatisation. Fermer la fenêtre
 conserve l'icône et libère les ressources de la fenêtre : son processus s'arrête (D18). Au premier masquage, une notification
 l'explique une seule fois : « PowerPlanSync reste ouvert ».
 

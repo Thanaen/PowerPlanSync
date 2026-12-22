@@ -102,16 +102,16 @@ fn without_control_the_menu_cannot_pause() {
 }
 
 #[test]
-fn a_blocked_automation_or_an_error_shows_the_cross() {
+fn only_an_error_that_stops_the_automation_shows_the_cross() {
     let mut view = applied();
     view.status = Status::Blocked(Error::Power("refus".into()));
     view.cycle.as_mut().unwrap().last_confirmed = PlanId(1);
     assert_eq!(tray(&view).icon, TrayIconState::ActionNeeded);
-    let error = model(&display(
+    let failed_action = model(&display(
         &applied(),
         false,
         false,
         Some("Les notifications Windows sont indisponibles.".into()),
     ));
-    assert_eq!(error.icon, TrayIconState::ActionNeeded);
+    assert_eq!(failed_action.icon, TrayIconState::Applied);
 }

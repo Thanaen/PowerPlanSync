@@ -53,7 +53,7 @@ pub enum TrayCommand {
 const TOOLTIP_UNITS: usize = 127;
 
 pub fn model(display: &UiDisplayModel) -> TrayModel {
-    let icon = if display.error_message.is_some() {
+    let icon = if display.has_lasting_error() {
         TrayIconState::ActionNeeded
     } else if display.automation == Automation::Suspended {
         TrayIconState::Suspended
