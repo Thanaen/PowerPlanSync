@@ -133,4 +133,4 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
 | 2026-12-21 | [#74](https://github.com/Thanaen/PowerPlanSync/pull/74) | Instructions des agents et skill `verify` (autre fil). |
 | 2026-12-21 | [#75](https://github.com/Thanaen/PowerPlanSync/pull/75) | Intégration Claude de Spec Kit (autre fil). |
 | 2026-12-21 | [#76](https://github.com/Thanaen/PowerPlanSync/pull/76) | Conception de l'identité « Aiguillage » et de l'ajout des jeux installés, tâches T082 à T100 (autre fil). |
-| 2026-12-22 | PR en cours (#77) | Fichiers `changes/` exigés par la CI, assemblage des notes de version, Dependabot mensuel ; règles alignées sur la routine. |
+| 2026-12-22 | [#78](https://github.com/Thanaen/PowerPlanSync/pull/78) | Fichiers `changes/` exigés par la CI, assemblage des notes de version, Dependabot mensuel ; règles alignées sur la routine. |
