@@ -45,6 +45,7 @@ le contrôle, n'ouvre aucun dossier de données et ne lit ni n'écrit aucun plan
 | --- | --- | --- |
 | Suivi → fenêtre | `UiCommand` versionnée | Afficher un modèle, ouvrir, fermer, compléter un dialogue |
 | Fenêtre → suivi | `UiAction` versionnée | Commande typée du coordinateur, comme depuis l'icône |
+| Suivi → fenêtre | `Games`, en morceaux numérotés de 256 Kio au plus | Réunir la liste des jeux installés, affichée une fois complète |
 | Fenêtre → suivi | `WindowOpened` | Fenêtre affichée : preuve que le processus répond |
 | Fin d'un canal | Aucun | Fenêtre fermée (code nul) ou perdue (autre code) |
 

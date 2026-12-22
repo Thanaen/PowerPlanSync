@@ -11,6 +11,7 @@ fn rule(id: u64, label: &str, plan: u128) -> AppRule {
         executable: ExecutablePath(format!(r"C:\Jeux\{label}.exe").encode_utf16().collect()),
         plan: PlanId(plan),
         enabled: true,
+        alternatives: vec![],
     }
 }
 

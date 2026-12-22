@@ -158,6 +158,8 @@ fn handle(shell: &Rc<RefCell<Shell>>, command: UiCommand, cx: &mut App) -> bool 
         UiCommand::RunningApps(apps) => {
             with_dialog(shell, cx, |dialog, cx| dialog.set_running_apps(apps, cx))
         }
+        // La liste sera montrée par l'ajout d'un logiciel (T096).
+        UiCommand::Games(_) => {}
         UiCommand::FinishEditorSave => {
             if let Some(handle) = window::handle(cx) {
                 let _ = handle.update(cx, |main, window, cx| close_dialog(shell, main, window, cx));

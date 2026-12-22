@@ -255,7 +255,7 @@ fn find(label: &str, verb_start: usize, query: &[char]) -> Option<Found> {
     })
 }
 
-fn fold_for_search(c: char) -> char {
+pub(crate) fn fold_for_search(c: char) -> char {
     match c.to_lowercase().next().unwrap_or(c) {
         'à' | 'á' | 'â' | 'ä' => 'a',
         'ç' => 'c',

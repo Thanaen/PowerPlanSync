@@ -60,6 +60,7 @@ mod shots {
             executable: ExecutablePath(path.encode_utf16().collect()),
             plan: PlanId(plan),
             enabled,
+            alternatives: vec![],
         }
     }
 

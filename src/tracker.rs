@@ -304,10 +304,12 @@ struct Shell {
     mailbox: Mailbox,
     on_action: Box<dyn Fn(UiAction)>,
     on_lost: Box<dyn Fn(&'static str)>,
+    on_closed: Box<dyn Fn()>,
 }
 
 /// Rend la main quand le coordinateur demande [`UiCommand::Quit`]. `on_lost` note au journal
-/// la perte d'un processus de fenêtre.
+/// la perte d'un processus de fenêtre ; `on_closed` suit toute fin d'un de ces processus, avant
+/// le lancement du suivant.
 pub fn run(
     start_minimized: bool,
     owner: Option<OwnerIdentity>,
@@ -315,6 +317,7 @@ pub fn run(
     inbox: Inbox,
     on_action: impl Fn(UiAction) + 'static,
     on_lost: impl Fn(&'static str) + 'static,
+    on_closed: impl Fn() + 'static,
 ) {
     let wake = mailbox.clone();
     let shell = Shell {
@@ -329,6 +332,7 @@ pub fn run(
         mailbox,
         on_action: Box::new(on_action),
         on_lost: Box::new(on_lost),
+        on_closed: Box::new(on_closed),
     };
     LOOP.with(|slot| {
         *slot.borrow_mut() = Some(Loop {
@@ -423,6 +427,7 @@ fn command_from_coordinator(shell: &mut Shell, command: UiCommand) -> bool {
         | UiCommand::EditorError(_)
         | UiCommand::FinishEditorSave
         | UiCommand::RunningApps(_)
+        | UiCommand::Games(_)
         | UiCommand::PreferencesChanged) => send(shell, command),
     }
     false
@@ -473,6 +478,7 @@ fn ended(shell: &mut Shell, refused: bool) {
     }
     let clean = window.child.wait().is_ok_and(|status| status.success()) && !refused;
     drop(window);
+    (shell.on_closed)();
     feed(shell, Input::Ended { clean });
 }
 
@@ -492,6 +498,7 @@ fn feed(shell: &mut Shell, input: Input) {
             Effect::Terminate => {
                 if let Some(window) = shell.window.take() {
                     window.terminate();
+                    (shell.on_closed)();
                 }
             }
             Effect::ExplainHidden => match &mut shell.tray {
@@ -666,7 +673,7 @@ mod tests {
             } else {
                 unsafe { PostMessageW(Some(nested), WM_NESTED, WPARAM(0), LPARAM(0)) }.unwrap();
             }
-            run(true, None, mailbox, inbox, |_| {}, |_| {});
+            run(true, None, mailbox, inbox, |_| {}, |_| {}, || {});
             let _ = stopped.send(());
         });
         stop.recv_timeout(Duration::from_secs(5)).is_ok()
