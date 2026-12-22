@@ -249,7 +249,7 @@ ou de `origin/main` (commit `d698537`, crates renommées `bientot-*` par la PR #
 | `gpui` | `=0.3.9`, paquet `gpui-pre` | `crates/worktime-app/Cargo.toml` |
 | `gpui_platform` | `=0.3.9`, paquet `gpui-pre-platform` | `crates/worktime-app/Cargo.toml` |
 | `gpui_wgpu` | `=0.3.9`, paquet `gpui-pre-wgpu`, Linux seulement, optionnel | fonctionnalité `screenshots` du même fichier |
-| `tray-icon` | `0.26`, sans fonctionnalités par défaut, Windows seulement | même fichier ; `Cargo.lock` résout 0.26.1 |
+| `tray-icon` | `0.26`, sans fonctionnalités par défaut, Windows seulement ; `0.28` depuis le 2026-12-22 | même fichier ; `Cargo.lock` y résout 0.26.1 |
 | `image` | `0.25`, fonctionnalités `ico` et `png` | même fichier |
 | `futures`, `raw-window-handle` | `0.3`, `0.6`, Windows seulement | même fichier |
 | `windows` | `0.62.2`, déjà épinglé ici | `gpui-pre-windows` dépend de `windows 0.62.2` dans `Cargo.lock` |

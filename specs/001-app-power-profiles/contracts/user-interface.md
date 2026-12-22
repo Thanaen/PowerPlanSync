@@ -265,7 +265,7 @@ ligne avant ses contrôles ; ↑ et ↓ passent d'une ligne à l'autre, Origine 
 à la dernière. Les textes de la page sont lus, et les onglets de la barre de titre annoncent leur
 raccourci. En démonstration, la barre de titre porte le badge « Démo », lu « Démonstration ». Le Narrateur annonce
 une modification de statut sans déplacer le focus. Après **Monter** ou **Descendre**, il annonce
-« Blender déplacé en position 1 sur 3. Plan actif : Performances optimales. » (la seconde phrase
+« Blender déplacé en position 1 sur 3. Plan actif dans Windows : Performances optimales. » (la seconde phrase
 seulement si le plan actif change). Si le bouton utilisé devient indisponible, le focus passe au
 bouton opposé de la même ligne. Fermer un dialogue rend le focus au bouton qui l'a ouvert.
 Quand le bouton utilisé disparaît, le focus passe à la suite : **Activer l'automatisation** après
