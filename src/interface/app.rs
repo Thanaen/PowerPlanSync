@@ -53,6 +53,8 @@ pub fn run(
             // Avant la fenêtre, dont la création attend déjà UI Automation.
             #[cfg(windows)]
             let _ = crate::windows::close_request::survive_com_waits();
+            #[cfg(windows)]
+            let _ = crate::windows::foreground::announce_late_activation();
             let _ = theme::load_fonts(cx);
             widgets::bind_keys(cx);
             window::bind_keys(cx);
