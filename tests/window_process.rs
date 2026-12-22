@@ -8,6 +8,11 @@ use power_plan_sync::presentation::{UiAction, UiCommand, UiDisplayModel};
 use power_plan_sync::window_process::{EXIT_CLOSED, EXIT_NO_CHANNEL, EXIT_REFUSED};
 use power_plan_sync::window_protocol::{read_frame, write_frame};
 use power_plan_sync::windows::{session, window_channel};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SC_CLOSE, WM_SYSCOMMAND,
+};
+use windows::core::BOOL;
 
 const EXECUTABLE: &str = env!("CARGO_BIN_EXE_power-plan-sync");
 
@@ -52,6 +57,39 @@ fn launch() -> Window {
         to_window: channels.to_window,
         actions,
     }
+}
+
+struct Search {
+    process_id: u32,
+    found: Option<HWND>,
+}
+
+unsafe extern "system" fn visit(window: HWND, search: LPARAM) -> BOOL {
+    let search = unsafe { &mut *(search.0 as *mut Search) };
+    let mut owner = 0;
+    unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
+    if owner == search.process_id && unsafe { IsWindowVisible(window) }.as_bool() {
+        search.found = Some(window);
+    }
+    search.found.is_none().into()
+}
+
+/// Rend la fenêtre de `process_id` dès qu'elle est visible, à une milliseconde près.
+fn wait_visible(process_id: u32, timeout: Duration) -> Option<HWND> {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        let mut search = Search {
+            process_id,
+            found: None,
+        };
+        // Une énumération arrêtée par `visit` rend une erreur.
+        let _ = unsafe { EnumWindows(Some(visit), LPARAM(&raw mut search as isize)) };
+        if search.found.is_some() {
+            return search.found;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    None
 }
 
 fn demo_model() -> UiDisplayModel {
@@ -146,5 +184,34 @@ fn losing_the_tracker_stops_the_window_process() {
     assert_eq!(
         wait_exit(&mut child, Duration::from_secs(10)),
         Some(power_plan_sync::window_process::EXIT_TRACKER_GONE)
+    );
+}
+
+/// × et Alt+F4 envoient `SC_CLOSE`, que l'attente COM de UI Automation jetait à l'ouverture
+/// (#59).
+#[test]
+fn a_close_requested_as_soon_as_the_window_shows_stops_the_process() {
+    let mut window = launch();
+    write_frame(
+        &mut window.to_window,
+        &UiCommand::Update {
+            model: Box::new(demo_model()),
+            alert: false,
+        },
+    )
+    .unwrap();
+    let visible = wait_visible(window.child.id(), Duration::from_secs(30)).expect("fenêtre");
+    unsafe {
+        PostMessageW(
+            Some(visible),
+            WM_SYSCOMMAND,
+            WPARAM(SC_CLOSE as usize),
+            LPARAM(0),
+        )
+    }
+    .unwrap();
+    assert_eq!(
+        wait_exit(&mut window.child, Duration::from_secs(5)),
+        Some(EXIT_CLOSED)
     );
 }

@@ -47,6 +47,9 @@ pub fn run(
         // La fenêtre n'existe qu'après le premier état : l'application ne s'arrête pas avant.
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx: &mut App| {
+            // Avant la fenêtre, dont la création attend déjà UI Automation.
+            #[cfg(windows)]
+            let _ = crate::windows::close_request::survive_com_waits();
             let _ = theme::load_fonts(cx);
             widgets::bind_keys(cx);
             window::bind_keys(cx);
