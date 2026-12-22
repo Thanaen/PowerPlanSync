@@ -1436,6 +1436,49 @@ mod tests {
         cleanup(worker);
     }
     #[test]
+    fn a_moved_software_gets_its_new_file_and_keeps_its_plan() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let folder = |name: &str| {
+            let folder = worker.options.data_directory.join(name);
+            std::fs::create_dir(&folder).unwrap();
+            folder.join("Atom.exe")
+        };
+        let (before, after) = (folder("avant"), folder("après"));
+        std::fs::write(&before, b"").unwrap();
+        for (label, path) in [
+            ("Atom", &before),
+            ("Autre", &std::env::current_exe().unwrap()),
+        ] {
+            worker
+                .action(UiAction::AddRule {
+                    label: label.into(),
+                    path: path.to_string_lossy().into_owned(),
+                    plan_id: HIGH_PERFORMANCE.to_string(),
+                })
+                .unwrap();
+        }
+        let saved = worker.view().configuration;
+        std::fs::rename(&before, &after).unwrap();
+        // Ce que le dialogue renvoie : tout ce qu'il affichait, sauf le fichier.
+        worker.select(1, after.clone());
+        worker
+            .action(UiAction::UpdateRule {
+                rule_id: saved.rules[0].id.0 as i32,
+                label: "Atom".into(),
+                path: after.to_string_lossy().into_owned(),
+                plan_id: HIGH_PERFORMANCE.to_string(),
+            })
+            .unwrap();
+        let mut expected = saved;
+        expected.rules[0].executable =
+            ExecutablePath(windows::processes::normalized_path_units(&after).unwrap());
+        assert_eq!(worker.view().configuration, expected);
+        let mut store = FileStore::new(worker.data_folder()).unwrap();
+        assert_eq!(store.load_configuration().unwrap(), expected);
+        cleanup(worker);
+    }
+    #[test]
     fn a_failed_save_from_the_dialog_reaches_the_dialog() {
         let mut worker = demo();
         worker.acquire().unwrap();
