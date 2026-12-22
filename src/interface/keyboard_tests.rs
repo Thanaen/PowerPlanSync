@@ -1,12 +1,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{AppContext as _, Entity, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
+use gpui::{
+    AppContext as _, Entity, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext, px, size,
+};
 
 use crate::game_list::{GameChoice, GameFile, GameSearch, GamesPart, Listing, demo_catalogue};
+use crate::interface::reveal;
 use crate::interface::rule_dialog::{self, AddTab, RuleDialog, RuleDialogEvent, RuleDialogMode};
 use crate::interface::{text_input, widgets};
-use crate::presentation::{PlanDisplay, RuleDisplay, UiAction, UiDisplayModel};
+use crate::presentation::{PlanDisplay, RuleDisplay, RunningAppDisplay, UiAction, UiDisplayModel};
 
 #[derive(Default)]
 struct Seen {
@@ -496,4 +499,48 @@ fn a_moved_software_takes_its_new_file_and_keeps_its_name_and_plan(cx: &mut Test
             plan_id: "hp".into(),
         }]
     );
+}
+
+#[gpui::test]
+fn tab_scrolls_a_short_dialog_to_each_field(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    added.receive(1, demo_games(), cx);
+    cx.simulate_resize(size(px(480.), px(420.)));
+    // Dix contrôles entre **Filtrer les jeux** et **Plan pendant l'exécution**, le dernier du corps.
+    for _ in 0..10 {
+        assert!(reveal::press_and_see("tab", "scrolling-dialog-body", cx));
+    }
+    assert!(reveal::press_and_see(
+        "shift-tab",
+        "scrolling-dialog-body",
+        cx
+    ));
+}
+
+#[gpui::test]
+fn the_arrows_scroll_the_running_apps(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    let apps = (0..40)
+        .map(|index| RunningAppDisplay {
+            label: format!("Application {index}"),
+            path: format!(r"C:\Outils\{index}.exe"),
+            accessible: true,
+        })
+        .collect();
+    added.dialog.update(cx, |dialog, cx| {
+        dialog.show_tab(AddTab::Applications, cx);
+        dialog.set_running_apps(apps, cx);
+    });
+    // Des onglets et du filtre à la liste.
+    cx.update(|window, cx| {
+        let list = added.dialog.read(cx).list_focus().clone();
+        window.focus(&list, cx)
+    });
+    cx.run_until_parked();
+    for _ in 0..30 {
+        assert!(reveal::press_and_see("down", "scrolling-running-apps", cx));
+    }
+    for _ in 0..25 {
+        assert!(reveal::press_and_see("up", "scrolling-running-apps", cx));
+    }
 }

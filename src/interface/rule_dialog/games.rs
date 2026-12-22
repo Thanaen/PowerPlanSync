@@ -11,6 +11,7 @@ use gpui::{
 use super::{GAME_CONTEXT, LIST_MINIMUM, OnAction, new_request, note, search_field};
 use crate::game_list::{GameChoice, GameDisplay, GameFile, GameSearch};
 use crate::interface::palette::fold_for_search;
+use crate::interface::reveal::{reveal, scrolling};
 use crate::interface::route;
 use crate::interface::strings;
 use crate::interface::text_input::TextInput;
@@ -132,8 +133,7 @@ pub struct GamesTab {
     /// Voir [`widgets::Select`] : le clic qui ferme la liste ne la rouvre pas.
     dismissed_at: Option<Point<Pixels>>,
     scroll: ScrollHandle,
-    /// La ligne qui avait le focus : la liste défile jusqu'à la suivante.
-    focused: Option<usize>,
+    menu_scroll: ScrollHandle,
     on_action: OnAction,
     _subscriptions: Vec<Subscription>,
 }
@@ -158,7 +158,7 @@ impl GamesTab {
             menu: None,
             dismissed_at: None,
             scroll: ScrollHandle::new(),
-            focused: None,
+            menu_scroll: ScrollHandle::new(),
             on_action,
             _subscriptions: subscriptions,
         };
@@ -309,6 +309,7 @@ impl GamesTab {
             let mut choice = Choice::new(row.game.files.len() + 1, row.selected_option());
             choice.toggle();
             self.menu = Some(FileMenu { row: index, choice });
+            self.menu_scroll = ScrollHandle::new();
         }
     }
 
@@ -610,7 +611,9 @@ impl GamesTab {
                 .px(BASE_12)
                 .rounded(radius::SM)
                 .cursor_pointer()
-                .when(index == highlighted, |option| option.bg(highlight))
+                .when(index == highlighted, |option| {
+                    option.bg(highlight).child(reveal())
+                })
                 .when(index != highlighted, |option| {
                     option.hover(move |style| style.bg(hover))
                 })
@@ -650,8 +653,7 @@ impl GamesTab {
         let other = game.files.len();
         let (other_color, _) = colors(other);
         let viewport = window.viewport_size();
-        let list = div()
-            .id("file-options")
+        let list = scrolling("file-options", &self.menu_scroll)
             .role(Role::ListBox)
             .aria_label(strings::game_file(&game.name))
             .aria_size_of_set(other + 1)
@@ -661,7 +663,6 @@ impl GamesTab {
             .w(FILE_MENU)
             .max_w(viewport.width - BASE_08 * 2.)
             .max_h(viewport.height - BASE_08 * 2.)
-            .overflow_y_scroll()
             .p(BASE_04)
             .flex()
             .flex_col()
@@ -717,8 +718,10 @@ impl GamesTab {
         let button = row
             .picks_file()
             .then(|| self.file_button(index, narrow, theme, window, cx));
+        let focused = row.check_focus.is_focused(window) || row.file_focus.is_focused(window);
         div()
             .id(("game-row", index))
+            .children(focused.then(reveal))
             .role(Role::ListItem)
             .aria_label(row.game.name.clone())
             .aria_position_in_set(position)
@@ -816,16 +819,6 @@ impl Render for GamesTab {
             return place.child(self.nothing(&theme, cx));
         }
         let visible = self.visible(cx);
-        let focused = visible.iter().position(|index| {
-            let row = &self.rows[*index];
-            row.check_focus.is_focused(window) || row.file_focus.is_focused(window)
-        });
-        if focused != self.focused {
-            self.focused = focused;
-            if let Some(position) = focused {
-                self.scroll.scroll_to_item(position);
-            }
-        }
         let empty = visible.is_empty().then(|| {
             let message = if self.rows.is_empty() {
                 strings::GAMES_LOADING
@@ -841,8 +834,7 @@ impl Render for GamesTab {
             .map(|(position, index)| self.row(index, position, narrow, &theme, window, cx))
             .collect();
         place.child(self.filter.clone()).child(
-            div()
-                .id("games")
+            scrolling("games", &self.scroll)
                 .role(Role::List)
                 .aria_label(strings::INSTALLED_GAMES)
                 .aria_size_of_set(count)
@@ -851,8 +843,6 @@ impl Render for GamesTab {
                 .rounded(radius::LG)
                 .border_1()
                 .border_color(theme.border_variant)
-                .overflow_y_scroll()
-                .track_scroll(&self.scroll)
                 .p(BASE_04)
                 .flex()
                 .flex_col()

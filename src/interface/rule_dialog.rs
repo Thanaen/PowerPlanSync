@@ -9,14 +9,15 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
-    KeyBinding, ParentElement, Pixels, Rems, Render, Role, SharedString, Styled, Subscription,
-    Window, actions, div, prelude::*, px, rems,
+    KeyBinding, ParentElement, Pixels, Rems, Render, Role, ScrollHandle, SharedString, Styled,
+    Subscription, Window, actions, div, prelude::*, px, rems,
 };
 
 use crate::game_list::GameSearch;
 use crate::interface::first_launch;
 use crate::interface::motion::{self, Entrance};
 use crate::interface::palette::fold_for_search;
+use crate::interface::reveal::{reveal, scrolling};
 use crate::interface::rule_dialog::games::{GamesEvent, GamesTab};
 use crate::interface::strings;
 use crate::interface::text_input::TextInput;
@@ -190,6 +191,8 @@ fn note(id: &'static str, message: &'static str, theme: &Theme) -> impl IntoElem
 pub struct RuleDialog {
     focus_handle: FocusHandle,
     list_focus: FocusHandle,
+    list_scroll: ScrollHandle,
+    scroll: ScrollHandle,
     mode: RuleDialogMode,
     plans: Vec<PlanDisplay>,
     path: String,
@@ -273,6 +276,8 @@ impl RuleDialog {
         let mut dialog = Self {
             focus_handle: cx.focus_handle(),
             list_focus: widgets::tab_stop(cx),
+            list_scroll: ScrollHandle::new(),
+            scroll: ScrollHandle::new(),
             mode,
             plans: Vec::new(),
             path,
@@ -453,6 +458,11 @@ impl RuleDialog {
         self.path = path;
         self.error = None;
         cx.notify();
+    }
+
+    #[cfg(test)]
+    pub fn list_focus(&self) -> &FocusHandle {
+        &self.list_focus
     }
 
     pub fn set_running_apps(&mut self, apps: Vec<RunningAppDisplay>, cx: &mut Context<Self>) {
@@ -689,7 +699,13 @@ impl RuleDialog {
     }
 
     /// Les deux onglets et **Parcourir…**, au bout de la ligne ou, étroite, sous la liste.
-    fn tabs(&self, narrow: bool, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    fn tabs(
+        &self,
+        narrow: bool,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let ring = FocusRing::on(theme, None);
         let tabs = [
             (AddTab::Games, "tab-games", strings::INSTALLED_GAMES),
@@ -702,6 +718,7 @@ impl RuleDialog {
             .map(|(index, (tab, id, name))| {
                 let selected = tab == self.tab;
                 let hover = theme.text;
+                let focus = widgets::own_focus(id, window, cx);
                 div()
                     .debug_selector(|| id.into())
                     .id(id)
@@ -709,7 +726,8 @@ impl RuleDialog {
                     .aria_label(name)
                     .aria_selected(selected)
                     .aria_position_in_set(index)
-                    .tab_index(0)
+                    .children(focus.is_focused(window).then(reveal))
+                    .track_focus(&focus.tab_index(0).tab_stop(true))
                     .relative()
                     .h(token::FIELD)
                     .px(BASE_02)
@@ -818,7 +836,7 @@ impl RuleDialog {
                 .when(chosen && focused, |mut row| {
                     let style = row.style();
                     *style = ring.apply(style.clone());
-                    row
+                    row.child(reveal())
                 })
                 .child(widgets::icon(icon, color).size(token::ICON_MD))
                 .child(
@@ -870,8 +888,7 @@ impl RuleDialog {
         } else {
             strings::NO_RUNNING_MATCH
         };
-        div()
-            .id("running-apps")
+        scrolling("running-apps", &self.list_scroll)
             .key_context(LIST_CONTEXT)
             .track_focus(&self.list_focus)
             .role(Role::ListBox)
@@ -886,7 +903,6 @@ impl RuleDialog {
             .flex()
             .flex_col()
             .gap(BASE_02)
-            .overflow_y_scroll()
             .on_action(cx.listener(|this, _: &NextApp, _, cx| this.step_app(true, cx)))
             .on_action(cx.listener(|this, _: &PreviousApp, _, cx| this.step_app(false, cx)))
             .children(rows)
@@ -1161,11 +1177,9 @@ impl Render for RuleDialog {
             RuleDialogMode::Add(_) => strings::ADD_SOFTWARE.into(),
             RuleDialogMode::Edit { rule, .. } => strings::edit_title(&rule.label).into(),
         };
-        let mut body = div()
-            .id("dialog-body")
+        let mut body = scrolling("dialog-body", &self.scroll)
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
             .px(side)
             .pt(BASE_04)
             .pb(BASE_12)
@@ -1194,7 +1208,7 @@ impl Render for RuleDialog {
             );
         }
         if adding {
-            body = body.child(self.tabs(narrow, &theme, cx));
+            body = body.child(self.tabs(narrow, &theme, window, cx));
         }
         let browse = |this: &Self, cx: &mut Context<Self>| {
             // Le libellé s'aligne sur les champs, pas le bord du bouton.

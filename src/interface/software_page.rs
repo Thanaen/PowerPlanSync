@@ -17,6 +17,7 @@ use crate::game_list::GameSearch;
 use crate::interface::first_launch::{self, AddRequested, FirstLaunch};
 use crate::interface::messages;
 use crate::interface::motion::{self, Entrance};
+use crate::interface::reveal::{reveal, scrolling};
 use crate::interface::route;
 use crate::interface::rule_dialog::AddTab;
 use crate::interface::strings;
@@ -490,10 +491,12 @@ impl SoftwarePage {
                 line_below: followed(rule.rank + 1),
             };
             let row = self.row(rule, focus, place, stacked, theme, cx);
+            let focused = focus.row.is_focused(window);
             let (offset, rising) = lifts.get(&rule.id).copied().unwrap_or_default();
             rows.push(
                 div()
                     .debug_selector(|| format!("rule-{}", rule.id))
+                    .children(focused.then(reveal))
                     .relative()
                     .top(offset)
                     .when(rising, |row| {
@@ -1242,9 +1245,6 @@ impl Render for SoftwarePage {
 /// visible quand la liste défile.
 pub struct OtherFileBar {
     page: Entity<SoftwarePage>,
-    /// Contient les deux boutons : le message défile jusqu'à eux au clavier.
-    focus: FocusHandle,
-    focused: bool,
     scroll: ScrollHandle,
     _subscription: Subscription,
 }
@@ -1254,8 +1254,6 @@ impl OtherFileBar {
         let subscription = cx.observe(&page, |_, _, cx| cx.notify());
         Self {
             page,
-            focus: cx.focus_handle(),
-            focused: false,
             scroll: ScrollHandle::new(),
             _subscription: subscription,
         }
@@ -1271,23 +1269,13 @@ impl Render for OtherFileBar {
         }) else {
             return div().into_any_element();
         };
-        let focused = self.focus.contains_focused(window, cx);
-        if focused && !self.focused {
-            self.scroll.scroll_to_bottom();
-        }
-        self.focused = focused;
         let time = self.page.update(cx, |page, cx| {
             page.other_file_entrance.time(motion::MENU, window, cx)
         });
-        div()
-            .debug_selector(|| "other-file-bar".into())
-            .id("other-file-bar")
-            .track_focus(&self.focus)
+        scrolling("other-file-bar", &self.scroll)
             .flex_none()
             // Dans une petite fenêtre, la page garde au moins sa part.
             .max_h(window.viewport_size().height * 0.45)
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
             .px(if is_narrow(window) { BASE_16 } else { BASE_24 })
             .py(BASE_12)
             .border_t_1()
