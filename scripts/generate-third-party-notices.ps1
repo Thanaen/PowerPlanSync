@@ -8,11 +8,15 @@ développement). Les textes viennent des sources Cargo hors ligne : fichiers `LI
 `LICENCE*` et `COPYING*` à la racine du paquet. Les textes identiques sont regroupés. Un paquet
 publié sans fichier de licence prend celui de `notices/upstream/<nom>-<version>/`, copié de son
 dépôt amont, s'il existe.
+
+.PARAMETER Check
+Compare sans rien écrire et échoue si les deux fichiers ne correspondent plus à `Cargo.lock`.
 #>
 [CmdletBinding()]
 param(
     [string]$Target = 'x86_64-pc-windows-msvc',
-    [string]$RepositoryRoot = (Join-Path $PSScriptRoot '..')
+    [string]$RepositoryRoot = (Join-Path $PSScriptRoot '..'),
+    [switch]$Check
 )
 
 $ErrorActionPreference = 'Stop'
@@ -73,7 +77,7 @@ foreach ($name in $names) {
     if ($files.Count -eq 0) {
         $folder = $name -replace ' v', '-'
         $supplement = Join-Path $root "notices/upstream/$folder"
-        $copies = if (Test-Path -LiteralPath $supplement -PathType Container) { @(Get-ChildItem -LiteralPath $supplement -File) } else { @() }
+        $copies = @(if (Test-Path -LiteralPath $supplement -PathType Container) { Get-ChildItem -LiteralPath $supplement -File })
         if ($copies.Count -eq 0) { $unlicensed.Add($name); continue }
         $copyNames = [string[]]@($copies.Name)
         [Array]::Sort($copyNames, [StringComparer]::Ordinal)
@@ -114,11 +118,18 @@ foreach ($item in $upstream) {
 if ($unlicensed.Count -gt 0) {
     [void]$output.Append("`n$separator`nPACKAGES WITHOUT A LICENSE FILE IN THE PUBLISHED CRATE`n$separator`n`n$($unlicensed -join ', ')`n`nTheir SPDX expressions remain listed in THIRD_PARTY_NOTICES.md.`n")
 }
-$utf8 = [Text.UTF8Encoding]::new($false)
-[IO.File]::WriteAllText($licensesPath, $output.ToString(), $utf8)
-
 $notices = [IO.File]::ReadAllText($noticesPath).Replace("`r`n", "`n")
 $start = $notices.IndexOf('## Locked Windows dependency inventory')
 if ($start -lt 0) { throw "Section d'inventaire absente de THIRD_PARTY_NOTICES.md." }
-[IO.File]::WriteAllText($noticesPath, $notices.Substring(0, $start) + $inventory.ToString(), $utf8)
+$updated = $notices.Substring(0, $start) + $inventory.ToString()
+if ($Check) {
+    $licenses = [IO.File]::ReadAllText($licensesPath).Replace("`r`n", "`n")
+    if ($notices -cne $updated -or $licenses -cne $output.ToString()) {
+        throw 'Notices périmées par rapport à Cargo.lock. Lancer scripts/generate-third-party-notices.ps1.'
+    }
+    return
+}
+$utf8 = [Text.UTF8Encoding]::new($false)
+[IO.File]::WriteAllText($licensesPath, $output.ToString(), $utf8)
+[IO.File]::WriteAllText($noticesPath, $updated, $utf8)
 Write-Output "$($names.Count) paquets, $($texts.Count) textes de licence, $($upstream.Count) copiés de l'amont, $($unlicensed.Count) sans fichier de licence."
