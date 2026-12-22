@@ -339,7 +339,15 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
         restore: bool,
     ) -> Result<(), Error> {
         self.plans = self.power.plans()?;
-        if !self.plans.iter().any(|p| p.id == intended) {
+        let installed = |id: PlanId| self.plans.iter().any(|p| p.id == id);
+        // Un cycle ne commence pas sans retour possible : le PC garderait le plan du logiciel.
+        if !restore && !cycle.acquired && !installed(cycle.return_plan) {
+            return Err(Error::MissingReturnPlan(cycle.return_plan));
+        }
+        if restore && !installed(intended) {
+            return Err(Error::LostReturnPlan(intended));
+        }
+        if !installed(intended) {
             return Err(Error::MissingPlan(intended));
         }
         let mut r = RecoveryRecord {

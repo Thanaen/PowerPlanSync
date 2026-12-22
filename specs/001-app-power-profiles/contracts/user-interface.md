@@ -210,6 +210,11 @@ dans une boîte de dialogue bloquante :
   de la fenêtre, puis défile.
 - **Windows a refusé le changement de plan** : badge **Refusé**, actions **Réessayer** et
   **Ouvrir les options d'alimentation**. PowerPlanSync ne réessaie pas seul.
+- **Le plan de retour n'est plus installé** : aucun cycle ne commence et le plan actif ne change
+  pas. À l'ouverture d'un logiciel suivi, le message « Le plan de retour n’est plus disponible.
+  Choisissez-en un autre dans Réglages, puis réessayez. » propose **Réessayer**. S'il disparaît
+  pendant un cycle, son retour est déjà réservé : à la fermeture, le message demande de choisir un
+  plan dans Windows.
 - **Le retour au plan Utilisation normale a échoué** (en quittant) : actions **Réessayer**,
   **Ouvrir les options d'alimentation** et **Quitter quand même**.
 - **Sur batterie** : « Automatisation en attente · sur batterie, aucun plan ne sera changé ».
@@ -220,7 +225,8 @@ dans une boîte de dialogue bloquante :
   autre session gère les plans », sans actions ni liste. La barre d'état n'affiche pas le compte
   des logiciels, que cette instance ne lit pas. Si le verrou ne peut pas être lu, le message, sans titre, dit « PowerPlanSync
   ne peut pas vérifier si une autre session gère déjà les plans. Aucun plan n’a été modifié.
-  Réessayez dans un instant. ». Une seconde instance de la même session ne montre rien : elle
+  Réessayez dans un instant. ». Dans ce cas, ou si le journal est illisible, le statut est
+  « Automatisation en attente · contrôle indisponible ». Une seconde instance de la même session ne montre rien : elle
   ramène la fenêtre de la première et s'arrête.
 - **Les réglages sont illisibles** : l'automatisation reste arrêtée. Actions **Ouvrir le dossier
   des données**, **Relire les réglages** et **Ouvrir le guide**, qui renvoie à la section

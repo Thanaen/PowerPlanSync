@@ -7,6 +7,7 @@ use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 #[derive(Clone)]
 struct Power(Rc<RefCell<Hardware>>);
 struct Hardware {
+    removed: Option<PlanId>,
     active: PlanId,
     writes: Vec<PlanId>,
     reads: VecDeque<Result<PlanId, Error>>,
@@ -27,7 +28,9 @@ impl PowerPort for Power {
         Ok(())
     }
     fn plans(&mut self) -> Result<Vec<PowerPlan>, Error> {
+        let removed = self.0.borrow().removed;
         Ok((1..=4)
+            .filter(|n| removed != Some(PlanId(*n)))
             .map(|n| PowerPlan {
                 id: PlanId(n),
                 name: n.to_string(),
@@ -78,6 +81,7 @@ impl Store for Storage {
 fn fixture() -> (Power, Storage) {
     (
         Power(Rc::new(RefCell::new(Hardware {
+            removed: None,
             active: PlanId(1),
             writes: vec![],
             reads: VecDeque::new(),
@@ -144,6 +148,48 @@ fn already_active_still_returns_to_explicit_frozen_plan() {
     c.handle(sample(4000, false)).unwrap();
     assert_eq!(p.0.borrow().writes, vec![PlanId(3)]);
     assert!(s.0.borrow().record.is_none());
+}
+#[test]
+fn a_cycle_never_starts_without_an_installed_return_plan() {
+    let (p, s) = fixture();
+    let missing = PlanId(9);
+    s.0.borrow_mut().config.return_plan = Some(missing);
+    let mut c = Controller::open(p.clone(), s.clone(), owner()).unwrap();
+    assert_eq!(
+        c.handle(sample(0, true)).unwrap_err(),
+        Error::MissingReturnPlan(missing)
+    );
+    c.handle(sample(1000, true)).unwrap();
+    assert!(p.0.borrow().writes.is_empty());
+    assert!(s.0.borrow().record.is_none());
+    // Un retour choisi parmi les plans installés, puis **Réessayer**.
+    let mut config = s.0.borrow().config.clone();
+    config.return_plan = Some(PlanId(3));
+    c.handle(Command::SaveConfiguration(config)).unwrap();
+    c.handle(Command::Retry).unwrap();
+    assert_eq!(p.0.borrow().writes, vec![PlanId(2)]);
+    assert_eq!(c.view().status, Status::Active);
+}
+#[test]
+fn a_return_plan_removed_during_a_cycle_is_left_by_a_plan_chosen_in_windows() {
+    let (p, s) = fixture();
+    let mut c = Controller::open(p.clone(), s.clone(), owner()).unwrap();
+    c.handle(sample(0, true)).unwrap();
+    p.0.borrow_mut().removed = Some(PlanId(3));
+    c.handle(sample(1000, false)).unwrap();
+    assert_eq!(
+        c.handle(sample(4000, false)).unwrap_err(),
+        Error::LostReturnPlan(PlanId(3))
+    );
+    // Le retour reste figé dans le cycle : un autre choix dans Réglages ne le débloque pas.
+    let mut config = s.0.borrow().config.clone();
+    config.return_plan = Some(PlanId(4));
+    c.handle(Command::SaveConfiguration(config)).unwrap();
+    assert!(c.handle(Command::Retry).is_err());
+    p.0.borrow_mut().active = PlanId(1);
+    c.handle(Command::Retry).unwrap();
+    assert_eq!(p.0.borrow().writes, vec![PlanId(2)]);
+    assert!(!matches!(c.view().status, Status::Blocked(_)));
 }
 #[test]
 fn prepare_failure_forbids_power_write_and_periodic_retries() {

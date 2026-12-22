@@ -51,7 +51,8 @@ Les raisons de blocage sont des variantes typées. Une accumulation de booléens
 
 1. Une règle éligible apparaît dans `Idle`. Lire le plan actif, réserver le retour configuré,
    préparer le journal puis appliquer le plan gagnant. Si ce plan est déjà actif, confirmer le
-   cycle sans appel d'écriture. Le cycle conserve tout de même son retour explicite.
+   cycle sans appel d'écriture. Le cycle conserve tout de même son retour explicite. Si le
+   retour n'est plus installé, passer à `Blocked` avant toute écriture.
 2. Le gagnant disparaît lors d'un snapshot complet. Entrer dans `ExitGrace` avec une échéance
    monotone à trois secondes. Une réapparition annule l'échéance.
 3. À l'échéance, recalculer tous les candidats. Appliquer le prochain gagnant ou clôturer par
