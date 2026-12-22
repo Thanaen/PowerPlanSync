@@ -30,7 +30,12 @@ use std::{
 
 enum AppEvent {
     Ui(UiAction),
-    Chosen(Result<Option<PathBuf>, String>),
+    /// Un fichier choisi, ou non, pour cette fenêtre et cette demande.
+    Chosen {
+        window: u32,
+        request: u32,
+        result: Result<Option<PathBuf>, String>,
+    },
     Native(NativeNotification),
     Shutdown(mpsc::SyncSender<()>),
     /// Le processus de fenêtre a été perdu : la raison va au journal de diagnostic.
@@ -183,6 +188,8 @@ struct Worker {
     sender: Option<Sender<AppEvent>>,
     /// Vrai tant qu'un sélecteur de fichier est ouvert.
     choosing: Arc<AtomicBool>,
+    /// Fenêtres déjà fermées. Le sélecteur leur survit, et chacune numérote ses demandes depuis 1.
+    closed_windows: u32,
     games: Games,
     /// Refait seulement quand les règles changent, avec `other_files`.
     expected: ExpectedFiles,
@@ -428,6 +435,7 @@ impl Worker {
         }
     }
     fn window_closed(&mut self) {
+        self.closed_windows += 1;
         self.games.listing = None;
         self.games.wanted = false;
     }
@@ -568,7 +576,18 @@ impl Worker {
             .map(ExecutablePath)
             .map_err(|_| "Le chemin de ce logiciel ne peut pas être vérifié.".into())
     }
-    fn select(&mut self, path: PathBuf) {
+    /// Ignore la réponse demandée par une fenêtre fermée depuis.
+    fn file_chosen(&mut self, window: u32, request: u32, result: Result<Option<PathBuf>, String>) {
+        if window != self.closed_windows {
+            return;
+        }
+        match result {
+            Ok(Some(path)) => self.select(request, path),
+            Ok(None) => (),
+            Err(error) => self.error = Some(error),
+        }
+    }
+    fn select(&mut self, request: u32, path: PathBuf) {
         let text = path.to_string_lossy().into_owned();
         let label = path
             .file_stem()
@@ -576,7 +595,11 @@ impl Worker {
             .to_string_lossy()
             .into_owned();
         self.chosen.insert(text.clone(), path);
-        send_ui(UiCommand::EditorExecutable { text, label });
+        send_ui(UiCommand::EditorExecutable {
+            request,
+            text,
+            label,
+        });
     }
     fn action(&mut self, action: UiAction) -> Result<(), String> {
         match action {
@@ -650,7 +673,7 @@ impl Worker {
                 self.removed = None;
                 return self.acquire();
             }
-            UiAction::BrowseForExecutable { .. } => {
+            UiAction::BrowseForExecutable { request } => {
                 // Un seul sélecteur à la fois : un double clic n'en ouvre pas un second.
                 if self.choosing.load(Ordering::SeqCst) {
                     return Err("Le sélecteur de fichier est déjà ouvert.".into());
@@ -659,13 +682,18 @@ impl Worker {
                     && !self.choosing.swap(true, Ordering::SeqCst)
                 {
                     let choosing = Arc::clone(&self.choosing);
+                    let window = self.closed_windows;
                     std::thread::spawn(move || {
                         let result =
                             windows::file_dialog::choose_executable_in_sta().map_err(|_| {
                                 "Le sélecteur de fichier ne peut pas être ouvert.".to_string()
                             });
                         choosing.store(false, Ordering::SeqCst);
-                        let _ = sender.send(AppEvent::Chosen(result));
+                        let _ = sender.send(AppEvent::Chosen {
+                            window,
+                            request,
+                            result,
+                        });
                     });
                 }
                 return Ok(());
@@ -713,9 +741,9 @@ impl Worker {
                 self.request_games();
                 return Ok(());
             }
-            UiAction::SelectRunningApplication { index } => {
+            UiAction::SelectRunningApplication { request, index } => {
                 if let Some(path) = self.running.get(index).cloned() {
-                    self.select(path);
+                    self.select(request, path);
                 }
                 return Ok(());
             }
@@ -1029,6 +1057,7 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
         notifications_ready: true,
         sender: None,
         choosing: Arc::default(),
+        closed_windows: 0,
         games: Games::default(),
         expected: ExpectedFiles::default(),
         other_files: OtherFiles::default(),
@@ -1130,11 +1159,11 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                     send_ui(UiCommand::EditorError(error));
                 }
             }
-            Some(AppEvent::Chosen(result)) => match result {
-                Ok(Some(path)) => worker.select(path),
-                Ok(None) => (),
-                Err(error) => worker.error = Some(error),
-            },
+            Some(AppEvent::Chosen {
+                window,
+                request,
+                result,
+            }) => worker.file_chosen(window, request, result),
             Some(AppEvent::Open) => {
                 worker.command(Command::Refresh);
                 send_ui(UiCommand::Open);
@@ -1254,6 +1283,7 @@ mod tests {
             notifications_ready: true,
             sender: None,
             choosing: Arc::default(),
+            closed_windows: 0,
             games: Games::default(),
             expected: ExpectedFiles::default(),
             other_files: OtherFiles::default(),
@@ -1798,6 +1828,21 @@ mod tests {
         read(&mut worker);
         assert!(worker.games.listing.is_some());
         assert_eq!(worker.games.number, 1);
+        cleanup(worker);
+    }
+
+    #[test]
+    fn a_file_chosen_for_a_closed_window_is_ignored() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let file = || Ok(Some(PathBuf::from(r"C:\Jeux\jeu.exe")));
+        worker.window_closed();
+        worker.file_chosen(0, 1, file());
+        worker.file_chosen(0, 1, Err("refusé".into()));
+        assert!(worker.chosen.is_empty());
+        assert!(worker.error.is_none());
+        worker.file_chosen(1, 1, file());
+        assert_eq!(worker.chosen.len(), 1);
         cleanup(worker);
     }
 

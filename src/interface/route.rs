@@ -800,6 +800,38 @@ pub fn view(
         .children(drawing.labels.into_iter().map(|each| label(each, theme)))
 }
 
+/// La voie et sa déviation vides, au-dessus de « Aucun jeu trouvé ».
+pub fn emblem(theme: &Theme) -> impl IntoElement + use<> {
+    let (main, branch) = (32., SMALL_RADIUS);
+    let lines = move || {
+        let mut drawing = Drawing::default();
+        drawing.track([(0., main), (220., main)], Paint::Untaken, (false, false));
+        drawing.track(
+            [(59., main), (81., branch), (139., branch), (161., main)],
+            Paint::Untaken,
+            (false, false),
+        );
+        drawing.station((110., branch), false, Paint::Untaken);
+        Lines {
+            tracks: drawing.tracks,
+            stations: drawing.stations,
+            cross: None,
+        }
+    };
+    // Les stations sont percées à la couleur du dialogue, pas de la page.
+    let painted = Theme {
+        background: theme.surface,
+        ..theme.clone()
+    };
+    div().flex_none().w(px(220.)).h(px(38.)).child(
+        canvas(
+            move |_, _, _: &mut App| lines(),
+            move |bounds, lines, window, _| lines.paint(bounds, &painted, window),
+        )
+        .size_full(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

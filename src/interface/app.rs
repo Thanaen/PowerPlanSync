@@ -10,11 +10,12 @@ use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, QuitMode, Window};
 
+use crate::game_list::GameSearch;
 use crate::interface::help_page::HelpPage;
 use crate::interface::palette;
-use crate::interface::rule_dialog::{self, RuleDialog, RuleDialogEvent, RuleDialogMode};
+use crate::interface::rule_dialog::{self, AddTab, RuleDialog, RuleDialogEvent, RuleDialogMode};
 use crate::interface::settings_page::SettingsPage;
-use crate::interface::software_page::{self, SoftwareEvent, SoftwarePage};
+use crate::interface::software_page::{self, OtherFileBar, SoftwareEvent, SoftwarePage};
 use crate::interface::theme::{self, HighContrast, TextScale};
 use crate::interface::window::{self, MainWindow, Page, ShellEvent};
 use crate::interface::{text_input, widgets};
@@ -32,6 +33,8 @@ struct Shell {
     page: Option<Entity<SoftwarePage>>,
     settings: Option<Entity<SettingsPage>>,
     dialog: Option<Entity<RuleDialog>>,
+    /// Les jeux installés, pour « Pour commencer » et le dialogue.
+    games: Option<Entity<GameSearch>>,
     /// Ce qui avait le focus avant le dialogue : il le retrouve à la fermeture.
     opener: Option<FocusHandle>,
     on_action: OnAction,
@@ -67,6 +70,7 @@ pub fn run(
                 page: None,
                 settings: None,
                 dialog: None,
+                games: None,
                 opener: None,
                 on_action: Arc::clone(&on_action),
             }));
@@ -154,8 +158,12 @@ fn handle(shell: &Rc<RefCell<Shell>>, command: UiCommand, cx: &mut App) -> bool 
                 start(shell, false, cx);
             }
         }
-        UiCommand::EditorExecutable { text, label } => with_dialog(shell, cx, |dialog, cx| {
-            dialog.set_executable(text, label, cx)
+        UiCommand::EditorExecutable {
+            request,
+            text,
+            label,
+        } => with_dialog(shell, cx, |dialog, cx| {
+            dialog.set_executable(request, text, label, cx)
         }),
         // Sans dialogue, l'erreur attend ses messages dans la page (T062).
         UiCommand::EditorError(error) => {
@@ -164,8 +172,16 @@ fn handle(shell: &Rc<RefCell<Shell>>, command: UiCommand, cx: &mut App) -> bool 
         UiCommand::RunningApps(apps) => {
             with_dialog(shell, cx, |dialog, cx| dialog.set_running_apps(apps, cx))
         }
-        // La liste sera montrée par l'ajout d'un logiciel (T096).
-        UiCommand::Games(_) => {}
+        UiCommand::Games(part) => {
+            let games = shell.borrow().games.clone();
+            if let Some(games) = games {
+                games.update(cx, |games, cx| {
+                    if games.receive(part) {
+                        cx.notify();
+                    }
+                });
+            }
+        }
         UiCommand::FinishEditorSave => {
             if let Some(handle) = window::handle(cx) {
                 let _ = handle.update(cx, |main, window, cx| close_dialog(shell, main, window, cx));
@@ -218,12 +234,15 @@ fn show(shell: &Rc<RefCell<Shell>>, cx: &mut App, notify: bool) -> bool {
         return true;
     }
     let send = Arc::clone(&on_action);
-    let page = cx.new(|_| SoftwarePage::new(model.clone(), move |action, _| send(action)));
+    let games = cx.new(|_| GameSearch::default());
+    shell.borrow_mut().games = Some(games.clone());
+    let page = cx
+        .new(|_| SoftwarePage::new(model.clone(), move |action, _| send(action)).with_games(games));
     let opened = Rc::clone(shell);
     cx.subscribe(&page, move |_, event: &SoftwareEvent, cx| match *event {
-        SoftwareEvent::Add { keyboard } => open_dialog(&opened, None, !keyboard, cx),
+        SoftwareEvent::Add { keyboard, tab } => open_dialog(&opened, Open::Add(tab), !keyboard, cx),
         // Seule l'ouverture d'**Ajouter un logiciel** au clic est animée.
-        SoftwareEvent::Edit(rule_id) => open_dialog(&opened, Some(rule_id), false, cx),
+        SoftwareEvent::Edit(rule_id) => open_dialog(&opened, Open::Edit(rule_id), false, cx),
     })
     .detach();
     let send = Arc::clone(&on_action);
@@ -233,6 +252,8 @@ fn show(shell: &Rc<RefCell<Shell>>, cx: &mut App, notify: bool) -> bool {
             .new(|cx| SettingsPage::new(model.clone(), move |action, _| send(action), window, cx));
         let help = cx.new(|_| HelpPage::new(move |action, _| send_help(action)));
         main.set_page_view(Page::Software, page.clone().into(), cx);
+        let bar = cx.new(|cx| OtherFileBar::new(page.clone(), cx));
+        main.set_software_bar(bar.into(), cx);
         main.set_page_view(Page::Settings, settings.clone().into(), cx);
         main.set_page_view(Page::Help, help.into(), cx);
         (cx.entity(), settings)
@@ -244,7 +265,7 @@ fn show(shell: &Rc<RefCell<Shell>>, cx: &mut App, notify: bool) -> bool {
     let opened = Rc::clone(shell);
     cx.subscribe(&main, move |_, event, cx| match event {
         ShellEvent::Quit => on_action(UiAction::Quit),
-        ShellEvent::AddSoftware => open_dialog(&opened, None, false, cx),
+        ShellEvent::AddSoftware => open_dialog(&opened, Open::Add(AddTab::Games), false, cx),
         // Sans contrôle ou sous un dialogue, le raccourci ne fait rien, comme le bouton de la
         // page, absent ou inaccessible.
         ShellEvent::TogglePause => {
@@ -275,22 +296,32 @@ fn show(shell: &Rc<RefCell<Shell>>, cx: &mut App, notify: bool) -> bool {
     true
 }
 
-/// Ouvre **Ajouter un logiciel**, ou **Modifier** la règle `edit`, sauf sans contrôle ou par-dessus
+/// Le dialogue à ouvrir.
+enum Open {
+    Add(AddTab),
+    /// **Modifier** cette règle.
+    Edit(i32),
+}
+
+/// Ouvre un dialogue, sauf sans contrôle ou par-dessus
 /// un dialogue déjà ouvert. `animate` joue l'entrée, qu'un raccourci clavier saute.
-fn open_dialog(shell: &Rc<RefCell<Shell>>, edit: Option<i32>, animate: bool, cx: &mut App) {
+fn open_dialog(shell: &Rc<RefCell<Shell>>, open: Open, animate: bool, cx: &mut App) {
     let Some(handle) = window::handle(cx) else {
         return;
     };
-    let (model, on_action) = {
+    let (model, games, on_action) = {
         let state = shell.borrow();
         if state.model.read_only || state.dialog.is_some() {
             return;
         }
-        (state.model.clone(), Arc::clone(&state.on_action))
+        let Some(games) = state.games.clone() else {
+            return;
+        };
+        (state.model.clone(), games, Arc::clone(&state.on_action))
     };
-    let mode = match edit {
-        None => RuleDialogMode::Add,
-        Some(rule_id) => {
+    let mode = match open {
+        Open::Add(tab) => RuleDialogMode::Add(tab),
+        Open::Edit(rule_id) => {
             let Some(rule) = model.rules.iter().find(|rule| rule.id == rule_id).cloned() else {
                 return;
             };
@@ -308,6 +339,7 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, edit: Option<i32>, animate: bool, cx:
             RuleDialog::new(
                 mode,
                 &model,
+                games,
                 animate,
                 move |action, _| on_action(action),
                 window,
@@ -323,7 +355,7 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, edit: Option<i32>, animate: bool, cx:
             },
         )
         .detach();
-        main.set_dialog(Some(dialog.clone().into()), cx);
+        main.set_dialog(dialog.clone(), cx);
         let mut state = opened.borrow_mut();
         state.dialog = Some(dialog);
         state.opener = opener;
@@ -342,7 +374,7 @@ fn close_dialog(
         state.dialog = None;
         state.opener.take()
     };
-    main.set_dialog(None, cx);
+    main.close_dialog(cx);
     let focus = opener.unwrap_or_else(|| main.focus_handle(cx));
     window.focus(&focus, cx);
 }
@@ -381,6 +413,8 @@ mod tests {
     };
 
     use super::*;
+    use crate::game_list::{GameDisplay, GamesPart};
+    use crate::launchers::Launcher;
     use crate::presentation::RuleDisplay;
 
     type Sent = Arc<Mutex<Vec<UiAction>>>;
@@ -413,6 +447,7 @@ mod tests {
             page: None,
             settings: None,
             dialog: None,
+            games: None,
             opener: None,
             on_action: Arc::new(move |action| send.lock().unwrap().push(action)),
         }));
@@ -483,5 +518,80 @@ mod tests {
             sent.lock().unwrap().as_slice(),
             [UiAction::Pause, UiAction::UndoDelete]
         );
+    }
+
+    #[gpui::test]
+    fn the_first_step_opens_the_dialog_on_the_games_already_found(cx: &mut TestAppContext) {
+        let (shell, sent, mut cx) = open(cx);
+        cx.cx.update(|cx| {
+            let model = UiDisplayModel::default();
+            handle(
+                &shell,
+                UiCommand::Update {
+                    model: Box::new(model),
+                    alert: false,
+                },
+                cx,
+            );
+        });
+        cx.run_until_parked();
+        assert_eq!(sent.lock().unwrap().as_slice(), [UiAction::RequestGames]);
+        cx.cx.update(|cx| {
+            let part = GamesPart {
+                list: 1,
+                games: vec![GameDisplay {
+                    id: 0,
+                    name: "Atom".into(),
+                    launcher: Launcher::Gog,
+                    files: vec![],
+                    proposed: None,
+                    followed: None,
+                }],
+                last: true,
+            };
+            handle(&shell, UiCommand::Games(part), cx);
+        });
+        cx.run_until_parked();
+        let add = cx.debug_bounds("first-add").expect("first-add").center();
+        cx.simulate_click(add, Modifiers::none());
+        assert!(shell.borrow().dialog.is_some());
+        assert!(cx.debug_bounds("game-0").is_some());
+    }
+
+    /// Ouvre le dialogue sur des jeux recherchés, puis n'en trouve aucun : le filtre, qui avait
+    /// le focus, disparaît.
+    fn open_without_games(cx: &mut TestAppContext) -> (Rc<RefCell<Shell>>, VisualTestContext) {
+        let (shell, _, mut cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-n");
+        cx.cx.update(|cx| {
+            let part = GamesPart {
+                list: 1,
+                games: vec![],
+                last: true,
+            };
+            handle(&shell, UiCommand::Games(part), cx);
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("show-running").is_some());
+        (shell, cx)
+    }
+
+    #[gpui::test]
+    fn escape_still_closes_the_dialog_when_no_game_is_found(cx: &mut TestAppContext) {
+        let (shell, mut cx) = open_without_games(cx);
+        cx.simulate_keystrokes("escape");
+        assert!(shell.borrow().dialog.is_none());
+    }
+
+    #[gpui::test]
+    fn tab_stays_in_the_dialog_when_no_game_is_found(cx: &mut TestAppContext) {
+        let (shell, mut cx) = open_without_games(cx);
+        let dialog = shell.borrow().dialog.clone().unwrap();
+        let root = dialog.read_with(&cx, |dialog, cx| dialog.focus_handle(cx));
+        for key in ["tab", "shift-tab"].into_iter().flat_map(|key| [key; 12]) {
+            cx.simulate_keystrokes(key);
+            assert!(cx.update(|window, cx| root.contains_focused(window, cx)));
+            assert!(!focused(&root, &mut cx), "{key} reaches a control");
+        }
     }
 }

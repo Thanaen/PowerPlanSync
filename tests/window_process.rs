@@ -92,6 +92,18 @@ fn wait_visible(process_id: u32, timeout: Duration) -> Option<HWND> {
     None
 }
 
+/// Attend `WindowOpened`. Sans logiciel associé, la fenêtre demande aussi les jeux installés à son
+/// premier rendu, avant ou après cette réponse.
+fn wait_opened(actions: &mpsc::Receiver<UiAction>, timeout: Duration) {
+    let action = loop {
+        match actions.recv_timeout(timeout) {
+            Ok(UiAction::RequestGames) => {}
+            other => break other,
+        }
+    };
+    assert_eq!(action, Ok(UiAction::WindowOpened));
+}
+
 fn demo_model() -> UiDisplayModel {
     UiDisplayModel {
         observed_plan: "Équilibré (simulation)".into(),
@@ -144,13 +156,9 @@ fn it_opens_the_window_answers_and_stops_on_quit() {
         },
     )
     .unwrap();
-    let opened = window.actions.recv_timeout(Duration::from_secs(30));
-    assert_eq!(opened, Ok(UiAction::WindowOpened));
+    wait_opened(&window.actions, Duration::from_secs(30));
     write_frame(&mut window.to_window, &UiCommand::Open).unwrap();
-    assert_eq!(
-        window.actions.recv_timeout(Duration::from_secs(10)),
-        Ok(UiAction::WindowOpened)
-    );
+    wait_opened(&window.actions, Duration::from_secs(10));
     write_frame(&mut window.to_window, &UiCommand::Quit).unwrap();
     // Le processus de suivi qui quitte ferme aussitôt son canal : `Quit` reste une fermeture.
     drop(window.to_window);
@@ -176,10 +184,7 @@ fn losing_the_tracker_stops_the_window_process() {
         },
     )
     .unwrap();
-    assert_eq!(
-        actions.recv_timeout(Duration::from_secs(30)),
-        Ok(UiAction::WindowOpened)
-    );
+    wait_opened(&actions, Duration::from_secs(30));
     drop(to_window);
     assert_eq!(
         wait_exit(&mut child, Duration::from_secs(10)),

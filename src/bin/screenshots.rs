@@ -24,7 +24,7 @@ mod shots {
     use std::time::Duration;
 
     use gpui::{
-        AnyWindowHandle, AppContext as _, Context, Entity, HeadlessAppContext, IntoElement,
+        AnyWindowHandle, App, AppContext as _, Context, Entity, HeadlessAppContext, IntoElement,
         Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
         PlatformInput, Render, Styled, Window, WindowAppearance, div, point, px, size,
     };
@@ -33,12 +33,13 @@ mod shots {
         AppRule, Configuration, Cycle, Error, ExecutablePath, PlanId, PowerPlan, RuleId, Status,
         ViewState,
     };
+    use power_plan_sync::game_list::{GameDisplay, GameSearch, GamesPart, Listing, demo_catalogue};
     use power_plan_sync::interface::assets::Assets;
     use power_plan_sync::interface::first_launch::note_validating_input;
     use power_plan_sync::interface::help_page::HelpPage;
-    use power_plan_sync::interface::rule_dialog::{RuleDialog, RuleDialogMode};
+    use power_plan_sync::interface::rule_dialog::{AddTab, RuleDialog, RuleDialogMode};
     use power_plan_sync::interface::settings_page::SettingsPage;
-    use power_plan_sync::interface::software_page::SoftwarePage;
+    use power_plan_sync::interface::software_page::{OtherFileBar, SoftwarePage};
     use power_plan_sync::interface::strings;
     use power_plan_sync::interface::text_input::TextInput;
     use power_plan_sync::interface::theme::{
@@ -48,17 +49,22 @@ mod shots {
         self, Button, ButtonStyle, Message, MessageKind, Select, SelectOption, Switch,
     };
     use power_plan_sync::interface::window::{MainWindow, Page};
+    use power_plan_sync::other_file::OtherFileDisplay;
     use power_plan_sync::presentation::{
         BALANCED, Badge, HIGH_PERFORMANCE, Notice, POWER_SAVER, PlanMark, PlanTint,
         RunningAppDisplay, ULTIMATE_PERFORMANCE, UiDisplayModel, after_failed_quit, display,
         settings_unreadable, without_control,
     };
 
+    fn executable(path: &str) -> ExecutablePath {
+        ExecutablePath(path.encode_utf16().collect())
+    }
+
     fn rule(id: u64, label: &str, path: &str, plan: PlanId, enabled: bool) -> AppRule {
         AppRule {
             id: RuleId(id),
             label: label.into(),
-            executable: ExecutablePath(path.encode_utf16().collect()),
+            executable: executable(path),
             plan,
             enabled,
             alternatives: vec![],
@@ -340,10 +346,62 @@ mod shots {
         Dialog(DialogCase),
     }
 
+    /// La recherche terminée des jeux fictifs, dont Hollow Bloom est déjà suivi si `rules` le dit.
+    fn found_games(rules: &[AppRule]) -> GameSearch {
+        let listing = Listing::new(demo_catalogue().games, |path| {
+            Some(executable(path.to_str()?))
+        });
+        received(listing.display(rules))
+    }
+
+    fn received(games: Vec<GameDisplay>) -> GameSearch {
+        let mut search = GameSearch::default();
+        search.receive(GamesPart {
+            list: 1,
+            games,
+            last: true,
+        });
+        search
+    }
+
+    /// Un jeu suivi a ouvert son autre fichier.
+    fn other_file() -> UiDisplayModel {
+        let mut model = display(&waiting(), false, false, None);
+        model.other_file = Some(OtherFileDisplay {
+            id: 1,
+            label: "Hollow Bloom".into(),
+            followed: "HollowBloom.exe".into(),
+            opened: "HollowBloom_dx11.exe".into(),
+            plan_unchanged: true,
+        });
+        model
+    }
+
+    fn software_page(model: &UiDisplayModel, cx: &mut App) -> Entity<SoftwarePage> {
+        let games = cx.new(|_| found_games(&[]));
+        cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}).with_games(games))
+    }
+
+    fn show_software(
+        main: &mut MainWindow,
+        page: Entity<SoftwarePage>,
+        cx: &mut Context<MainWindow>,
+    ) {
+        main.set_page_view(Page::Software, page.clone().into(), cx);
+        let bar = cx.new(|cx| OtherFileBar::new(page, cx));
+        main.set_software_bar(bar.into(), cx);
+    }
+
     /// Les dialogues de T059 sur la page **Logiciels**, dans l'état de leur maquette.
     #[derive(Clone, Copy)]
     enum DialogCase {
-        /// **Application ouverte** : Battlefield 6 choisi, une application inaccessible.
+        /// Trois jeux choisis, dont un avec un de ses deux fichiers.
+        Games,
+        /// La liste des fichiers d'un jeu coché, ouverte.
+        GamesFile,
+        GamesSearching,
+        NoGames,
+        /// **Applications ouvertes** : Battlefield 6 choisi, une application inaccessible.
         Add,
         /// Rien de choisi puis Entrée : chaque champ dit quoi corriger.
         AddInvalid,
@@ -359,13 +417,44 @@ mod shots {
         cx: &mut Context<RuleDialog>,
     ) -> RuleDialog {
         let mode = match case {
-            DialogCase::Add | DialogCase::AddInvalid => RuleDialogMode::Add,
+            DialogCase::Add | DialogCase::AddInvalid => RuleDialogMode::Add(AddTab::Applications),
+            DialogCase::Games
+            | DialogCase::GamesFile
+            | DialogCase::GamesSearching
+            | DialogCase::NoGames => RuleDialogMode::Add(AddTab::Games),
             DialogCase::EditMissing => RuleDialogMode::Edit {
                 rule: Box::new(model.rules[2].clone()),
                 missing: true,
             },
         };
-        let mut dialog = RuleDialog::new(mode, model, animate, |_, _| {}, window, cx);
+        let search = match case {
+            DialogCase::GamesSearching => GameSearch::default(),
+            DialogCase::NoGames => received(vec![]),
+            _ => found_games(&[rule(
+                1,
+                "Hollow Bloom",
+                r"D:\Jeux\Steam\steamapps\common\Hollow Bloom\HollowBloom.exe",
+                HIGH_PERFORMANCE,
+                true,
+            )]),
+        };
+        let search = cx.new(|_| search);
+        let results = search.clone();
+        let mut dialog = RuleDialog::new(mode, model, search, animate, |_, _| {}, window, cx);
+        if !matches!(case, DialogCase::GamesSearching) {
+            results.update(cx, |search, cx| {
+                search.searching = false;
+                cx.notify();
+            });
+        }
+        let toggle = |dialog: &mut RuleDialog, games: &[usize], cx: &mut Context<RuleDialog>| {
+            dialog.games().clone().update(cx, |tab, cx| {
+                for game in games {
+                    tab.toggle(*game, cx);
+                }
+            });
+            dialog.select_plan(1, cx);
+        };
         match case {
             DialogCase::Add => {
                 let bf6 = r"C:\Jeux\EA\Battlefield 6\bf6.exe";
@@ -381,14 +470,25 @@ mod shots {
                     cx,
                 );
                 dialog.choose(0, cx);
-                dialog.set_executable(bf6.into(), "Battlefield 6".into(), cx);
+                dialog.show_file(bf6.into(), "Battlefield 6".into(), cx);
                 dialog.select_plan(1, cx);
             }
             DialogCase::AddInvalid => {
                 dialog.set_running_apps(Vec::new(), cx);
                 dialog.confirm(window, cx);
             }
-            DialogCase::EditMissing => {}
+            DialogCase::Games => {
+                toggle(&mut dialog, &[0, 1, 5], cx);
+                dialog
+                    .games()
+                    .clone()
+                    .update(cx, |tab, cx| tab.choose_file(1, 0, cx));
+            }
+            DialogCase::GamesFile => {
+                toggle(&mut dialog, &[0, 1, 5], cx);
+                dialog.games().clone().update(cx, |tab, _| tab.open_menu(1));
+            }
+            DialogCase::GamesSearching | DialogCase::NoGames | DialogCase::EditMissing => {}
         }
         dialog
     }
@@ -577,12 +677,12 @@ mod shots {
     fn motion(cx: &mut HeadlessAppContext, output: &Path) -> anyhow::Result<()> {
         cx.update(|cx| cx.set_global(ForcedAppearance(WindowAppearance::Dark)));
         let main_window = |cx: &mut HeadlessAppContext, model: UiDisplayModel| {
-            let page = cx.update(|cx| cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {})));
+            let page = cx.update(|cx| software_page(&model, cx));
             let shown = page.clone();
             let window = cx.open_window(size(px(960.), px(660.)), move |window, cx| {
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model, window, cx);
-                    main.set_page_view(Page::Software, shown.into(), cx);
+                    show_software(&mut main, shown, cx);
                     main
                 })
             })?;
@@ -637,12 +737,12 @@ mod shots {
 
         let model = display(&active(), false, false, None);
         let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
-            let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+            let page = software_page(&model, cx);
             let dialog = cx.new(|cx| dialog(DialogCase::Add, &model, true, window, cx));
             cx.new(|cx| {
                 let mut main = MainWindow::new(model.clone(), window, cx);
-                main.set_page_view(Page::Software, page.into(), cx);
-                main.set_dialog(Some(dialog.into()), cx);
+                show_software(&mut main, page, cx);
+                main.set_dialog(dialog, cx);
                 main
             })
         })?;
@@ -837,6 +937,27 @@ mod shots {
                 display(&first_launch(true, false), false, false, None),
             ),
             (
+                "other-file",
+                WindowAppearance::Light,
+                960.,
+                660.,
+                other_file(),
+            ),
+            (
+                "other-file-narrow",
+                WindowAppearance::Dark,
+                420.,
+                760.,
+                other_file(),
+            ),
+            (
+                "other-file-minimum",
+                WindowAppearance::Light,
+                360.,
+                420.,
+                other_file(),
+            ),
+            (
                 "first-launch-narrow",
                 WindowAppearance::Dark,
                 420.,
@@ -946,10 +1067,10 @@ mod shots {
         for (name, appearance, width, height, model) in cases {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     main
                 })
             })?;
@@ -962,10 +1083,10 @@ mod shots {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = display(&active(), false, false, None);
             let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     main
                 })
             })?;
@@ -1098,10 +1219,10 @@ mod shots {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = shown(active());
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     main
                 })
             })?;
@@ -1124,41 +1245,49 @@ mod shots {
             view.observed_plan = Some(BALANCED);
             display(&view, false, false, None)
         };
+        let games = display(&waiting(), false, false, None);
+        let (dark, light) = (WindowAppearance::Dark, WindowAppearance::Light);
+        let (wide, narrow) = ((960., 660.), (420., 760.));
         let dialogs = [
+            ("add-games", dark, wide, DialogCase::Games, &games),
+            ("add-games-light", light, wide, DialogCase::Games, &games),
+            ("add-games-file", light, wide, DialogCase::GamesFile, &games),
             (
-                "add-rule",
-                WindowAppearance::Dark,
-                DialogCase::Add,
-                empty.clone(),
+                "add-games-searching",
+                light,
+                wide,
+                DialogCase::GamesSearching,
+                &games,
             ),
-            (
-                "add-rule-light",
-                WindowAppearance::Light,
-                DialogCase::Add,
-                empty.clone(),
-            ),
+            ("add-games-none", light, wide, DialogCase::NoGames, &games),
+            ("add-games-narrow", light, narrow, DialogCase::Games, &games),
+            ("add-rule", dark, wide, DialogCase::Add, &empty),
+            ("add-rule-light", light, wide, DialogCase::Add, &empty),
+            ("add-rule-narrow", light, narrow, DialogCase::Add, &empty),
             (
                 "add-rule-invalid",
-                WindowAppearance::Dark,
+                dark,
+                wide,
                 DialogCase::AddInvalid,
-                empty,
+                &empty,
             ),
             (
                 "edit-rule",
-                WindowAppearance::Dark,
+                dark,
+                wide,
                 DialogCase::EditMissing,
-                display(&active(), false, false, None),
+                &shown(active()),
             ),
         ];
-        for (name, appearance, case, model) in dialogs {
+        for (name, appearance, (width, height), case, model) in dialogs {
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
-            let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
-                let dialog = cx.new(|cx| dialog(case, &model, false, window, cx));
+            let window = cx.open_window(size(px(width), px(height)), |window, cx| {
+                let page = software_page(model, cx);
+                let dialog = cx.new(|cx| dialog(case, model, false, window, cx));
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
-                    main.set_dialog(Some(dialog.into()), cx);
+                    show_software(&mut main, page, cx);
+                    main.set_dialog(dialog, cx);
                     main
                 })
             })?;
@@ -1232,6 +1361,20 @@ mod shots {
                 View::Dialog(DialogCase::Add),
                 shown(active()),
             ),
+            shot(
+                "text-200-add-games",
+                None,
+                200,
+                View::Dialog(DialogCase::Games),
+                shown(active()),
+            ),
+            shot(
+                "contrast-add-games",
+                night,
+                100,
+                View::Dialog(DialogCase::GamesFile),
+                shown(active()),
+            ),
             shot("contrast-dark", night, 100, View::Software, shown(active())),
             shot("contrast-help", night, 100, View::Help, shown(active())),
             shot(
@@ -1277,7 +1420,7 @@ mod shots {
                 cx.set_global(TextScale::from_percent(text));
             });
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
-                let page = cx.new(|_| SoftwarePage::new(model.clone(), |_, _| {}));
+                let page = software_page(&model, cx);
                 let help = matches!(view, View::Help).then(|| cx.new(|_| HelpPage::new(|_, _| {})));
                 let settings = matches!(view, View::Settings)
                     .then(|| cx.new(|cx| SettingsPage::new(model.clone(), |_, _| {}, window, cx)));
@@ -1289,7 +1432,7 @@ mod shots {
                 };
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
-                    main.set_page_view(Page::Software, page.into(), cx);
+                    show_software(&mut main, page, cx);
                     if let Some(settings) = settings {
                         main.set_page_view(Page::Settings, settings.into(), cx);
                         main.show_page(Page::Settings, cx);
@@ -1298,7 +1441,9 @@ mod shots {
                         main.set_page_view(Page::Help, help.into(), cx);
                         main.show_page(Page::Help, cx);
                     }
-                    main.set_dialog(dialog.map(Into::into), cx);
+                    if let Some(dialog) = dialog {
+                        main.set_dialog(dialog, cx);
+                    }
                     main
                 })
             })?;

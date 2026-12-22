@@ -48,14 +48,102 @@ pub const DELETE: &str = "Supprimer";
 pub fn edit_title(label: &str) -> String {
     format!("Modifier {label}")
 }
-pub const SOFTWARE: &str = "Logiciel";
 pub const BROWSE: &str = "Parcourir…";
-pub const RUNNING_APP: &str = "Application ouverte";
 pub const RUNNING_APPS: &str = "Applications ouvertes";
 pub const FILTER_RUNNING: &str = "Filtrer les applications ouvertes";
 pub const RUNNING_LOADING: &str = "Recherche des applications ouvertes…";
 pub const NO_RUNNING: &str = "Aucune application ouverte.";
-pub const NO_RUNNING_MATCH: &str = "Aucune application ouverte ne correspond.";
+pub const NO_RUNNING_MATCH: &str = "Aucune application ouverte ne correspond à ce filtre.";
+pub const SOURCES: &str = "Où chercher le logiciel";
+pub const INSTALLED_GAMES: &str = "Jeux installés";
+pub const FILTER_GAMES: &str = "Filtrer les jeux";
+pub const GAMES_LOADING: &str = "Recherche des jeux installés…";
+pub const NO_GAME_MATCH: &str = "Aucun jeu ne correspond à ce filtre.";
+pub const NO_GAME: &str = "Aucun jeu trouvé";
+pub const NO_GAME_TEXT: &str = "PowerPlanSync a cherché dans Steam, Epic Games, GOG, EA app, \
+     Ubisoft Connect et Battle.net. Si votre jeu n’y est pas, choisissez son fichier. Vous pouvez \
+     aussi l’ouvrir, puis le choisir dans les applications ouvertes.";
+pub const SHOW_RUNNING: &str = "Voir les applications ouvertes";
+pub const ALREADY_LISTED: &str = "Déjà dans la liste";
+pub const CHOOSE_GAME_FILE: &str = "Choisir le fichier";
+pub const OTHER_FILE: &str = "Autre fichier…";
+pub const FILE_HELP: &str = "Dans le doute, prenez le premier. Si le jeu ouvre un autre fichier, \
+     PowerPlanSync l’indiquera sous la liste des logiciels.";
+
+pub fn other_file_title(game: &str) -> String {
+    format!("Un autre fichier {} s’est ouvert", of(game))
+}
+
+pub fn other_file_text(followed: &str, opened: &str, plan_unchanged: bool) -> String {
+    let plan = if plan_unchanged {
+        " Le plan n’a pas changé."
+    } else {
+        ""
+    };
+    format!(
+        "PowerPlanSync suit {followed}, pas {opened}.{plan} Si le jeu utilise {opened}, suivez ce \
+         fichier à la place."
+    )
+}
+
+pub fn keep_file(name: &str) -> String {
+    format!("Garder {}", shortened(name))
+}
+
+pub fn replace_with(name: &str) -> String {
+    format!("Remplacer par {}", shortened(name))
+}
+
+/// Un nom de fichier pour un bouton, qui ne passe pas à la ligne : le milieu d'un nom long saute.
+fn shortened(name: &str) -> String {
+    const KEPT: usize = 14;
+    let letters: Vec<char> = name.chars().collect();
+    if letters.len() <= KEPT * 2 {
+        return name.into();
+    }
+    let part = |letters: &[char]| letters.iter().collect::<String>();
+    format!(
+        "{}…{}",
+        part(&letters[..KEPT]),
+        part(&letters[letters.len() - KEPT..])
+    )
+}
+
+pub const CHOOSE_GAME: &str = "Choisissez au moins un jeu.";
+
+/// « Steam · 2 fichiers possibles », tant qu'aucun fichier n'est choisi.
+pub fn possible_files(count: usize) -> String {
+    match count {
+        0 => "aucun fichier trouvé".into(),
+        1 => "1 fichier possible".into(),
+        _ => format!("{count} fichiers possibles"),
+    }
+}
+
+pub fn games_chosen(count: usize) -> String {
+    match count {
+        1 => "1 jeu choisi".into(),
+        _ => format!("{count} jeux choisis"),
+    }
+}
+
+pub fn add_games(count: usize) -> String {
+    match count {
+        0 => ADD.into(),
+        1 => "Ajouter 1 jeu".into(),
+        _ => format!("Ajouter {count} jeux"),
+    }
+}
+
+/// Le nom lu du bouton qui choisit le fichier d'un jeu.
+pub fn game_file(game: &str) -> String {
+    format!("Fichier {}", of(game))
+}
+
+pub fn choose_file_of(game: &str) -> String {
+    format!("Choisissez le fichier {}.", of(game))
+}
+
 pub const INACCESSIBLE: &str = "Fichier inaccessible · impossible à suivre";
 pub const FILE: &str = "Fichier";
 pub const SAME_NAME: &str = "Le même nom dans un autre dossier compte comme un autre logiciel.";
@@ -381,6 +469,26 @@ pub const GETTING_STARTED: &str = "Pour commencer";
 pub const NOTHING_BEFORE_ACTIVATION: &str = "rien ne change dans Windows avant l’étape 3";
 pub const STEP_ADD_HINT: &str =
     "Choisissez le fichier du logiciel ou une application déjà ouverte, puis son plan.";
+pub const CHOOSE_GAMES: &str = "Choisir parmi ces jeux";
+pub const CHOOSE_ONLY_GAME: &str = "Choisir ce jeu";
+pub const ADD_OTHER_SOFTWARE: &str = "Ajouter un autre logiciel";
+
+pub fn games_found(count: usize) -> String {
+    match count {
+        1 => "1 jeu trouvé sur ce PC\u{a0}:".into(),
+        _ => format!("{count} jeux trouvés sur ce PC\u{a0}:"),
+    }
+}
+
+/// Les jeux qui ne tiennent pas dans l'étape 1.
+pub fn other_games(count: usize) -> Option<String> {
+    match count {
+        0 => None,
+        1 => Some("et 1 autre".into()),
+        _ => Some(format!("et {count} autres")),
+    }
+}
+
 pub const STEP_ADD_FOLLOW: &str =
     "Ajoutez un logiciel, ou activez Suivre sur un logiciel de la liste ci-dessous.";
 pub const STEP_ADD_REPLAN: &str =

@@ -954,12 +954,13 @@ impl RenderOnce for Message {
 
 /// L'erreur d'un champ, sous lui : **Ce plan n'existe plus dans Windows…**.
 pub fn field_error(
-    id: impl Into<ElementId>,
+    id: &'static str,
     text: impl Into<SharedString>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
     let text = text.into();
     div()
+        .debug_selector(|| id.into())
         .id(id)
         .role(Role::Alert)
         .aria_label(text.clone())
@@ -986,7 +987,8 @@ actions!(
 /// La pastille d'une ligne : liste des plans et logiciels associés.
 pub const ROW_PILL: Rems = rem(22.);
 
-const SELECT_CONTEXT: &str = "Select";
+/// Les touches d'une liste déroulante : flèches, Entrée, Espace et Échap.
+pub const SELECT_CONTEXT: &str = "Select";
 
 pub fn bind_keys(cx: &mut App) {
     let context = Some(SELECT_CONTEXT);

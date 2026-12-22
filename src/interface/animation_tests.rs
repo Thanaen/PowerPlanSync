@@ -3,12 +3,15 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    Bounds, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, TestAppContext,
-    VisualTestContext, point, px,
+    AppContext as _, Bounds, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels,
+    TestAppContext, VisualTestContext, point, px, size,
 };
 
-use crate::interface::rule_dialog::{RuleDialog, RuleDialogMode};
-use crate::interface::software_page::{SoftwareEvent, SoftwarePage};
+use crate::game_list::{GameDisplay, GameSearch, GamesPart};
+use crate::interface::rule_dialog::{AddTab, RuleDialog, RuleDialogMode};
+use crate::interface::software_page::{OtherFileBar, SoftwareEvent, SoftwarePage};
+use crate::launchers::Launcher;
+use crate::other_file::{OtherFileAnswer, OtherFileDisplay};
 use crate::presentation::{
     PlanDisplay, PlanMark, PlanTint, Route, RoutePlan, RouteStep, RuleDisplay, UiAction,
     UiDisplayModel,
@@ -282,8 +285,14 @@ fn add_software_says_whether_a_key_pressed_it(cx: &mut TestAppContext) {
     assert_eq!(
         events.borrow().as_slice(),
         [
-            SoftwareEvent::Add { keyboard: false },
-            SoftwareEvent::Add { keyboard: true }
+            SoftwareEvent::Add {
+                keyboard: false,
+                tab: AddTab::Games
+            },
+            SoftwareEvent::Add {
+                keyboard: true,
+                tab: AddTab::Games
+            }
         ]
     );
 }
@@ -291,7 +300,9 @@ fn add_software_says_whether_a_key_pressed_it(cx: &mut TestAppContext) {
 fn open_dialog(cx: &mut TestAppContext, animate: bool) -> &mut VisualTestContext {
     let model = model(&["Atom"]);
     let (_, cx) = cx.add_window_view(move |window, cx| {
-        RuleDialog::new(RuleDialogMode::Add, &model, animate, |_, _| {}, window, cx)
+        let games = cx.new(|_| GameSearch::default());
+        let mode = RuleDialogMode::Add(AddTab::Games);
+        RuleDialog::new(mode, &model, games, animate, |_, _| {}, window, cx)
     });
     cx
 }
@@ -654,4 +665,155 @@ fn a_change_during_the_opening_shows_the_new_state_at_once(cx: &mut TestAppConte
     // La fin d'un cycle ne s'anime pas non plus.
     set_model(&page, waiting(), cx);
     assert_route_at_once(cx);
+}
+
+fn other_file(id: u32) -> OtherFileDisplay {
+    OtherFileDisplay {
+        id,
+        label: "Atom".into(),
+        followed: "atom.exe".into(),
+        opened: "atom_dx11.exe".into(),
+        plan_unchanged: true,
+    }
+}
+
+fn open_bar(cx: &mut TestAppContext) -> (Entity<SoftwarePage>, &mut VisualTestContext, Actions) {
+    let actions = Actions::default();
+    let sent = Rc::clone(&actions);
+    let page = cx.new(|_| {
+        SoftwarePage::new(model(&["Atom"]), move |action, _| {
+            sent.borrow_mut().push(action)
+        })
+    });
+    let shown = page.clone();
+    let (_, cx) = cx.add_window_view(move |_, cx| OtherFileBar::new(shown, cx));
+    (page, cx, actions)
+}
+
+#[gpui::test]
+fn another_file_slides_in_once_and_its_buttons_answer_it(cx: &mut TestAppContext) {
+    let (page, cx, actions) = open_bar(cx);
+    assert!(cx.debug_bounds("other-file").is_none());
+    let mut reported = model(&["Atom"]);
+    reported.other_file = Some(other_file(3));
+    set_model(&page, reported.clone(), cx);
+    let entering = top(cx, "other-file");
+    assert!(next_frame_requested(cx, Duration::from_millis(250)));
+    let rest = top(cx, "other-file");
+    assert!(entering > rest);
+    // Le plan change ensuite : le même message ne rejoue pas son entrée.
+    reported.other_file.as_mut().unwrap().plan_unchanged = false;
+    set_model(&page, reported, cx);
+    assert_eq!(top(cx, "other-file"), rest);
+    click(cx, "keep-file");
+    click(cx, "replace-file");
+    let answer = |answer| UiAction::AnswerOtherFile { id: 3, answer };
+    assert_eq!(
+        actions.borrow().as_slice(),
+        [
+            answer(OtherFileAnswer::Keep),
+            answer(OtherFileAnswer::Replace)
+        ]
+    );
+}
+
+#[gpui::test]
+fn another_file_leaves_room_for_the_page_and_scrolls_to_its_focused_button(
+    cx: &mut TestAppContext,
+) {
+    let (page, cx, _) = open_bar(cx);
+    cx.simulate_resize(size(px(360.), px(420.)));
+    let mut reported = model(&["Atom"]);
+    reported.other_file = Some(other_file(1));
+    set_model(&page, reported, cx);
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    let bar = cx.debug_bounds("other-file-bar").unwrap();
+    assert!(bar.size.height <= px(190.), "{bar:?}");
+    assert!(cx.debug_bounds("keep-file").unwrap().bottom() > bar.bottom());
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("keep-file").unwrap().bottom() <= bar.bottom());
+}
+
+#[gpui::test]
+fn an_undoable_removal_hides_the_other_file_until_it_ends(cx: &mut TestAppContext) {
+    let (page, cx, _) = open_bar(cx);
+    let mut reported = model(&["Atom"]);
+    reported.other_file = Some(other_file(1));
+    reported.removed = Some("Blender".into());
+    set_model(&page, reported.clone(), cx);
+    assert!(cx.debug_bounds("other-file").is_none());
+    reported.removed = None;
+    set_model(&page, reported, cx);
+    let shown = top(cx, "other-file");
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    assert_eq!(top(cx, "other-file"), shown, "an old message does not move");
+}
+
+fn first_steps(cx: &mut TestAppContext, count: usize) -> (&mut VisualTestContext, Events) {
+    let search = cx.new(|_| GameSearch::default());
+    let mut model = model(&[]);
+    model.automation_enabled = false;
+    let actions = Actions::default();
+    let (sent, games) = (Rc::clone(&actions), search.clone());
+    let (page, cx) = cx.add_window_view(move |_, _| {
+        SoftwarePage::new(model, move |action, _| sent.borrow_mut().push(action)).with_games(games)
+    });
+    assert_eq!(actions.borrow().as_slice(), [UiAction::RequestGames]);
+    let events = Events::default();
+    let seen = Rc::clone(&events);
+    cx.update(|_, cx| {
+        cx.subscribe(&page, move |_, event: &SoftwareEvent, _| {
+            seen.borrow_mut().push(*event)
+        })
+        .detach()
+    });
+    let games = (0..count)
+        .map(|id| GameDisplay {
+            id: id as u32,
+            name: format!("Jeu {id}"),
+            launcher: Launcher::Steam,
+            files: vec![],
+            proposed: None,
+            followed: None,
+        })
+        .collect();
+    search.update(cx, |search, cx| {
+        search.receive(GamesPart {
+            list: 1,
+            games,
+            last: true,
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    (cx, events)
+}
+
+type Events = Rc<RefCell<Vec<SoftwareEvent>>>;
+
+#[gpui::test]
+fn the_first_step_opens_the_tab_its_button_names(cx: &mut TestAppContext) {
+    let (cx, events) = first_steps(cx, 4);
+    click(cx, "first-add");
+    click(cx, "first-add-other");
+    let add = |tab| SoftwareEvent::Add {
+        keyboard: false,
+        tab,
+    };
+    assert_eq!(
+        events.borrow().as_slice(),
+        [add(AddTab::Games), add(AddTab::Applications)]
+    );
+}
+
+#[gpui::test]
+fn without_a_game_the_first_step_keeps_one_button(cx: &mut TestAppContext) {
+    let (cx, _) = first_steps(cx, 0);
+    assert!(cx.debug_bounds("first-add").is_some());
+    assert!(cx.debug_bounds("first-add-other").is_none());
 }

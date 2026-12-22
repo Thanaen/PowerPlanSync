@@ -9,14 +9,16 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Font, FontWeight, HighlightStyle,
-    Hsla, IntoElement, KeyBinding, ParentElement, Pixels, Rems, Render, Role, SharedString, Styled,
-    StyledText, Subscription, TextRun, Window, actions, div, prelude::*, px,
+    Hsla, IntoElement, KeyBinding, ParentElement, Pixels, Rems, Render, Role, ScrollHandle,
+    SharedString, Styled, StyledText, Subscription, TextRun, Window, actions, div, prelude::*, px,
 };
 
+use crate::game_list::GameSearch;
 use crate::interface::first_launch::{self, AddRequested, FirstLaunch};
 use crate::interface::messages;
 use crate::interface::motion::{self, Entrance};
 use crate::interface::route;
+use crate::interface::rule_dialog::AddTab;
 use crate::interface::strings;
 use crate::interface::theme::spacing::*;
 use crate::interface::theme::{
@@ -27,6 +29,7 @@ use crate::interface::widgets::{
     plan_pill, readable,
 };
 use crate::interface::window::{is_narrow, needs_action, status_color};
+use crate::other_file::OtherFileDisplay;
 use crate::presentation::{
     Automation, Badge, Notice, Route, RuleDisplay, UiAction, UiDisplayModel,
 };
@@ -67,6 +70,7 @@ pub enum SoftwareEvent {
     /// `keyboard` : pressé à Entrée ou Espace, le dialogue paraît sans animation.
     Add {
         keyboard: bool,
+        tab: AddTab,
     },
     Edit(i32),
 }
@@ -99,6 +103,8 @@ pub struct SoftwarePage {
     /// Le logiciel que **Supprimer** vient de retirer : le focus attend son propre message,
     /// pas celui d'un retrait précédent encore affiché.
     focus_undo: Option<String>,
+    games: Option<Entity<GameSearch>>,
+    other_file_entrance: Entrance,
 }
 
 impl EventEmitter<SoftwareEvent> for SoftwarePage {}
@@ -129,11 +135,42 @@ impl SoftwarePage {
             announcement: None,
             undo_focus: None,
             focus_undo: None,
+            games: None,
+            other_file_entrance: Entrance::at_rest(),
         }
+    }
+
+    /// Les jeux installés que « Pour commencer » annonce.
+    pub fn with_games(mut self, games: Entity<GameSearch>) -> Self {
+        self.games = Some(games);
+        self
+    }
+
+    /// Le message « autre fichier », sauf si celui d'un retrait annulable est affiché.
+    fn other_file(&self) -> Option<&OtherFileDisplay> {
+        let model = &self.model;
+        model
+            .other_file
+            .as_ref()
+            .filter(|_| !model.can_undo() && !model.read_only && !first_launch::shown(model))
+    }
+
+    /// Une action de la page passe devant **Remplacer** : **Reprendre** ou celle d'un message.
+    fn has_primary_action(&self) -> bool {
+        let model = &self.model;
+        model.pause_toggle() == Some(UiAction::Resume)
+            || chosen_in_windows(model).is_some()
+            || model
+                .notice
+                .as_ref()
+                .and_then(messages::content)
+                .is_some_and(|content| !content.actions.is_empty())
     }
 
     pub fn set_model(&mut self, model: UiDisplayModel, cx: &mut Context<Self>) {
         if self.model != model {
+            let arrived = model.other_file.as_ref().map(|other| other.id)
+                != self.model.other_file.as_ref().map(|other| other.id);
             let now = cx.background_executor().now();
             if configured_differently(&self.model, &model) {
                 self.touched.set(Some(now));
@@ -190,7 +227,17 @@ impl SoftwarePage {
                 let model = model.clone();
                 steps.update(cx, |steps, cx| steps.set_model(model, cx));
             }
+            let reported = self.other_file().map(|other| other.id);
             self.model = model;
+            let now = self.other_file().map(|other| other.id);
+            if now.is_some() && now != reported {
+                // Le retrait terminé découvre un message plus ancien, qui ne s'anime pas.
+                self.other_file_entrance = if arrived {
+                    Entrance::default()
+                } else {
+                    Entrance::at_rest()
+                };
+            }
             cx.notify();
         }
     }
@@ -198,6 +245,7 @@ impl SoftwarePage {
     /// La page n'est pas à l'écran : à son retour, le schéma est déjà en place.
     pub fn settle(&mut self) {
         self.opening = Entrance::at_rest();
+        self.other_file_entrance = Entrance::at_rest();
     }
 
     fn first_launch(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<FirstLaunch> {
@@ -205,10 +253,12 @@ impl SoftwarePage {
             return steps.clone();
         }
         let (model, on_action) = (self.model.clone(), Rc::clone(&self.on_action));
-        let steps = cx.new(|cx| FirstLaunch::new(model, on_action, window, cx));
+        let games = self.games.clone();
+        let steps = cx.new(|cx| FirstLaunch::new(model, on_action, games, window, cx));
         let relay = cx.subscribe(&steps, |_, _, event: &AddRequested, cx| {
             cx.emit(SoftwareEvent::Add {
                 keyboard: event.keyboard,
+                tab: event.tab,
             })
         });
         self.first_launch = Some((steps.clone(), relay));
@@ -235,13 +285,14 @@ impl SoftwarePage {
         let add = button(
             "add",
             strings::ADD_SOFTWARE,
-            !resume && self.model.notice.is_none(),
+            !resume && self.model.notice.is_none() && self.other_file().is_none(),
         )
         .icon("plus")
         .keys(strings::ADD_KEYS)
         .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
             cx.emit(SoftwareEvent::Add {
                 keyboard: event.is_keyboard(),
+                tab: AddTab::Games,
             })
         }));
         if resume {
@@ -1154,7 +1205,7 @@ impl Render for SoftwarePage {
             .children(removal)
         };
         if narrow {
-            self.settle();
+            self.opening = Entrance::at_rest();
         }
         let opening = self.opening.time(motion::DIALOG, window, cx);
         let diagram = self.route.as_ref().map(|route| {
@@ -1184,6 +1235,69 @@ impl Render for SoftwarePage {
                     .size_0()
                     .overflow_hidden(),
             )
+    }
+}
+
+/// Le message « autre fichier », épinglé sous la page : il ne déplace aucune ligne et reste
+/// visible quand la liste défile.
+pub struct OtherFileBar {
+    page: Entity<SoftwarePage>,
+    /// Contient les deux boutons : le message défile jusqu'à eux au clavier.
+    focus: FocusHandle,
+    focused: bool,
+    scroll: ScrollHandle,
+    _subscription: Subscription,
+}
+
+impl OtherFileBar {
+    pub fn new(page: Entity<SoftwarePage>, cx: &mut Context<Self>) -> Self {
+        let subscription = cx.observe(&page, |_, _, cx| cx.notify());
+        Self {
+            page,
+            focus: cx.focus_handle(),
+            focused: false,
+            scroll: ScrollHandle::new(),
+            _subscription: subscription,
+        }
+    }
+}
+
+impl Render for OtherFileBar {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(window, cx);
+        let page = self.page.read(cx);
+        let Some(message) = page.other_file().map(|other| {
+            messages::other_file(other, !page.has_primary_action(), &page.on_action, &theme)
+        }) else {
+            return div().into_any_element();
+        };
+        let focused = self.focus.contains_focused(window, cx);
+        if focused && !self.focused {
+            self.scroll.scroll_to_bottom();
+        }
+        self.focused = focused;
+        let time = self.page.update(cx, |page, cx| {
+            page.other_file_entrance.time(motion::MENU, window, cx)
+        });
+        div()
+            .debug_selector(|| "other-file-bar".into())
+            .id("other-file-bar")
+            .track_focus(&self.focus)
+            .flex_none()
+            // Dans une petite fenêtre, la page garde au moins sa part.
+            .max_h(window.viewport_size().height * 0.45)
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .px(if is_narrow(window) { BASE_16 } else { BASE_24 })
+            .py(BASE_12)
+            .border_t_1()
+            .border_color(theme.border_variant)
+            .child(
+                motion::slide_in(time, px(4.))
+                    .apply(div().debug_selector(|| "other-file".into()))
+                    .child(message),
+            )
+            .into_any_element()
     }
 }
 
