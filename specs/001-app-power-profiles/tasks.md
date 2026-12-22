@@ -53,7 +53,7 @@ Les résultats inconnus restent marqués.
 
 **Purpose**: établir les invariants et les adaptateurs communs.
 
-- [x] T007 Définir les identités, états, observations et événements de `data-model.md` dans `src/domain.rs`, y compris `automation_enabled` distinct de `paused`. Couvre FR-002, FR-004, FR-005, FR-006, FR-024, FR-025.
+- [x] T007 Définir les identités, états, observations et événements de `data-model.md` dans `src/domain.rs`, y compris `automation_enabled` distinct de `paused`, avec les contraintes de `data-model.md` sur `RuleId`, `AppRule.ExecutablePath` (un chemin, une seule règle), `ConfigurationV1.schema_version`, `ConfigurationV1.return_plan` (obligatoire avant activation), `ProcessInstance` et `Cycle`. Couvre FR-002, FR-004, FR-005, FR-006, FR-024, FR-025.
 - [x] T008 [P] Écrire les scénarios de fichier interrompu, invalide, version future et erreur de journal dans `tests/storage_failures.rs`. Couvre FR-011, FR-017, FR-026.
 - [x] T009 Implémenter stockage versionné, remplacement durable, sauvegarde et journal récupérable dans `src/storage.rs`. Couvre FR-011, FR-017.
 - [x] T010 [P] Implémenter le catalogue et les appels Win32 bornés dans `src/windows/mod.rs` et `src/windows/power.rs`, avec gestion des allocations et codes d'erreur. Couvre FR-001, FR-010, FR-013, FR-022.
@@ -358,3 +358,15 @@ Le plan suppose une UI française. Slint était le candidat initial ; GPUI le re
 produit du 2026-10-25 (D12). Un échec mesuré de GPUI revient au responsable produit avec une décision
 écrite. Depuis D19, l'interface suit Aiguillage ; Bientôt GPUI n'est pas modifié depuis ce dépôt. L'absence de Rust dans l'environnement actuel est traitée par T001.
 L'outil ne garantit ni une hausse des FPS, ni une restauration immédiate après sa fermeture forcée.
+
+## Phase 18: Convergence
+
+- [ ] T101 Oublier la demande de **Quitter** dès qu'une autre commande est donnée, dans `src/runtime.rs` : après un retour échoué puis **Mettre en pause** ou un réglage enregistré, **Réessayer** ferme encore l'application et le message « Le retour a échoué » revient à tort per FR-012, FR-013 (contradicts)
+- [ ] T102 Quand l'automatisation est bloquée, afficher et signaler la raison du blocage plutôt qu'une erreur plus ancienne ou un avertissement de démarrage, dans `src/presentation.rs` per FR-013, FR-023 (partial)
+- [ ] T103 Ouvrir par **Ouvrir les options d'alimentation** la page de Windows où l'on choisit un plan, et non celle de la mise en veille, dans `src/runtime.rs` ; à confirmer sur un Windows réel avec T080 per FR-013 (partial)
+- [ ] T104 Après un plan choisi dans Windows, nommer dans le message le plan que **Reprendre l'automatisation** appliquera vraiment : premier logiciel suivi encore ouvert, rien sur batterie non autorisée, dans `src/presentation.rs` per FR-018 (partial)
+- [ ] T105 Au redémarrage sur un cycle interrompu, ne pas revenir au plan de retour sur une liste de processus incomplète : attendre une liste sûre au plus dix secondes, dans `src/coordinator.rs` et `src/engine.rs` per FR-011, FR-023 (partial)
+- [ ] T106 Garder la pause quand un plan est choisi dans Windows pendant un retour refusé, dans `src/coordinator.rs` : **Réessayer** passe aujourd'hui à « Suspendue » alors que la pause est enregistrée per FR-012 (partial)
+- [ ] T107 Pendant les trois secondes de grâce, annoncer le logiciel suivi qui prend le relais au lieu d'un retour, dans `src/presentation.rs` per FR-018 (partial)
+- [ ] T108 Remplacer « règle » par « logiciel » dans les messages visibles de `src/domain.rs` et `src/runtime.rs` per contracts/user-interface.md (partial)
+- [ ] T109 Reconnaître comme « Déjà dans la liste » un jeu suivi par un fichier choisi à la main dans son dossier, dans `src/game_list.rs` per FR-027, FR-028 (partial)

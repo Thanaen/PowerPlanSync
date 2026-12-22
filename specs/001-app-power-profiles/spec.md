@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-20
 
-**Status**: Draft, prêt pour les prototypes de faisabilité
+**Status**: Implémentée, validation avant livraison en cours
 
 **Input**: « Quand je lance Battlefield 6, Windows passe en Haute performance, puis revient en Recommandé. Projet Rust léger, interface accessible, conception entièrement via spec-kit. »
 
