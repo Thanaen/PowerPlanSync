@@ -161,7 +161,7 @@ fn next_rule_id(rules: &[AppRule]) -> Result<RuleId, String> {
     last.checked_add(1)
         .filter(|id| *id <= i32::MAX as u64)
         .map(RuleId)
-        .ok_or_else(|| "Le nombre maximal de règles est atteint.".into())
+        .ok_or_else(|| "Le nombre maximal de logiciels est atteint.".into())
 }
 
 struct Worker {
@@ -178,6 +178,7 @@ struct Worker {
     demo_running: bool,
     chosen: HashMap<String, PathBuf>,
     running: Vec<PathBuf>,
+    /// La dernière commande était **Quitter** : si le retour échoue, **Réessayer** la reprend.
     quit_requested: bool,
     /// `config.json` n'a pas pu être lu au dernier essai de prise du contrôle.
     settings_unreadable: bool,
@@ -307,6 +308,8 @@ impl Worker {
             }
         };
         self.controller = Some(controller);
+        // La perte de session a pu rendre le contrôle par la même commande que **Quitter**.
+        self.quit_requested = false;
         self.open_listener = open_listener;
         self.lease = lease;
         self.data_lock = data_lock;
@@ -501,6 +504,9 @@ impl Worker {
     }
     fn command(&mut self, command: Command) -> bool {
         let preserve_message = matches!(command, Command::Refresh | Command::Observe(_));
+        if !preserve_message {
+            self.quit_requested = matches!(command, Command::Quit | Command::QuitAnyway);
+        }
         if let Some(controller) = &mut self.controller {
             match controller.handle(command) {
                 Ok(_) => {
@@ -618,8 +624,9 @@ impl Worker {
                 return Ok(());
             }
             UiAction::OpenWindowsSettings => {
-                std::process::Command::new("explorer.exe")
-                    .arg("ms-settings:powersleep")
+                // La liste des plans : la page « Alimentation » des Paramètres n'en montre aucune.
+                std::process::Command::new("control.exe")
+                    .args(["/name", "Microsoft.PowerOptions"])
                     .spawn()
                     .map_err(|_| "Les réglages Windows ne peuvent pas être ouverts.")?;
                 return Ok(());
@@ -656,7 +663,6 @@ impl Worker {
                 return Ok(());
             }
             UiAction::Quit | UiAction::QuitAfterFailedRestore => {
-                self.quit_requested = true;
                 if self.controller.is_none() {
                     send_ui(UiCommand::Quit);
                 } else {
@@ -793,7 +799,7 @@ impl Worker {
                 .rules
                 .iter()
                 .position(|r| r.id.0 == id as u64)
-                .ok_or_else(|| "Cette règle n’existe plus.".to_string())
+                .ok_or_else(|| "Ce logiciel n’est plus dans la liste.".to_string())
         };
         let editing = matches!(
             action,
@@ -1332,6 +1338,53 @@ mod tests {
                 .is_file()
         );
         assert!(!worker.options.data_directory.join("config.json").exists());
+        cleanup(worker);
+    }
+    #[test]
+    fn another_command_forgets_a_quit_that_failed() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let path = std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        for action in [
+            UiAction::AddRule {
+                label: "Témoin".into(),
+                path,
+                plan_id: HIGH_PERFORMANCE.to_string(),
+            },
+            UiAction::SetReturnPlan {
+                plan_id: BALANCED.to_string(),
+            },
+            UiAction::SetAutomation(true),
+            UiAction::DemoStart,
+        ] {
+            worker.action(action).unwrap();
+        }
+        // Un dossier à la place du fichier temporaire empêche d'écrire le journal.
+        let obstacle = worker.data_folder().join("recovery.tmp");
+        std::fs::create_dir(&obstacle).unwrap();
+        worker.action(UiAction::Quit).unwrap();
+        assert!(matches!(worker.view().status, Status::Blocked(_)));
+        assert!(worker.quit_requested);
+        // Consulter la fenêtre ne change pas ce que **Réessayer** doit refaire.
+        worker.action(UiAction::WindowOpened).unwrap();
+        assert!(worker.quit_requested);
+        worker.action(UiAction::Pause).unwrap();
+        assert!(matches!(worker.view().status, Status::Blocked(_)));
+        assert!(!worker.quit_requested);
+
+        std::fs::remove_dir(&obstacle).unwrap();
+        worker.action(UiAction::Retry).unwrap();
+        assert_eq!(worker.view().status, Status::Paused);
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
+
+        // La session quittée rend le contrôle, puis le reprend à son retour.
+        worker.command(Command::Quit);
+        worker.controller = None;
+        worker.acquire().unwrap();
+        assert!(!worker.quit_requested);
         cleanup(worker);
     }
     #[test]

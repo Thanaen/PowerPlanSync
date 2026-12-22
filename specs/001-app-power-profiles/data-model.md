@@ -99,6 +99,12 @@ autorisé. La récupération peut clôturer vers le retour réservé si aucun lo
 Une lecture échouée ne permet aucune écriture. Un journal illisible est conservé et bloque le suivi.
 Un journal d'un autre compte n'est pas consommé.
 
+Après un redémarrage, aucun processus n'est encore connu. Si le retour, ou le passage à un logiciel
+moins prioritaire, dépend des logiciels ouverts et que la lecture est incomplète ou contient un
+processus non identifié, rester dans `Recovering` sans écrire. Une lecture sûre décide aussitôt.
+Après dix secondes d'incertitude, la décision s'applique. Une révocation constatée pendant la
+récupération conduit à `Paused`, sans écriture, si la pause est enregistrée.
+
 Le cycle porte aussi `acquired`, qui distingue une acquisition initiale non confirmée d'un
 changement de gagnant dans un cycle déjà acquis. Un journal `Prepared` initial, avec `before`
 différent de `intended` et Windows encore sur `before`, est clôturé sans retour si la règle

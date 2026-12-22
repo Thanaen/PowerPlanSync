@@ -17,7 +17,7 @@ décidée séparément. Une case n'est cochée qu'avec sa preuve.
 
 ## À corriger avant la livraison
 
-- [ ] Écarts relevés par `speckit-converge` (T101 à T109). T104 et T107 touchent le principe II : un message y annonce un autre plan que celui qui sera appliqué.
+- [ ] Écarts relevés par `speckit-converge` (T101 à T109). Huit sont reproduits par un test, puis corrigés. T103 attend un essai réel du bouton.
 
 ## À faire sur le PC de référence
 

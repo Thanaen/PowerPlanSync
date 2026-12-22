@@ -19,6 +19,8 @@ pub struct Controller<P: PowerPort, S: Store> {
     observed: Option<PlanId>,
     record: Option<RecoveryRecord>,
     snapshot: Snapshot,
+    /// Première lecture incertaine depuis la reprise d'un cycle interrompu.
+    recovery_unsure_since: Option<u64>,
     next_id: u64,
 }
 impl<P: PowerPort, S: Store> Controller<P, S> {
@@ -58,6 +60,7 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
             observed,
             record,
             snapshot: Snapshot::default(),
+            recovery_unsure_since: None,
             next_id,
         })
     }
@@ -96,11 +99,15 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
         }
     }
     pub fn handle(&mut self, command: Command) -> Result<ViewState, Error> {
-        if let Err(error) = self.handle_inner(command) {
+        let result = self.handle_inner(command);
+        if let Err(error) = &result {
             self.state.status = Status::Blocked(error.clone());
-            return Err(error);
         }
-        Ok(self.view())
+        // Une récupération interrompue attendra de nouveau dix secondes entières.
+        if self.state.status != Status::Recovering {
+            self.recovery_unsure_since = None;
+        }
+        result.map(|()| self.view())
     }
     fn handle_inner(&mut self, command: Command) -> Result<(), Error> {
         let explicit = match &command {
@@ -393,8 +400,7 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
             return Ok(());
         };
         if r.phase == Phase::Revoked {
-            self.state.status = Status::ManualOverride;
-            return Ok(());
+            return self.recover_override();
         }
         let actual = self.read()?;
         match r.phase {
@@ -421,15 +427,51 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
                 return self.restore(Status::Idle);
             }
             _ => {
-                return self.revoke();
+                self.revoke()?;
+                return self.recover_override();
             }
         }
         self.state.status = Status::Active;
         let intent = engine::decide(&mut self.state, &self.configuration, &self.snapshot, true);
+        // Un logiciel encore ouvert mais illisible passerait pour fermé : rien n'est connu de lui
+        // après un redémarrage.
+        if self.presumes_closure(&intent)
+            && engine::closure_is_unproven(&self.configuration, &self.snapshot)
+        {
+            let now = self.snapshot.now_ms;
+            let since = *self.recovery_unsure_since.get_or_insert(now);
+            if now.saturating_sub(since) < engine::UNCERTAINTY_LIMIT_MS {
+                self.state.status = Status::Recovering;
+                return Ok(());
+            }
+        }
         match intent {
             Intent::Apply { rule, plan } => self.apply(rule, plan),
             Intent::Restore(status) => self.restore(status),
             _ => Ok(()),
         }
+    }
+    /// Revenir, ou passer à un logiciel moins prioritaire, suppose que celui du cycle est fermé.
+    fn presumes_closure(&self, intent: &Intent) -> bool {
+        let rank = |id: RuleId| {
+            let rules = &self.configuration.rules;
+            rules.iter().position(|r| r.enabled && r.id == id)
+        };
+        match (intent, &self.state.cycle) {
+            (Intent::Restore(Status::Idle), _) => true,
+            (Intent::Apply { rule, .. }, Some(cycle)) => {
+                rank(cycle.winner).is_some_and(|winner| rank(*rule) > Some(winner))
+            }
+            _ => false,
+        }
+    }
+    /// Le plan choisi dans Windows reste. Une pause enregistrée clôt aussi le cycle : plus rien
+    /// ne l'observerait.
+    fn recover_override(&mut self) -> Result<(), Error> {
+        if self.configuration.paused {
+            return self.restore(Status::Paused);
+        }
+        self.state.status = Status::ManualOverride;
+        Ok(())
     }
 }

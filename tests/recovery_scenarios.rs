@@ -484,3 +484,141 @@ fn view_reports_power_source_open_software_and_a_refused_apply() {
         Some(power_plan_sync::presentation::Badge::Refused)
     );
 }
+
+fn interrupted_cycle() -> (Power, Storage) {
+    let (power, store) = fixture();
+    let mut controller = Controller::open(power.clone(), store.clone(), owner()).unwrap();
+    controller.handle(sample(0, true)).unwrap();
+    power.0.borrow_mut().writes.clear();
+    (power, store)
+}
+
+/// Une lecture où le processus 7 n'a pas pu être identifié.
+fn unsure(now: u64, complete: bool) -> Command {
+    let Command::Observe(snapshot) = sample(now, false) else {
+        unreachable!()
+    };
+    Command::Observe(Snapshot {
+        complete,
+        uncertain_pids: if complete { vec![7] } else { vec![] },
+        ..snapshot
+    })
+}
+
+#[test]
+fn a_restart_waits_for_a_sure_reading_before_returning() {
+    for complete in [true, false] {
+        let (power, store) = interrupted_cycle();
+        let mut controller = Controller::open(power.clone(), store, owner()).unwrap();
+        controller.handle(unsure(0, complete)).unwrap();
+        controller.handle(unsure(1000, complete)).unwrap();
+        assert!(power.0.borrow().writes.is_empty());
+        assert_eq!(controller.view().status, Status::Recovering);
+        assert!(controller.view().poll_processes);
+        // Le logiciel était bien ouvert : le cycle reprend sans aucune écriture.
+        controller.handle(sample(2000, true)).unwrap();
+        assert_eq!(controller.view().status, Status::Active);
+        assert!(power.0.borrow().writes.is_empty());
+    }
+}
+
+#[test]
+fn a_restart_returns_once_the_software_is_surely_closed_or_after_ten_seconds() {
+    let (power, store) = interrupted_cycle();
+    let mut controller = Controller::open(power.clone(), store, owner()).unwrap();
+    controller.handle(unsure(0, true)).unwrap();
+    assert!(power.0.borrow().writes.is_empty());
+    controller.handle(sample(1000, false)).unwrap();
+    assert_eq!(power.0.borrow().writes, vec![PlanId(3)]);
+
+    let (power, store) = interrupted_cycle();
+    let mut controller = Controller::open(power.clone(), store.clone(), owner()).unwrap();
+    controller.handle(unsure(500, true)).unwrap();
+    controller.handle(unsure(10_499, true)).unwrap();
+    assert!(power.0.borrow().writes.is_empty());
+    controller.handle(unsure(10_500, true)).unwrap();
+    assert_eq!(power.0.borrow().writes, vec![PlanId(3)]);
+    assert_eq!(controller.view().status, Status::Idle);
+    assert!(store.0.borrow().record.is_none());
+}
+
+#[test]
+fn a_restart_waits_before_giving_the_plan_to_a_lower_software_only() {
+    // Le logiciel 66 est ouvert et lisible, le processus 7 ne l'est pas.
+    let blender_open = |now| {
+        let Command::Observe(mut snapshot) = sample(now, true) else {
+            unreachable!()
+        };
+        snapshot.verified[0].key.pid = 8;
+        snapshot.verified[0].executable = ExecutablePath(vec![66]);
+        snapshot.uncertain_pids = vec![7];
+        Command::Observe(snapshot)
+    };
+    for blender_first in [false, true] {
+        let (power, store) = interrupted_cycle();
+        store.0.borrow_mut().config.rules.insert(
+            usize::from(!blender_first),
+            AppRule {
+                id: RuleId(2),
+                label: "Blender".into(),
+                executable: ExecutablePath(vec![66]),
+                plan: PlanId(4),
+                enabled: true,
+                alternatives: vec![],
+            },
+        );
+        let mut controller = Controller::open(power.clone(), store, owner()).unwrap();
+        controller.handle(blender_open(0)).unwrap();
+        if !blender_first {
+            assert!(power.0.borrow().writes.is_empty());
+            assert_eq!(controller.view().status, Status::Recovering);
+            controller.handle(blender_open(10_000)).unwrap();
+        }
+        assert_eq!(power.0.borrow().writes, vec![PlanId(4)]);
+        assert_eq!(controller.view().status, Status::Active);
+    }
+}
+
+#[test]
+fn a_recovery_interrupted_by_an_error_waits_again_in_full() {
+    let (power, store) = interrupted_cycle();
+    let mut controller = Controller::open(power.clone(), store, owner()).unwrap();
+    controller.handle(unsure(0, true)).unwrap();
+    let failure = Err(Error::Power("lecture".into()));
+    power.0.borrow_mut().reads.push_back(failure);
+    assert!(controller.handle(unsure(1000, true)).is_err());
+    controller.handle(unsure(20_000, true)).unwrap();
+    controller.handle(Command::Retry).unwrap();
+    assert_eq!(controller.view().status, Status::Recovering);
+    controller.handle(unsure(29_999, true)).unwrap();
+    assert!(power.0.borrow().writes.is_empty());
+    controller.handle(unsure(30_000, true)).unwrap();
+    assert_eq!(power.0.borrow().writes, vec![PlanId(3)]);
+}
+
+#[test]
+fn an_unsure_reading_does_not_delay_a_return_that_no_software_decides() {
+    let (power, store) = interrupted_cycle();
+    store.0.borrow_mut().config.paused = true;
+    let mut controller = Controller::open(power.clone(), store, owner()).unwrap();
+    controller.handle(unsure(0, false)).unwrap();
+    assert_eq!(power.0.borrow().writes, vec![PlanId(3)]);
+    assert_eq!(controller.view().status, Status::Paused);
+}
+
+#[test]
+fn a_pause_survives_a_plan_chosen_during_its_refused_return() {
+    let (power, store) = fixture();
+    let mut controller = Controller::open(power.clone(), store.clone(), owner()).unwrap();
+    controller.handle(sample(0, true)).unwrap();
+    power.0.borrow_mut().fail_set = true;
+    assert!(controller.handle(Command::Pause).is_err());
+    power.0.borrow_mut().fail_set = false;
+    power.0.borrow_mut().writes.clear();
+    power.0.borrow_mut().active = PlanId(4);
+    controller.handle(Command::Retry).unwrap();
+    assert_eq!(controller.view().status, Status::Paused);
+    assert!(controller.view().cycle.is_none());
+    assert!(store.0.borrow().record.is_none());
+    assert!(power.0.borrow().writes.is_empty());
+}
