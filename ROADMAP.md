@@ -21,7 +21,7 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
   ligne « Requested by », ni marqueur, ni lien vers du contenu privé dans les PR, ni trailer
   dans les commits. Chaque PR porte `Closes #N` (ou `Part of #N`), est assignée à @Thanaen,
   avec label et jalon v1.
-- Notes de version : toute PR `feat(app)`, `fix(app)`, `perf(app)` ou `feat(interface)` ajoute
+- Notes de version : toute PR `feat(app)`, `fix(app)`, `perf(app)`, `feat(interface)` ou `fix(interface)` ajoute
   `changes/<sujet>.md` avec une ligne `fr:` et une ligne `en:` (voir `changes/README.md`). Les
   notes de version excluent les commits du site.
 - Valider en local avant chaque push : `cargo fmt --check`,
@@ -77,6 +77,18 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
 - [ ] Valider la v1 sur un Windows réel (#6).
 - [x] Choisir la licence : MIT ([#60](https://github.com/Thanaen/PowerPlanSync/pull/60)).
 - [ ] Préparer la livraison (#8).
+
+### 4. Passages performance
+
+Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
+
+- [ ] Démarrage
+- [ ] Ouverture de la fenêtre
+- [ ] Détection des jeux lancés
+- [ ] Bascule de plan d'alimentation
+- [ ] Mémoire au repos
+- [ ] Réveils du processeur au repos
+- [ ] Taille de l'exe
 
 ## Journal
 

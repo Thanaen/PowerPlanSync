@@ -8,6 +8,11 @@ updates:
       prefix: build
       include: scope
     open-pull-requests-limit: 5
+    groups:
+      gpui:
+        patterns: ["gpui-pre*"]
+      windows:
+        patterns: ["windows", "windows-core"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

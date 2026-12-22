@@ -1,7 +1,7 @@
 # Notes de version
 
-Chaque PR dont le titre commence par `feat(app)`, `fix(app)`, `perf(app)` ou
-`feat(interface)` ajoute un fichier `changes/<sujet>.md` de deux lignes :
+Chaque PR dont le titre commence par `feat(app)`, `fix(app)`, `perf(app)`,
+`feat(interface)` ou `fix(interface)` ajoute un fichier `changes/<sujet>.md` de deux lignes :
 
 ```
 fr: L’application démarre deux fois plus vite.

@@ -37,9 +37,9 @@ class Check(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_titles_that_need_an_entry(self):
-        for title in ("feat(app): x", "fix(app): x", "perf(app): x", "feat(interface): x", "fix(app)!: x"):
+        for title in ("feat(app): x", "fix(app): x", "perf(app): x", "feat(interface): x", "fix(interface): x", "fix(app)!: x"):
             self.assertTrue(changes.requires_entry(title), title)
-        for title in ("docs(app): x", "build(deps): x", "fix(interface): x", "feat(site): x", "ci(ci): x"):
+        for title in ("docs(app): x", "build(deps): x", "refactor(interface): x", "feat(site): x", "ci(ci): x"):
             self.assertFalse(changes.requires_entry(title), title)
 
     def test_pr_without_entry_fails(self):

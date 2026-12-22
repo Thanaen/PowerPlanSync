@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHANGES = ROOT / "changes"
-REQUIRES_ENTRY = re.compile(r"^(?:(?:feat|fix|perf)\(app\)|feat\(interface\))!?:")
+REQUIRES_ENTRY = re.compile(r"^(?:(?:feat|fix|perf)\(app\)|(?:feat|fix)\(interface\))!?:")
 SITE_COMMIT = re.compile(r"^\w+\(site\)!?:")
 
 
@@ -92,7 +92,7 @@ def notes(since: str | None) -> str:
     revs = f"{since}..HEAD" if since else "HEAD"
     log = subprocess.run(
         ["git", "log", "--no-merges", "--format=%s", revs],
-        cwd=ROOT, check=True, capture_output=True, text=True,
+        cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8",
     )
     return render_notes(entries, log.stdout.splitlines())
 
@@ -111,6 +111,7 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"::error::{problem}" if "GITHUB_ACTIONS" in os.environ else problem)
         return 1 if problems else 0
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.stdout.write(notes(args.since))
     return 0
 
