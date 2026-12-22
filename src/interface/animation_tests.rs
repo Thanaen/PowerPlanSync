@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gpui::{
     AppContext as _, Bounds, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels,
-    TestAppContext, VisualTestContext, point, px,
+    TestAppContext, VisualTestContext, point, px, size,
 };
 
 use crate::game_list::{GameDisplay, GameSearch, GamesPart};
@@ -715,6 +715,27 @@ fn another_file_slides_in_once_and_its_buttons_answer_it(cx: &mut TestAppContext
             answer(OtherFileAnswer::Replace)
         ]
     );
+}
+
+#[gpui::test]
+fn another_file_leaves_room_for_the_page_and_scrolls_to_its_focused_button(
+    cx: &mut TestAppContext,
+) {
+    let (page, cx, _) = open_bar(cx);
+    cx.simulate_resize(size(px(360.), px(420.)));
+    let mut reported = model(&["Atom"]);
+    reported.other_file = Some(other_file(1));
+    set_model(&page, reported, cx);
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    let bar = cx.debug_bounds("other-file-bar").unwrap();
+    assert!(bar.size.height <= px(190.), "{bar:?}");
+    assert!(cx.debug_bounds("keep-file").unwrap().bottom() > bar.bottom());
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("keep-file").unwrap().bottom() <= bar.bottom());
 }
 
 #[gpui::test]

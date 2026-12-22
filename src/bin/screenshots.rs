@@ -742,7 +742,7 @@ mod shots {
             cx.new(|cx| {
                 let mut main = MainWindow::new(model.clone(), window, cx);
                 show_software(&mut main, page, cx);
-                main.set_dialog(Some(dialog.into()), cx);
+                main.set_dialog(dialog, cx);
                 main
             })
         })?;
@@ -948,6 +948,13 @@ mod shots {
                 WindowAppearance::Dark,
                 420.,
                 760.,
+                other_file(),
+            ),
+            (
+                "other-file-minimum",
+                WindowAppearance::Light,
+                360.,
+                420.,
                 other_file(),
             ),
             (
@@ -1280,7 +1287,7 @@ mod shots {
                 cx.new(|cx| {
                     let mut main = MainWindow::new(model.clone(), window, cx);
                     show_software(&mut main, page, cx);
-                    main.set_dialog(Some(dialog.into()), cx);
+                    main.set_dialog(dialog, cx);
                     main
                 })
             })?;
@@ -1434,7 +1441,9 @@ mod shots {
                         main.set_page_view(Page::Help, help.into(), cx);
                         main.show_page(Page::Help, cx);
                     }
-                    main.set_dialog(dialog.map(Into::into), cx);
+                    if let Some(dialog) = dialog {
+                        main.set_dialog(dialog, cx);
+                    }
                     main
                 })
             })?;

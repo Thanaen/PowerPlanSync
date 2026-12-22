@@ -33,14 +33,17 @@ const FILE_MENU: Rems = rem(330.);
 pub enum GamesEvent {
     Browse,
     ShowApplications,
+    /// Un choix a changé : l'erreur du précédent ne vaut plus.
+    Changed,
 }
 
 struct Row {
     game: GameDisplay,
     checked: bool,
     file: Option<GameFile>,
-    /// La demande de **Autre fichier…** dont la réponse n'est pas arrivée.
-    asked: Option<u32>,
+    /// Les demandes de **Autre fichier…** sans réponse. Le suivi refuse la seconde tant que le
+    /// sélecteur de la première est ouvert, sans dire laquelle : toutes restent valables.
+    asked: Vec<u32>,
     check_focus: FocusHandle,
     file_focus: FocusHandle,
 }
@@ -51,7 +54,7 @@ impl Row {
             file: game.proposed.map(GameFile::Candidate),
             game,
             checked: false,
-            asked: None,
+            asked: Vec::new(),
             check_focus: widgets::tab_stop(cx),
             file_focus: widgets::tab_stop(cx),
         }
@@ -60,7 +63,7 @@ impl Row {
     /// Le choix fait dans la liste précédente, s'il existe encore dans celle-ci.
     fn keep(&mut self, before: &Row) {
         self.checked = before.checked && self.game.followed.is_none();
-        self.asked = before.asked;
+        self.asked = before.asked.clone();
         self.check_focus = before.check_focus.clone();
         self.file_focus = before.file_focus.clone();
         let kept = match &before.file {
@@ -265,11 +268,16 @@ impl GamesTab {
 
     /// Le fichier choisi par **Autre fichier…**. Rend faux s'il répond à une autre demande.
     pub fn receive_file(&mut self, request: u32, path: &str, cx: &mut Context<Self>) -> bool {
-        let Some(row) = self.rows.iter_mut().find(|row| row.asked == Some(request)) else {
+        let Some(row) = self
+            .rows
+            .iter_mut()
+            .find(|row| row.asked.contains(&request))
+        else {
             return false;
         };
-        row.asked = None;
+        row.asked.clear();
         row.file = Some(GameFile::Other(path.into()));
+        cx.emit(GamesEvent::Changed);
         cx.notify();
         true
     }
@@ -290,6 +298,7 @@ impl GamesTab {
             && row.game.followed.is_none()
         {
             row.checked = !row.checked;
+            cx.emit(GamesEvent::Changed);
             cx.notify();
         }
     }
@@ -311,9 +320,10 @@ impl GamesTab {
         };
         if option < row.game.files.len() {
             row.file = Some(GameFile::Candidate(option as u32));
+            cx.emit(GamesEvent::Changed);
         } else {
             let request = new_request();
-            row.asked = Some(request);
+            row.asked.push(request);
             (self.on_action)(UiAction::BrowseForExecutable { request }, cx);
         }
         cx.notify();

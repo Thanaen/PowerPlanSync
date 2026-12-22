@@ -251,6 +251,7 @@ impl RuleDialog {
                 window,
                 |this: &mut Self, _, event, window, cx| match event {
                     GamesEvent::Browse => this.browse(cx),
+                    GamesEvent::Changed => this.error = None,
                     GamesEvent::ShowApplications => {
                         this.show_tab(AddTab::Applications, cx);
                         window.focus(&this.filter.focus_handle(cx), cx);
@@ -459,6 +460,10 @@ impl RuleDialog {
         self.running = Some(apps);
         self.loading = false;
         cx.notify();
+    }
+
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
     }
 
     pub fn set_error(&mut self, error: String, cx: &mut Context<Self>) {

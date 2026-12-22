@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Font, FontWeight, HighlightStyle,
-    Hsla, IntoElement, KeyBinding, ParentElement, Pixels, Rems, Render, Role, SharedString, Styled,
-    StyledText, Subscription, TextRun, Window, actions, div, prelude::*, px,
+    Hsla, IntoElement, KeyBinding, ParentElement, Pixels, Rems, Render, Role, ScrollHandle,
+    SharedString, Styled, StyledText, Subscription, TextRun, Window, actions, div, prelude::*, px,
 };
 
 use crate::game_list::GameSearch;
@@ -1242,6 +1242,10 @@ impl Render for SoftwarePage {
 /// visible quand la liste défile.
 pub struct OtherFileBar {
     page: Entity<SoftwarePage>,
+    /// Contient les deux boutons : le message défile jusqu'à eux au clavier.
+    focus: FocusHandle,
+    focused: bool,
+    scroll: ScrollHandle,
     _subscription: Subscription,
 }
 
@@ -1250,6 +1254,9 @@ impl OtherFileBar {
         let subscription = cx.observe(&page, |_, _, cx| cx.notify());
         Self {
             page,
+            focus: cx.focus_handle(),
+            focused: false,
+            scroll: ScrollHandle::new(),
             _subscription: subscription,
         }
     }
@@ -1262,13 +1269,25 @@ impl Render for OtherFileBar {
         let Some(message) = page.other_file().map(|other| {
             messages::other_file(other, !page.has_primary_action(), &page.on_action, &theme)
         }) else {
-            return div();
+            return div().into_any_element();
         };
+        let focused = self.focus.contains_focused(window, cx);
+        if focused && !self.focused {
+            self.scroll.scroll_to_bottom();
+        }
+        self.focused = focused;
         let time = self.page.update(cx, |page, cx| {
             page.other_file_entrance.time(motion::MENU, window, cx)
         });
         div()
+            .debug_selector(|| "other-file-bar".into())
+            .id("other-file-bar")
+            .track_focus(&self.focus)
             .flex_none()
+            // Dans une petite fenêtre, la page garde au moins sa part.
+            .max_h(window.viewport_size().height * 0.45)
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
             .px(if is_narrow(window) { BASE_16 } else { BASE_24 })
             .py(BASE_12)
             .border_t_1()
@@ -1278,6 +1297,7 @@ impl Render for OtherFileBar {
                     .apply(div().debug_selector(|| "other-file".into()))
                     .child(message),
             )
+            .into_any_element()
     }
 }
 

@@ -389,3 +389,54 @@ fn no_game_offers_the_open_applications(cx: &mut TestAppContext) {
         }]
     );
 }
+
+#[gpui::test]
+fn asking_twice_for_another_file_keeps_the_answer_and_clears_the_error(cx: &mut TestAppContext) {
+    let (cx, added) = add_games(cx);
+    added.receive(1, demo_games(), cx);
+    let games = added
+        .dialog
+        .read_with(cx, |dialog, _| dialog.games().clone());
+    games.update(cx, |games, cx| {
+        games.toggle(4, cx);
+        games.choose_file(4, 0, cx);
+        games.choose_file(4, 0, cx);
+    });
+    let sent = added.sent();
+    let [
+        UiAction::RequestGames,
+        UiAction::BrowseForExecutable { request },
+        UiAction::BrowseForExecutable { .. },
+    ] = sent.as_slice()
+    else {
+        panic!("{sent:?}")
+    };
+    // Le suivi refuse la seconde demande ; le premier sélecteur est encore ouvert.
+    let refuse = |cx: &mut VisualTestContext| {
+        added
+            .dialog
+            .update(cx, |dialog, cx| dialog.set_error("refusé".into(), cx));
+        cx.run_until_parked();
+        assert!(
+            added
+                .dialog
+                .read_with(cx, |dialog, _| dialog.error().is_some())
+        );
+    };
+    let cleared = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        added
+            .dialog
+            .read_with(cx, |dialog, _| dialog.error().is_none())
+    };
+    refuse(cx);
+    added.dialog.update(cx, |dialog, cx| {
+        dialog.set_executable(*request, r"D:\rallye.exe".into(), "rallye".into(), cx);
+    });
+    assert!(cleared(cx));
+    assert!(games.read_with(cx, |games, _| games.missing_file().is_none()));
+    // Un autre candidat répond aussi à l'erreur.
+    refuse(cx);
+    games.update(cx, |games, cx| games.choose_file(1, 1, cx));
+    assert!(cleared(cx));
+}

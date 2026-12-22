@@ -355,7 +355,7 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, open: Open, animate: bool, cx: &mut A
             },
         )
         .detach();
-        main.set_dialog(Some(dialog.clone().into()), cx);
+        main.set_dialog(dialog.clone(), cx);
         let mut state = opened.borrow_mut();
         state.dialog = Some(dialog);
         state.opener = opener;
@@ -374,7 +374,7 @@ fn close_dialog(
         state.dialog = None;
         state.opener.take()
     };
-    main.set_dialog(None, cx);
+    main.close_dialog(cx);
     let focus = opener.unwrap_or_else(|| main.focus_handle(cx));
     window.focus(&focus, cx);
 }
@@ -556,5 +556,42 @@ mod tests {
         cx.simulate_click(add, Modifiers::none());
         assert!(shell.borrow().dialog.is_some());
         assert!(cx.debug_bounds("game-0").is_some());
+    }
+
+    /// Ouvre le dialogue sur des jeux recherchés, puis n'en trouve aucun : le filtre, qui avait
+    /// le focus, disparaît.
+    fn open_without_games(cx: &mut TestAppContext) -> (Rc<RefCell<Shell>>, VisualTestContext) {
+        let (shell, _, mut cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-n");
+        cx.cx.update(|cx| {
+            let part = GamesPart {
+                list: 1,
+                games: vec![],
+                last: true,
+            };
+            handle(&shell, UiCommand::Games(part), cx);
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("show-running").is_some());
+        (shell, cx)
+    }
+
+    #[gpui::test]
+    fn escape_still_closes_the_dialog_when_no_game_is_found(cx: &mut TestAppContext) {
+        let (shell, mut cx) = open_without_games(cx);
+        cx.simulate_keystrokes("escape");
+        assert!(shell.borrow().dialog.is_none());
+    }
+
+    #[gpui::test]
+    fn tab_stays_in_the_dialog_when_no_game_is_found(cx: &mut TestAppContext) {
+        let (shell, mut cx) = open_without_games(cx);
+        let dialog = shell.borrow().dialog.clone().unwrap();
+        let root = dialog.read_with(&cx, |dialog, cx| dialog.focus_handle(cx));
+        for key in ["tab", "shift-tab"].into_iter().flat_map(|key| [key; 12]) {
+            cx.simulate_keystrokes(key);
+            assert!(cx.update(|window, cx| root.contains_focused(window, cx)));
+            assert!(!focused(&root, &mut cx), "{key} reaches a control");
+        }
     }
 }

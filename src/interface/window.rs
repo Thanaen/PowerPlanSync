@@ -205,11 +205,12 @@ pub struct MainWindow {
     pages: [Option<AnyView>; 3],
     /// Le message épinglé sous la page **Logiciels**.
     software_bar: Option<AnyView>,
-    /// Le dialogue ouvert, sous son voile, au-dessus de la fenêtre.
-    dialog: Option<AnyView>,
+    /// Le dialogue ouvert, sous son voile, au-dessus de la fenêtre, et son focus.
+    dialog: Option<(AnyView, FocusHandle)>,
     palette: Option<OpenPalette>,
     /// Quand l'élément focalisé disparaît, plus rien n'a le focus : sans contexte de touches,
-    /// Tab et les raccourcis de la fenêtre ne répondraient plus. La fenêtre le reprend.
+    /// Tab et les raccourcis de la fenêtre ne répondraient plus. Le dialogue ouvert le reprend,
+    /// sinon la fenêtre.
     _focus_lost: Subscription,
 }
 
@@ -220,7 +221,11 @@ impl MainWindow {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
         let focus_lost = cx.on_focus_lost(window, |this: &mut Self, window, cx| {
-            window.focus(&this.focus_handle, cx);
+            let focus = match &this.dialog {
+                Some((_, dialog)) => dialog,
+                None => &this.focus_handle,
+            };
+            window.focus(focus, cx);
         });
         // GPUI 0.3.9 sous Windows : une fenêtre détruite par `WM_CLOSE` (× de la barre de titre,
         // Alt+F4) garde son rendu DirectX, environ 25 Mio de mémoire privée par fermeture.
@@ -263,8 +268,14 @@ impl MainWindow {
         cx.notify();
     }
 
-    pub fn set_dialog(&mut self, dialog: Option<AnyView>, cx: &mut Context<Self>) {
-        self.dialog = dialog;
+    pub fn set_dialog<D: Render + Focusable>(&mut self, dialog: Entity<D>, cx: &mut Context<Self>) {
+        let focus = dialog.focus_handle(cx);
+        self.dialog = Some((dialog.into(), focus));
+        cx.notify();
+    }
+
+    pub fn close_dialog(&mut self, cx: &mut Context<Self>) {
+        self.dialog = None;
         cx.notify();
     }
 
@@ -748,7 +759,7 @@ impl Render for MainWindow {
                     .filter(|_| self.page == Page::Software),
             )
             .child(self.status_bar(narrow, &theme, cx))
-            .children(self.dialog.clone())
+            .children(self.dialog.as_ref().map(|(dialog, _)| dialog.clone()))
             .children(
                 self.palette
                     .as_ref()
