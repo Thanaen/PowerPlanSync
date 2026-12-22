@@ -1,3 +1,4 @@
+pub mod close_request;
 pub mod file_dialog;
 pub mod notifications;
 pub mod power;
