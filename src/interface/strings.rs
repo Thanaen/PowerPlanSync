@@ -356,10 +356,10 @@ pub const START_AT_LOGIN_DEMO: &str =
     "«\u{202f}Démarrer avec Windows\u{202f}» est indisponible en démonstration.";
 /// État de l'entrée de démarrage relu au lancement, quand il contredit les réglages.
 pub const START_AT_LOGIN_STILL_ENABLED: &str = "Windows lance PowerPlanSync à la connexion alors que \
-«\u{202f}Démarrer avec Windows\u{202f}» est désactivé. Activez puis désactivez l'option pour arrêter ce lancement.";
+«\u{202f}Démarrer avec Windows\u{202f}» est désactivé. Activez puis désactivez l’option pour arrêter ce lancement.";
 pub const START_AT_LOGIN_NO_LONGER_ENABLED: &str = "Windows ne lance plus PowerPlanSync à la connexion \
-alors que «\u{202f}Démarrer avec Windows\u{202f}» est activé. Désactivez puis réactivez l'option pour le rétablir.";
-pub const START_AT_LOGIN_CONFLICT: &str = "L'entrée de démarrage de PowerPlanSync dans Windows lance \
+alors que «\u{202f}Démarrer avec Windows\u{202f}» est activé. Désactivez puis réactivez l’option pour le rétablir.";
+pub const START_AT_LOGIN_CONFLICT: &str = "L’entrée de démarrage de PowerPlanSync dans Windows lance \
 un autre emplacement. Elle est conservée et «\u{202f}Démarrer avec Windows\u{202f}» ne la modifie pas.";
 pub const START_AT_LOGIN_UNCHECKED: &str =
     "«\u{202f}Démarrer avec Windows\u{202f}» ne peut pas être vérifié dans Windows.";
@@ -617,4 +617,25 @@ pub fn return_failed_hint(active: &str) -> String {
          tentera le retour si le plan n’a pas changé.",
         plan_name(active)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    /// Contrat, « Vocabulaire » : les textes affichés utilisent l'apostrophe typographique.
+    #[test]
+    fn displayed_texts_use_the_typographic_apostrophe() {
+        let source = include_str!("strings.rs");
+        let texts = source.split("#[cfg(test)]").next().unwrap();
+        let straight: Vec<_> = texts
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .filter(|line| {
+                let letters: Vec<char> = line.chars().collect();
+                letters
+                    .windows(3)
+                    .any(|w| w[0].is_alphabetic() && w[1] == '\'' && w[2].is_alphabetic())
+            })
+            .collect();
+        assert!(straight.is_empty(), "{straight:#?}");
+    }
 }

@@ -4,8 +4,7 @@ Les maquettes de référence sont décrites dans [design/README.md](../design/RE
 suivent l'identité **Aiguillage**, propre à PowerPlanSync (D19). Ce contrat fixe les libellés, les
 comportements et l'accessibilité. En cas d'écart, ce contrat et la spécification font foi.
 
-Ce contrat décrit la cible des phases 16 et 17 de [tasks.md](../tasks.md). Jusqu'à leur fin,
-l'application garde l'interface précédente.
+Ce contrat décrit l'interface livrée par les phases 16 et 17 de [tasks.md](../tasks.md).
 
 ## Vocabulaire
 
@@ -32,7 +31,8 @@ entrée de démarrage qui lance une autre copie, n'a que son message.
 
 Les actions sont **Ajouter un logiciel** (Ctrl+N) et **Mettre en pause** ou **Reprendre**
 (Ctrl+Alt+P). Chaque surface n'a qu'une action principale. En pause, c'est **Reprendre**, placé
-en premier. Il n'y a pas d'interrupteur global permanent.
+en premier. Un message qui porte des actions prend ce rôle ; un simple avertissement ne le prend
+pas. Il n'y a pas d'interrupteur global permanent.
 
 ### Pastille de plan
 
@@ -82,6 +82,10 @@ longue défile sans réduire les contrôles ni tronquer leurs noms accessibles.
 Supprimer un logiciel ne demande pas de confirmation. Un message sous la liste annonce
 « Hollow Bloom a été retiré de la liste. » avec **Annuler** (Ctrl+Z). Un second retrait garde le
 même message et change son texte.
+
+Quand plus aucun logiciel n'est suivi, l'automatisation se désactive et « Pour commencer » revient.
+Suivre de nouveau un logiciel ne la relance pas : il faut refaire l'étape 3. **Annuler** remet
+l'automatisation telle qu'elle était avant le retrait.
 
 La barre d'état reprend l'état de l'automatisation, le nombre de logiciels suivis (« 2 logiciels
 suivis sur 3 », ou « Aucun logiciel associé »), la source d'alimentation et **Quitter** (Ctrl+Q). La palette de commandes (Ctrl+Maj+P, bouton
@@ -233,7 +237,8 @@ dans une boîte de dialogue bloquante :
   des logiciels, que cette instance ne lit pas. Si le verrou ne peut pas être lu, le message, sans titre, dit « PowerPlanSync
   ne peut pas vérifier si une autre session gère déjà les plans. Aucun plan n’a été modifié.
   Réessayez dans un instant. ». Dans ce cas, ou si le journal est illisible, le statut est
-  « Automatisation en attente · contrôle indisponible ». Une seconde instance de la même session ne montre rien : elle
+  « Automatisation en attente · contrôle indisponible ». Le plan actif et la source d'alimentation
+  suivent Windows, ici comme en pause. Une seconde instance de la même session ne montre rien : elle
   ramène la fenêtre de la première et s'arrête.
 - **Les réglages sont illisibles** : l'automatisation reste arrêtée. Actions **Ouvrir le dossier
   des données**, **Relire les réglages** et **Ouvrir le guide**, qui renvoie à la section

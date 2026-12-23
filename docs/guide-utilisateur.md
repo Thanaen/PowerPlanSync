@@ -30,6 +30,8 @@ Ajouter un logiciel ne suffit pas à modifier le plan : rien ne change avant l'�
 
 Chaque logiciel a un interrupteur **Suivre**. Un logiciel qui n'est pas suivi est ignoré. Les boutons **Monter**, **Descendre**, **Modifier** et **Supprimer** organisent la liste. Si plusieurs logiciels suivis sont ouverts, le premier de la liste décide du plan. Un badge indique l'état de chaque logiciel : **Appliqué**, **Ouvert**, **Suspendu** ou **Refusé**. Une suppression peut être annulée avec **Annuler** ou Ctrl+Z tant que son message est affiché.
 
+Si plus aucun logiciel n'est suivi, l'automatisation s'arrête et **Pour commencer** revient. Après avoir suivi de nouveau un logiciel, cliquez sur **Activer l'automatisation**.
+
 Si un logiciel ne peut pas être identifié, l'application ne cherche pas à contourner ses protections. Il apparaît comme « Fichier inaccessible · impossible à suivre ». Si un logiciel a été déplacé, **Modifier** permet de choisir son nouveau fichier sans perdre le plan associé.
 
 La palette de commandes (Ctrl+Maj+P ou bouton **Commandes**, réduit à sa loupe quand la fenêtre est étroite) donne accès aux actions principales au clavier.

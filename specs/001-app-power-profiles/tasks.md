@@ -42,9 +42,9 @@ dossier de cette spec.
 - [x] T001 Vérifier Rust MSVC et le SDK Windows, épingler outils et dépendances stables compatibles dans `rust-toolchain.toml`, `Cargo.toml` et `Cargo.lock`, créer `src/main.rs`, `src/lib.rs` et `build.rs`, et consigner les versions dans `specs/001-app-power-profiles/evidence/toolchain.md`. Couvre FR-026.
 - [x] T002 Construire `examples/windows_probe.rs` pour énumérer les plans, lire les noms, tester une bascule explicite avec restauration finale, lire les chemins et vérifier le verrou global sous compte standard. Mesurer aussi sortie réelle, observation, grâce et confirmation Windows avec sorties réparties entre les observations. Consigner les résultats dans `specs/001-app-power-profiles/evidence/windows-probe.md`. Couvre FR-001, FR-004, FR-010, FR-016, SC-002.
 - [x] T003 [P] ~~Construire `examples/ui_probe.rs` avec les contrôles Slint standards, une notification et une fenêtre créée puis détruite à la demande. Documenter la version fournissant les API choisies et les obligations de distribution dans `specs/001-app-power-profiles/evidence/ui-probe.md`. Couvre FR-019, SC-007.~~ → remplacée par T047.
-- [ ] T004 ~~Vérifier le prototype avec clavier, Narrateur, arbre accessible, thèmes et échelles 100 à 200 %, puis enregistrer les premiers coûts CPU et mémoire dans `specs/001-app-power-profiles/evidence/prototype-results.md`. Couvre FR-019, SC-004, SC-005, SC-007.~~ → remplacée par T048.
+- [x] T004 ~~Vérifier le prototype avec clavier, Narrateur, arbre accessible, thèmes et échelles 100 à 200 %, puis enregistrer les premiers coûts CPU et mémoire dans `specs/001-app-power-profiles/evidence/prototype-results.md`. Couvre FR-019, SC-004, SC-005, SC-007.~~ → remplacée par T048.
 - [x] T005 Créer `examples/demo_target.rs` et vérifier depuis `examples/windows_probe.rs` son chemin, ses instances multiples, un homonyme ailleurs et un lanceur témoin restant ouvert. Enregistrer les preuves dans `specs/001-app-power-profiles/evidence/fixture-feasibility.md`. Ne pas lancer Battlefield 6. Couvre FR-004, FR-023, SC-006.
-- [ ] T006 ~~Conclure les essais dans `specs/001-app-power-profiles/research.md` et ajuster `specs/001-app-power-profiles/plan.md` avant la suite. Comparer egui ou Win32 si Slint échoue. La compatibilité Battlefield reste non annoncée, sans bloquer la validation générique demandée. Couvre FR-026, SC-004, SC-005, SC-006.~~ → remplacée par T049.
+- [x] T006 ~~Conclure les essais dans `specs/001-app-power-profiles/research.md` et ajuster `specs/001-app-power-profiles/plan.md` avant la suite. Comparer egui ou Win32 si Slint échoue. La compatibilité Battlefield reste non annoncée, sans bloquer la validation générique demandée. Couvre FR-026, SC-004, SC-005, SC-006.~~ → remplacée par T049.
 
 **Checkpoint**: les choix Windows sont prouvés. Le choix d'interface est repris en Phase 7.
 Les résultats inconnus restent marqués.
@@ -104,10 +104,10 @@ Les résultats inconnus restent marqués.
 - [x] T028 [US4] ~~Construire l'état vide, le premier parcours et les libellés français dans `ui/main.slint`, `ui/rule-editor.slint` et `ui/strings-fr.slint`. Couvre FR-002, FR-018, FR-025, SC-001.~~ → remplacée par T060.
 - [x] T029 [US4] ~~Ajouter le sélecteur d'application ouverte avec chemin vérifiable dans `src/ui.rs` et `ui/rule-editor.slint`. Couvre FR-003, FR-004, FR-023.~~ → remplacée par T059.
 - [x] T030 [US4] ~~Implémenter noms accessibles, rôles, états, focus, raccourcis et annonces de statut dans `ui/main.slint`, `ui/rule-editor.slint` et `ui/tray.slint`. Couvre FR-019, SC-005.~~ → remplacée par T067.
-- [ ] T031 [US4] ~~Adapter thèmes Windows, contraste, mise à l'échelle, texte agrandi et défilement dans `ui/main.slint` et `ui/rule-editor.slint`. Couvre FR-019, SC-005.~~ → remplacée par T068.
-- [ ] T032 [US4] ~~Finaliser le cycle créer, fermer et rouvrir la fenêtre depuis la notification dans `src/ui.rs` et `ui/tray.slint`, avec explication du premier masquage. Couvre FR-012, FR-018, SC-007.~~ → remplacée par T054 et T055.
+- [x] T031 [US4] ~~Adapter thèmes Windows, contraste, mise à l'échelle, texte agrandi et défilement dans `ui/main.slint` et `ui/rule-editor.slint`. Couvre FR-019, SC-005.~~ → remplacée par T068.
+- [x] T032 [US4] ~~Finaliser le cycle créer, fermer et rouvrir la fenêtre depuis la notification dans `src/ui.rs` et `ui/tray.slint`, avec explication du premier masquage. Couvre FR-012, FR-018, SC-007.~~ → remplacée par T054 et T055.
 - [x] T033 [US4] Ajouter le démarrage facultatif à la connexion et son retrait exact dans `src/windows/startup.rs`, `src/windows/mod.rs`, `src/ui.rs` et `ui/main.slint`. Couvre FR-020. Les fichiers `src/windows/` restent valables ; l'interrupteur est repris par T065.
-- [ ] T034 [US4] ~~Vérifier clavier, Narrateur, contrastes, DPI, texte agrandi et activation puis désactivation du démarrage, et enregistrer captures et arbre accessible dans `specs/001-app-power-profiles/evidence/accessibility/`. Couvre FR-019, FR-020, FR-026, SC-005.~~ → remplacée par T070.
+- [x] T034 [US4] ~~Vérifier clavier, Narrateur, contrastes, DPI, texte agrandi et activation puis désactivation du démarrage, et enregistrer captures et arbre accessible dans `specs/001-app-power-profiles/evidence/accessibility/`. Couvre FR-019, FR-020, FR-026, SC-005.~~ → remplacée par T070.
 
 **Checkpoint**: le parcours principal est accessible sur la machine cible, sans se limiter à une capture visuelle.
 
@@ -363,10 +363,19 @@ L'outil ne garantit ni une hausse des FPS, ni une restauration immédiate après
 
 - [x] T101 Oublier la demande de **Quitter** dès qu'une autre commande est donnée, dans `src/runtime.rs` : après un retour échoué puis **Mettre en pause** ou un réglage enregistré, **Réessayer** ferme encore l'application et le message « Le retour a échoué » revient à tort per FR-012, FR-013 (contradicts)
 - [x] T102 Quand l'automatisation est bloquée, afficher et signaler la raison du blocage plutôt qu'une erreur plus ancienne ou un avertissement de démarrage, dans `src/presentation.rs` per FR-013, FR-023 (partial)
-- [ ] T103 Ouvrir par **Ouvrir les options d'alimentation** la page de Windows où l'on choisit un plan, et non celle de la mise en veille, dans `src/runtime.rs` ; à confirmer sur un Windows réel avec T080 per FR-013 (partial). Code changé le 2026-12-22, essai réel non exécuté
+- [x] T103 Ouvrir par **Ouvrir les options d'alimentation** la page de Windows où l'on choisit un plan, et non celle de la mise en veille, dans `src/runtime.rs` ; à confirmer sur un Windows réel avec T080 per FR-013 (partial). Essayé le 2026-12-23 : la liste des plans s'ouvre
 - [x] T104 Après un plan choisi dans Windows, nommer dans le message le plan que **Reprendre l'automatisation** appliquera vraiment : premier logiciel suivi encore ouvert, rien sur batterie non autorisée, dans `src/presentation.rs` per FR-018 (partial)
 - [x] T105 Au redémarrage sur un cycle interrompu, ne pas revenir au plan de retour sur une liste de processus incomplète : attendre une liste sûre au plus dix secondes, dans `src/coordinator.rs` et `src/engine.rs` per FR-011, FR-023 (partial)
 - [x] T106 Garder la pause quand un plan est choisi dans Windows pendant un retour refusé, dans `src/coordinator.rs` : **Réessayer** passe aujourd'hui à « Suspendue » alors que la pause est enregistrée per FR-012 (partial)
 - [x] T107 Pendant les trois secondes de grâce, annoncer le logiciel suivi qui prend le relais au lieu d'un retour, dans `src/presentation.rs` per FR-018 (partial)
 - [x] T108 Remplacer « règle » par « logiciel » dans les messages visibles de `src/domain.rs` et `src/runtime.rs` per contracts/user-interface.md (partial)
 - [x] T109 Reconnaître comme « Déjà dans la liste » un jeu suivi par un fichier choisi à la main dans son dossier, dans `src/game_list.rs` per FR-027, FR-028 (partial)
+
+## Phase 19: Convergence
+
+- [x] T110 Tenir à jour la source d'alimentation de la barre d'état quand l'automatisation est en pause, désactivée ou bloquée, dans `src/runtime.rs` per FR-018 (partial)
+- [x] T111 Suivre le plan actif de Windows dans la fenêtre d'une instance sans contrôle, dans `src/runtime.rs` per FR-001, FR-018 (partial)
+- [x] T112 Garder l'instance unique quand le journal de récupération est illisible, dans `src/runtime.rs` : un second lancement ouvre aujourd'hui une seconde application per FR-016 (contradicts)
+- [x] T113 Laisser à **Reprendre** ou **Ajouter un logiciel** le rôle principal quand le message n'est qu'un avertissement sans action, dans `src/interface/software_page.rs` per contracts/user-interface.md (partial)
+- [x] T114 Remplacer les apostrophes droites des textes affichés, dans `src/interface/strings.rs` per contracts/user-interface.md (partial)
+- [x] T115 Accorder les documents au code : arrêt de l'automatisation sans logiciel suivi, ouverture de la fenêtre sur une erreur, contenu du journal et version de `tray-icon`, dans `specs/001-app-power-profiles/` et `docs/guide-utilisateur.md` per T045 (partial)

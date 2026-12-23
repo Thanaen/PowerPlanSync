@@ -34,6 +34,8 @@ contrôle d'identité. Elle ne transporte ni chemin arbitraire ni commande de ch
 Au démarrage, traiter la récupération avant la règle courante. La session inactive n'acquiert pas
 le contrôle. La sortie de session libère le contrôle après une tentative de retour et la
 persistance de son résultat. Le changement de compte ne transfère aucun journal privé.
+Une instance dont les réglages ou le journal sont illisibles garde le droit de contrôle jusqu'à sa
+fin : un second lancement ramène sa fenêtre.
 
 ## Processus de fenêtre
 
@@ -59,12 +61,13 @@ n'interrompt jamais le suivi.
 
 | État de la fenêtre | Événement | État suivant |
 | --- | --- | --- |
-| Absente | Demande d'ouverture | Lancement, délai de 15 s |
+| Absente | Demande d'ouverture ou nouvelle erreur | Lancement, délai de 15 s |
 | Lancement | Demande d'ouverture | Lancement, délai inchangé |
 | Lancement | `WindowOpened` | Ouverte |
 | Lancement | Délai dépassé | Absente, processus arrêté, perte notifiée |
 | Lancement | Fin du canal, quel que soit le code | Absente, perte notifiée |
 | Ouverte | Demande d'ouverture | `Open` en attente, `Open` envoyé, délai de 5 s |
+| Ouverte | Nouvelle erreur | `Open` en attente, délai de 5 s ; le modèle transmis ramène la fenêtre au premier plan |
 | Ouverte | Fin du canal, code nul | Absente ; « PowerPlanSync reste ouvert » au premier masquage |
 | Ouverte | Fin du canal, autre code ou trame refusée | Absente, perte notifiée |
 | `Open` en attente | Demande d'ouverture | `Open` en attente, délai inchangé |
@@ -72,6 +75,7 @@ n'interrompt jamais le suivi.
 | `Open` en attente | Délai dépassé | Processus arrêté, perte notée au journal seulement, nouveau lancement |
 | `Open` en attente | Fin du canal, code nul | Nouveau lancement : la fenêtre se fermait |
 | `Open` en attente | Fin du canal, autre code ou trame refusée | Perte notée au journal seulement, nouveau lancement |
+| Lancement, Ouverte ou `Open` en attente | Plus de 64 commandes en attente vers la fenêtre | Absente, processus arrêté, perte notifiée |
 | Lancement, Ouverte ou `Open` en attente | `Quit` du coordinateur | Fermeture demandée, arrêt après 2 s |
 
 Un nouveau lancement issu d'un `Open` en attente part avec le délai de 15 s, et ses propres
@@ -85,7 +89,8 @@ nouvelle fenêtre s'ouvre.
 
 - `--demo` fournit des plans, des processus et des jeux installés simulés. Il ne lit aucun lanceur. Ce mode n'appelle aucune écriture de plan réel.
 - `--data-dir <chemin>` isole configuration et journaux. Il ne rend pas les API Windows fictives.
-- `--start-minimized` ouvre seulement la zone de notification.
+- `--start-minimized` ouvre seulement la zone de notification. Une erreur, même au lancement,
+  ouvre tout de même la fenêtre.
 - `--help` explique ces options. Elles sont des aides de validation, pas le parcours utilisateur.
 
 Le démarrage à la connexion pointe vers l'exécutable courant et `--start-minimized`.

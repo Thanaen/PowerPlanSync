@@ -135,6 +135,10 @@ impl<P: PowerPort, S: Store> Controller<P, S> {
                 }
                 return Ok(());
             }
+            Command::PowerSource(source) => {
+                self.snapshot.power_source = source;
+                return Ok(());
+            }
             Command::QuitAnyway => {
                 self.state.status = Status::Exited;
                 return Ok(());

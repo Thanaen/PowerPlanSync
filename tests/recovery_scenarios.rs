@@ -622,3 +622,34 @@ fn a_pause_survives_a_plan_chosen_during_its_refused_return() {
     assert!(store.0.borrow().record.is_none());
     assert!(power.0.borrow().writes.is_empty());
 }
+
+#[test]
+fn a_power_change_never_closes_a_plan_chosen_in_windows() {
+    let (p, s) = fixture();
+    let mut c = Controller::open(p.clone(), s.clone(), owner()).unwrap();
+    c.handle(sample(0, true)).unwrap();
+    p.0.borrow_mut().active = PlanId(4);
+    c.handle(sample(1000, true)).unwrap();
+    let disabled = Configuration {
+        automation_enabled: false,
+        ..c.view().configuration
+    };
+    c.handle(Command::SaveConfiguration(disabled)).unwrap();
+    let before = c.view();
+    assert_eq!(before.status, Status::ManualOverride);
+    for source in [PowerSource::Battery, PowerSource::Ac, PowerSource::Battery] {
+        c.handle(Command::PowerSource(source)).unwrap();
+        let view = c.view();
+        assert_eq!(view.power_source, source);
+        assert_eq!(
+            (view.status, view.cycle, view.open_rules),
+            (
+                before.status.clone(),
+                before.cycle.clone(),
+                before.open_rules.clone()
+            )
+        );
+    }
+    assert!(s.0.borrow().record.is_some());
+    assert_eq!(p.0.borrow().writes, vec![PlanId(2)]);
+}
