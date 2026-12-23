@@ -487,12 +487,14 @@ impl Worker {
                 self.command(Command::Refresh);
                 self.observe(true);
             }
-            _ => {
-                self.command(Command::Refresh);
-                if self.view().poll_processes {
-                    self.observe(true);
-                }
-            }
+            _ => self.windows_changed(),
+        }
+    }
+    /// Le plan actif ou l'alimentation a pu changer dans Windows.
+    fn windows_changed(&mut self) {
+        self.command(Command::Refresh);
+        if self.view().poll_processes {
+            self.observe(true);
         }
     }
     fn observe(&mut self, include_processes: bool) {
@@ -1215,12 +1217,7 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                     worker.observe(true);
                 }
             }
-            Some(AppEvent::Native(_)) => {
-                worker.command(Command::Refresh);
-                if worker.view().poll_processes {
-                    worker.observe(true);
-                }
-            }
+            Some(AppEvent::Native(_)) => worker.windows_changed(),
             Some(AppEvent::Stop) => {
                 worker.command(Command::Quit);
                 break;
@@ -1723,6 +1720,62 @@ mod tests {
         assert!(worker.controller.is_some());
         assert!(worker.data_lock.is_some());
         assert!(second.acquire().is_err());
+        cleanup(worker);
+    }
+
+    #[test]
+    fn the_power_source_stays_current_while_paused() {
+        let mut worker = following_games();
+        worker.action(UiAction::Pause).unwrap();
+        worker.command(Command::Observe(Snapshot {
+            power_source: PowerSource::Battery,
+            session_active: true,
+            complete: true,
+            ..Default::default()
+        }));
+        assert_eq!(worker.view().power_source, PowerSource::Battery);
+        // La démonstration est toujours sur secteur.
+        worker.power_notification(windows::power::PowerNotification::StatusChanged);
+        assert_eq!(worker.view().power_source, PowerSource::Ac);
+        assert_eq!(worker.view().status, Status::Paused);
+        cleanup(worker);
+    }
+
+    #[test]
+    fn a_plan_changed_in_windows_is_shown_without_control() {
+        let mut worker = demo();
+        let directory = worker.options.data_directory.join("simulation");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("config.json"), "broken configuration").unwrap();
+        assert!(worker.acquire().is_err());
+        worker.action(UiAction::WindowOpened).unwrap();
+        worker.read_only_view.as_mut().unwrap().observed_plan = Some(HIGH_PERFORMANCE);
+        worker.windows_changed();
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
+        cleanup(worker);
+    }
+
+    #[test]
+    fn an_unreadable_journal_keeps_the_single_instance() {
+        let mut worker = demo();
+        let directory = worker.options.data_directory.join("simulation");
+        std::fs::create_dir_all(&directory).unwrap();
+        let journal = directory.join("recovery.json");
+        std::fs::write(&journal, "illisible").unwrap();
+        assert!(worker.acquire().is_err());
+        assert!(!worker.settings_unreadable);
+        let mut second = demo();
+        second.options.data_directory = worker.options.data_directory.clone();
+        assert!(second.acquire().is_err());
+        assert!(worker.data_lock.is_some());
+        assert!(second.data_lock.is_none());
+
+        assert!(worker.action(UiAction::Retry).is_err());
+        assert!(worker.data_lock.is_some());
+        assert_eq!(std::fs::read_to_string(&journal).unwrap(), "illisible");
+        std::fs::remove_file(&journal).unwrap();
+        worker.action(UiAction::Retry).unwrap();
+        assert!(worker.controller.is_some());
         cleanup(worker);
     }
 

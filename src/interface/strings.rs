@@ -618,3 +618,24 @@ pub fn return_failed_hint(active: &str) -> String {
         plan_name(active)
     )
 }
+
+#[cfg(test)]
+mod tests {
+    /// Contrat, « Vocabulaire » : les textes affichés utilisent l'apostrophe typographique.
+    #[test]
+    fn displayed_texts_use_the_typographic_apostrophe() {
+        let source = include_str!("strings.rs");
+        let texts = source.split("#[cfg(test)]").next().unwrap();
+        let straight: Vec<_> = texts
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .filter(|line| {
+                let letters: Vec<char> = line.chars().collect();
+                letters
+                    .windows(3)
+                    .any(|w| w[0].is_alphabetic() && w[1] == '\'' && w[2].is_alphabetic())
+            })
+            .collect();
+        assert!(straight.is_empty(), "{straight:#?}");
+    }
+}

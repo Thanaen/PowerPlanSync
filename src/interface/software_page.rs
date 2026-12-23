@@ -286,7 +286,7 @@ impl SoftwarePage {
         let add = button(
             "add",
             strings::ADD_SOFTWARE,
-            !resume && self.model.notice.is_none() && self.other_file().is_none(),
+            !resume && main_action_is_free(&self.model) && self.other_file().is_none(),
         )
         .icon("plus")
         .keys(strings::ADD_KEYS)
@@ -297,10 +297,14 @@ impl SoftwarePage {
             })
         }));
         if resume {
-            let resume = button("pause", strings::TRAY_RESUME, self.model.notice.is_none())
-                .icon("play")
-                .keys(strings::PAUSE_KEYS)
-                .on_click(send(UiAction::Resume));
+            let resume = button(
+                "pause",
+                strings::TRAY_RESUME,
+                main_action_is_free(&self.model),
+            )
+            .icon("play")
+            .keys(strings::PAUSE_KEYS)
+            .on_click(send(UiAction::Resume));
             return vec![resume, add];
         }
         let pause = button("pause", strings::TRAY_PAUSE, false)
@@ -1289,12 +1293,32 @@ impl Render for OtherFileBar {
     }
 }
 
+/// Un message qui porte des actions prend le rôle principal ; un simple avertissement n'en a pas.
+fn main_action_is_free(model: &UiDisplayModel) -> bool {
+    model.notice.is_none()
+}
+
 #[cfg(test)]
 mod keyboard_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_message_with_actions_takes_the_main_role() {
+        let with = |notice| UiDisplayModel {
+            notice,
+            ..UiDisplayModel::default()
+        };
+        assert!(main_action_is_free(&with(None)));
+        assert!(main_action_is_free(&with(Some(Notice::Problem(
+            "Un avertissement.".into()
+        )))));
+        assert!(!main_action_is_free(&with(Some(Notice::Blocked(
+            "Une erreur.".into()
+        )))));
+    }
 
     fn rules(labels: &[&str]) -> Vec<RuleDisplay> {
         labels
