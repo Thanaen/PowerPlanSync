@@ -36,7 +36,8 @@ décalage au lancement. Les cent décalages vont de 20 à 999 ms.
 1000). Les sorties sont donc toutes tombées au même instant de la seconde de sondage : les retours
 ci-dessous ne représentent qu'une phase. Les cas de
 [verify-behaviors](../behaviors/20261222-191505-bc53bc7c/result.json) montrent que le retour varie avec
-elle, de 3 241 à 4 117 ms. Le script est corrigé et la campagne est à refaire (T040).
+elle, de 3 241 à 4 117 ms. Le script a été corrigé, puis la campagne
+refaite le [23 décembre](#lancements-et-sorties-décalés-le-23-décembre-2026) (T040).
 
 Plan cible Haute performance, retour Utilisation normale, également actif avant l'essai. Rapport :
 [v1-100-cycles-20261222.json](v1-100-cycles-20261222.json). Même binaire que la
