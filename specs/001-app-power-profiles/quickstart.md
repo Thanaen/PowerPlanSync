@@ -10,25 +10,23 @@ mêmes vérifications sur la nouvelle interface. Un contrôle non exécuté port
 1. Utiliser Windows 11 x64 avec un compte standard et deux plans installés.
 2. Installer la chaîne Rust MSVC retenue en T001, les outils C++ et le SDK Windows.
 3. Vérifier les versions avec `rustc --version`, `cargo --version` et la version du SDK.
-4. Exécuter `cargo build --locked --release` après création du package.
-5. Installer `rustfmt` et `clippy` avec `rustup component add rustfmt clippy` tant que T046 n'est pas faite, puis exécuter `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` et `cargo test --locked`.
+4. Exécuter `cargo build --locked --release --bins --examples`.
+5. Exécuter `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` et `cargo test --locked`.
 6. Conserver versions, sorties et code de retour dans `evidence/validation/`.
 
-Dans un conteneur Linux, le crate ne compile pas pour Linux car il dépend de `windows`. Seuls ces
-contrôles s'y exécutent :
+Sous Linux, une partie du code n'est pas compilée. Ces contrôles s'y exécutent :
 
 ```bash
-rustup component add rustfmt clippy
 cargo fmt --check
 cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+cargo clippy --locked --all-targets --features screenshots -- -D warnings
+cargo test --locked --lib
 ```
 
-Après T046, ce contrôle demande aussi `llvm-rc` dans le `PATH` : la fonctionnalité
-`windows-manifest` de GPUI intègre un manifeste à la compilation.
-
-Les tests restent à exécuter sous Windows, puis dans la CI Windows prévue (issue #7). Si T057
-aboutit, `cargo run --locked --features screenshots --bin screenshots` produit aussi les captures
-hors écran sous Linux, avec un pilote Vulkan logiciel comme Mesa lavapipe.
+Le premier Clippy demande `llvm-rc` dans le `PATH` : la fonctionnalité `windows-manifest` de GPUI
+intègre un manifeste à la compilation. La CI Windows exécute tous les tests.
+`cargo run --locked --features screenshots --bin screenshots` produit les captures hors écran, avec
+un pilote Vulkan logiciel comme Mesa lavapipe.
 
 Les essais de changement de plan utilisent un PC de test ou une séance explicitement dédiée.
 Capturer le plan actif avec `powercfg /getactivescheme` avant de commencer. Restaurer ce plan en
@@ -101,7 +99,7 @@ Configurer seulement le chemin de la première copie.
 6. Refaire l'essai alors que le plan cible est déjà actif. Le retour explicite doit tout de même s'appliquer.
 7. Répéter 100 cycles. Chaque processus vit au moins dix secondes.
 
-Le futur `scripts/verify-windows.ps1` écrit l'instant du lancement, de la sortie et des changements
+`scripts/verify-windows.ps1` écrit l'instant du lancement, de la sortie et des changements
 réellement relus dans Windows. Il calcule les p95. Exclure les snapshots incomplets du résultat
 normal et les compter séparément. Échouer si le p95 activation dépasse 2 s ou le p95 retour 5 s.
 L'horloge part de la création ou de la sortie réelle du processus témoin, jamais de sa détection.

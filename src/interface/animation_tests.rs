@@ -8,6 +8,7 @@ use gpui::{
 };
 
 use crate::game_list::{GameDisplay, GameSearch, GamesPart};
+use crate::interface::reveal::press_and_see;
 use crate::interface::rule_dialog::{AddTab, RuleDialog, RuleDialogMode};
 use crate::interface::software_page::{OtherFileBar, SoftwareEvent, SoftwarePage};
 use crate::launchers::Launcher;
@@ -728,13 +729,14 @@ fn another_file_leaves_room_for_the_page_and_scrolls_to_its_focused_button(
     set_model(&page, reported, cx);
     cx.executor().advance_clock(Duration::from_millis(300));
     cx.run_until_parked();
-    let bar = cx.debug_bounds("other-file-bar").unwrap();
+    let bar = cx.debug_bounds("scrolling-other-file-bar").unwrap();
     assert!(bar.size.height <= px(190.), "{bar:?}");
     assert!(cx.debug_bounds("keep-file").unwrap().bottom() > bar.bottom());
-    cx.update(|window, cx| window.focus_next(cx));
-    cx.run_until_parked();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
+    cx.simulate_keystrokes("f13");
+    for _ in 0..2 {
+        cx.update(|window, cx| window.focus_next(cx));
+        assert!(press_and_see("f13", "scrolling-other-file-bar", cx));
+    }
     assert!(cx.debug_bounds("keep-file").unwrap().bottom() <= bar.bottom());
 }
 

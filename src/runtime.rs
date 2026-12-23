@@ -161,7 +161,7 @@ fn next_rule_id(rules: &[AppRule]) -> Result<RuleId, String> {
     last.checked_add(1)
         .filter(|id| *id <= i32::MAX as u64)
         .map(RuleId)
-        .ok_or_else(|| "Le nombre maximal de règles est atteint.".into())
+        .ok_or_else(|| "Le nombre maximal de logiciels est atteint.".into())
 }
 
 struct Worker {
@@ -178,6 +178,7 @@ struct Worker {
     demo_running: bool,
     chosen: HashMap<String, PathBuf>,
     running: Vec<PathBuf>,
+    /// La dernière commande était **Quitter** : si le retour échoue, **Réessayer** la reprend.
     quit_requested: bool,
     /// `config.json` n'a pas pu être lu au dernier essai de prise du contrôle.
     settings_unreadable: bool,
@@ -200,20 +201,11 @@ impl Worker {
         if self.controller.is_some() {
             return Ok(());
         }
-        // Des réglages illisibles gardent le contrôle unique : la relecture le reprend sans le
+        // Des fichiers illisibles gardent le contrôle unique : la relecture le reprend sans le
         // relâcher, pour qu'aucune autre instance ne le prenne entre-temps (#32).
-        let (kept_lease, kept_listener, kept_lock) = if self.settings_unreadable {
-            (
-                self.lease.take(),
-                self.open_listener.take(),
-                self.data_lock.take(),
-            )
-        } else {
-            (None, None, None)
-        };
-        self.open_listener = None;
-        self.lease = None;
-        self.data_lock = None;
+        let mut lease = self.lease.take();
+        let mut open_listener = self.open_listener.take();
+        let mut data_lock = self.data_lock.take();
         self.diagnostics = None;
         self.settings_unreadable = false;
         if !self.notifications_ready {
@@ -224,9 +216,6 @@ impl Worker {
         if !self.options.demo && !session::is_active_interactive_session(&self.owner) {
             return Err("Cette session n’est pas active. Le contrôle reste suspendu.".into());
         }
-        let mut lease = kept_lease;
-        let mut open_listener = kept_listener;
-        let mut data_lock = kept_lock;
         if self.options.demo {
             if data_lock.is_none() {
                 std::fs::create_dir_all(&self.options.data_directory)
@@ -253,16 +242,15 @@ impl Worker {
             }
         }
         let directory = self.data_folder();
-        let diagnostics = crate::diagnostics::Diagnostics::open(&directory).ok();
+        // Même si la suite échoue, l'instance reste celle qui contrôle : elle garde son verrou et
+        // rouvre sa fenêtre au second lancement (FR-016).
+        self.open_listener = open_listener;
+        self.lease = lease;
+        self.data_lock = data_lock;
+        self.diagnostics = crate::diagnostics::Diagnostics::open(&directory).ok();
         let mut store = FileStore::new(directory).map_err(|e| error_message(&e))?;
         if let Err(error) = store.load_configuration() {
-            // L'instance reste celle qui contrôle : elle garde son verrou et rouvre sa fenêtre
-            // au second lancement (FR-016).
             self.settings_unreadable = true;
-            self.open_listener = open_listener;
-            self.lease = lease;
-            self.data_lock = data_lock;
-            self.diagnostics = diagnostics;
             return Err(error_message(&error));
         }
         let mut controller = Controller::open(
@@ -307,10 +295,8 @@ impl Worker {
             }
         };
         self.controller = Some(controller);
-        self.open_listener = open_listener;
-        self.lease = lease;
-        self.data_lock = data_lock;
-        self.diagnostics = diagnostics;
+        // La perte de session a pu rendre le contrôle par la même commande que **Quitter**.
+        self.quit_requested = false;
         self.error = startup_error;
         Ok(())
     }
@@ -320,6 +306,13 @@ impl Worker {
             self.options.data_directory.join("simulation")
         } else {
             self.options.data_directory.clone()
+        }
+    }
+    fn power_source(&self) -> PowerSource {
+        if self.options.demo {
+            PowerSource::Ac
+        } else {
+            read_power_source()
         }
     }
     fn snapshot(&mut self, config: &Configuration, include_processes: bool) -> Snapshot {
@@ -345,14 +338,14 @@ impl Worker {
                     .collect(),
                 uncertain_pids: vec![],
                 complete: true,
-                power_source: PowerSource::Ac,
+                power_source: self.power_source(),
                 session_active: true,
             };
         }
         let mut result = Snapshot {
             now_ms,
             session_active: session::is_active_interactive_session(&self.owner),
-            power_source: read_power_source(),
+            power_source: self.power_source(),
             complete: true,
             ..Default::default()
         };
@@ -484,12 +477,21 @@ impl Worker {
                 self.command(Command::Refresh);
                 self.observe(true);
             }
-            _ => {
-                self.command(Command::Refresh);
-                if self.view().poll_processes {
-                    self.observe(true);
-                }
-            }
+            _ => self.windows_changed(),
+        }
+    }
+    /// Le plan actif ou l'alimentation a pu changer dans Windows. La fenêtre montre les deux, même
+    /// en pause ou sans contrôle.
+    fn windows_changed(&mut self) {
+        if self.controller.is_none() {
+            self.refresh_read_only();
+            return;
+        }
+        self.command(Command::Refresh);
+        if self.view().poll_processes {
+            self.observe(true);
+        } else {
+            self.command(Command::PowerSource(self.power_source()));
         }
     }
     fn observe(&mut self, include_processes: bool) {
@@ -500,7 +502,13 @@ impl Worker {
         }
     }
     fn command(&mut self, command: Command) -> bool {
-        let preserve_message = matches!(command, Command::Refresh | Command::Observe(_));
+        let preserve_message = matches!(
+            command,
+            Command::Refresh | Command::Observe(_) | Command::PowerSource(_)
+        );
+        if !preserve_message {
+            self.quit_requested = matches!(command, Command::Quit | Command::QuitAnyway);
+        }
         if let Some(controller) = &mut self.controller {
             match controller.handle(command) {
                 Ok(_) => {
@@ -528,7 +536,7 @@ impl Worker {
             view.plans = plans;
         }
         view.observed_plan = power.active_plan().ok();
-        view.power_source = read_power_source();
+        view.power_source = self.power_source();
         self.read_only_view = Some(view);
     }
     fn view(&self) -> ViewState {
@@ -618,8 +626,9 @@ impl Worker {
                 return Ok(());
             }
             UiAction::OpenWindowsSettings => {
-                std::process::Command::new("explorer.exe")
-                    .arg("ms-settings:powersleep")
+                // La liste des plans : la page « Alimentation » des Paramètres n'en montre aucune.
+                std::process::Command::new("control.exe")
+                    .args(["/name", "Microsoft.PowerOptions"])
                     .spawn()
                     .map_err(|_| "Les réglages Windows ne peuvent pas être ouverts.")?;
                 return Ok(());
@@ -656,7 +665,6 @@ impl Worker {
                 return Ok(());
             }
             UiAction::Quit | UiAction::QuitAfterFailedRestore => {
-                self.quit_requested = true;
                 if self.controller.is_none() {
                     send_ui(UiCommand::Quit);
                 } else {
@@ -793,7 +801,7 @@ impl Worker {
                 .rules
                 .iter()
                 .position(|r| r.id.0 == id as u64)
-                .ok_or_else(|| "Cette règle n’existe plus.".to_string())
+                .ok_or_else(|| "Ce logiciel n’est plus dans la liste.".to_string())
         };
         let editing = matches!(
             action,
@@ -1209,12 +1217,7 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                     worker.observe(true);
                 }
             }
-            Some(AppEvent::Native(_)) => {
-                worker.command(Command::Refresh);
-                if worker.view().poll_processes {
-                    worker.observe(true);
-                }
-            }
+            Some(AppEvent::Native(_)) => worker.windows_changed(),
             Some(AppEvent::Stop) => {
                 worker.command(Command::Quit);
                 break;
@@ -1332,6 +1335,53 @@ mod tests {
                 .is_file()
         );
         assert!(!worker.options.data_directory.join("config.json").exists());
+        cleanup(worker);
+    }
+    #[test]
+    fn another_command_forgets_a_quit_that_failed() {
+        let mut worker = demo();
+        worker.acquire().unwrap();
+        let path = std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        for action in [
+            UiAction::AddRule {
+                label: "Témoin".into(),
+                path,
+                plan_id: HIGH_PERFORMANCE.to_string(),
+            },
+            UiAction::SetReturnPlan {
+                plan_id: BALANCED.to_string(),
+            },
+            UiAction::SetAutomation(true),
+            UiAction::DemoStart,
+        ] {
+            worker.action(action).unwrap();
+        }
+        // Un dossier à la place du fichier temporaire empêche d'écrire le journal.
+        let obstacle = worker.data_folder().join("recovery.tmp");
+        std::fs::create_dir(&obstacle).unwrap();
+        worker.action(UiAction::Quit).unwrap();
+        assert!(matches!(worker.view().status, Status::Blocked(_)));
+        assert!(worker.quit_requested);
+        // Consulter la fenêtre ne change pas ce que **Réessayer** doit refaire.
+        worker.action(UiAction::WindowOpened).unwrap();
+        assert!(worker.quit_requested);
+        worker.action(UiAction::Pause).unwrap();
+        assert!(matches!(worker.view().status, Status::Blocked(_)));
+        assert!(!worker.quit_requested);
+
+        std::fs::remove_dir(&obstacle).unwrap();
+        worker.action(UiAction::Retry).unwrap();
+        assert_eq!(worker.view().status, Status::Paused);
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
+
+        // La session quittée rend le contrôle, puis le reprend à son retour.
+        worker.command(Command::Quit);
+        worker.controller = None;
+        worker.acquire().unwrap();
+        assert!(!worker.quit_requested);
         cleanup(worker);
     }
     #[test]
@@ -1674,7 +1724,73 @@ mod tests {
     }
 
     #[test]
-    fn failed_setup_releases_the_directory_for_another_controller() {
+    fn the_power_source_stays_current_while_paused() {
+        let mut worker = following_games();
+        worker.action(UiAction::Pause).unwrap();
+        worker.command(Command::Observe(Snapshot {
+            power_source: PowerSource::Battery,
+            session_active: true,
+            complete: true,
+            ..Default::default()
+        }));
+        assert_eq!(worker.view().power_source, PowerSource::Battery);
+        // La démonstration est toujours sur secteur.
+        worker.power_notification(windows::power::PowerNotification::StatusChanged);
+        assert_eq!(worker.view().power_source, PowerSource::Ac);
+        assert_eq!(worker.view().status, Status::Paused);
+        cleanup(worker);
+    }
+
+    #[test]
+    fn a_power_change_reads_no_process_that_nothing_reads_again() {
+        let mut worker = following_games();
+        worker.action(UiAction::SetAutomation(false)).unwrap();
+        worker.demo_running = true;
+        worker.power_notification(windows::power::PowerNotification::StatusChanged);
+        assert_eq!(worker.view().open_rules, []);
+        cleanup(worker);
+    }
+
+    #[test]
+    fn a_plan_changed_in_windows_is_shown_without_control() {
+        let mut worker = demo();
+        let directory = worker.options.data_directory.join("simulation");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("config.json"), "broken configuration").unwrap();
+        assert!(worker.acquire().is_err());
+        worker.action(UiAction::WindowOpened).unwrap();
+        worker.read_only_view.as_mut().unwrap().observed_plan = Some(HIGH_PERFORMANCE);
+        worker.windows_changed();
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
+        cleanup(worker);
+    }
+
+    #[test]
+    fn an_unreadable_journal_keeps_the_single_instance() {
+        let mut worker = demo();
+        let directory = worker.options.data_directory.join("simulation");
+        std::fs::create_dir_all(&directory).unwrap();
+        let journal = directory.join("recovery.json");
+        std::fs::write(&journal, "illisible").unwrap();
+        assert!(worker.acquire().is_err());
+        assert!(!worker.settings_unreadable);
+        let mut second = demo();
+        second.options.data_directory = worker.options.data_directory.clone();
+        assert!(second.acquire().is_err());
+        assert!(worker.data_lock.is_some());
+        assert!(second.data_lock.is_none());
+
+        assert!(worker.action(UiAction::Retry).is_err());
+        assert!(worker.data_lock.is_some());
+        assert_eq!(std::fs::read_to_string(&journal).unwrap(), "illisible");
+        std::fs::remove_file(&journal).unwrap();
+        worker.action(UiAction::Retry).unwrap();
+        assert!(worker.controller.is_some());
+        cleanup(worker);
+    }
+
+    #[test]
+    fn failed_setup_keeps_the_directory_until_the_instance_quits() {
         let future = Configuration {
             schema_version: 2,
             ..Default::default()
@@ -1703,15 +1819,11 @@ mod tests {
             assert!(worker.acquire().is_err());
             assert!(worker.controller.is_none());
             assert_eq!(std::fs::read(&configuration_path).unwrap(), contents);
-            // Des réglages illisibles gardent le dossier (#32) ; l'instance le rend en quittant.
-            if worker.settings_unreadable {
-                assert!(worker.data_lock.is_some());
-                worker.data_lock = None;
-                worker.settings_unreadable = false;
-            }
-            assert!(worker.lease.is_none());
-            assert!(worker.open_listener.is_none());
-            assert!(worker.data_lock.is_none());
+            assert!(worker.data_lock.is_some());
+            assert!(worker.action(UiAction::Retry).is_err());
+            assert!(worker.controller.is_none());
+            assert!(worker.data_lock.is_some());
+            worker.data_lock = None;
             let independently_acquired = OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -1719,9 +1831,6 @@ mod tests {
                 .open(worker.options.data_directory.join("demo.lock"))
                 .unwrap();
             drop(independently_acquired);
-            assert!(worker.action(UiAction::Retry).is_err());
-            assert!(worker.controller.is_none());
-            assert_eq!(worker.data_lock.is_some(), worker.settings_unreadable);
             cleanup(worker);
         }
     }

@@ -1,0 +1,2 @@
+fr: Si le plan de retour a été supprimé de Windows, PowerPlanSync le signale et garde le plan actif au lieu d’appliquer un plan sans pouvoir en revenir. Un journal illisible n’est plus pris pour une autre session.
+en: If the return plan was removed from Windows, PowerPlanSync says so and keeps the active plan instead of applying one it could not switch back from. An unreadable journal is no longer mistaken for another session.

@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "finished_at": "2026-12-23T00:37:37.1226445Z",
+  "application_path": "target\\release\\power-plan-sync.exe",
+  "fixture_path": "target\\release\\examples\\demo_target.exe",
+  "initial_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+  "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+  "external_plan": "a1841308-3541-4fab-bc81-f71556f20b4a",
+  "transition_timeout_ms": 10000,
+  "expectations": {
+    "two_instances": "target after first exit, initial after last exit",
+    "homonym_other_path": "initial throughout",
+    "launcher_child": "initial after child exit while launcher still runs",
+    "forced_fixture_stop": "initial after forced target exit",
+    "short_restart": "target throughout a restart shorter than the grace, initial after last exit",
+    "target_already_active": "target throughout, initial after exit",
+    "manual_external_override": "external after last target exit",
+    "crash_restart_recovery": "initial recovery plan captured before the crash",
+    "two_rules_priority": "second rule, first rule, second rule after grace, then initial, never an intermediate plan"
+  },
+  "passed": true,
+  "failure": null,
+  "cases": [
+    {
+      "name": "two-instances",
+      "started_at": "2026-12-23T00:35:10.4358757Z",
+      "passed": true,
+      "measurements": {
+        "activation_ms": 555.324,
+        "plan_after_first_exit": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+        "return_ms": 3257.574
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:35:35.0970107Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "homonym-other-path",
+      "started_at": "2026-12-23T00:35:35.1075360Z",
+      "passed": true,
+      "measurements": {
+        "observed_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:35:45.7249008Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "launcher-child",
+      "started_at": "2026-12-23T00:35:45.7330159Z",
+      "passed": true,
+      "measurements": {
+        "activation_ms": 573.556,
+        "child_started_utc": "2026-12-23T00:35:46.2986427Z",
+        "child_exited_utc": "2026-12-23T00:35:56.3068735Z",
+        "return_ms": 3766.202,
+        "launcher_running_after_return": true
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:36:06.3480749Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "forced-fixture-stop",
+      "started_at": "2026-12-23T00:36:06.3561381Z",
+      "passed": true,
+      "measurements": {
+        "activation_ms": 572.478,
+        "return_ms": 4210.381
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:36:11.7688404Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "short-restart",
+      "started_at": "2026-12-23T00:36:11.7761161Z",
+      "passed": true,
+      "measurements": {
+        "activation_ms": 573.022,
+        "closed_ms": 1565.786,
+        "return_ms": 3236.002
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:36:32.2741308Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "target-already-active",
+      "started_at": "2026-12-23T00:36:32.2813322Z",
+      "passed": true,
+      "measurements": {
+        "return_ms": 3970.192
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:36:49.9460117Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "manual-external-override",
+      "started_at": "2026-12-23T00:36:49.9532430Z",
+      "passed": true,
+      "measurements": {
+        "activation_ms": 642.762,
+        "manual_plan": "a1841308-3541-4fab-bc81-f71556f20b4a",
+        "plan_after_last_exit": "a1841308-3541-4fab-bc81-f71556f20b4a"
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:37:06.4027328Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "crash-restart-recovery",
+      "started_at": "2026-12-23T00:37:06.4101244Z",
+      "passed": true,
+      "measurements": {
+        "activation_ms": 637.129,
+        "plan_after_crash_and_exit": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+        "recovery_ms": 524.631,
+        "recovered_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:37:17.5482057Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    },
+    {
+      "name": "two-rules-priority",
+      "started_at": "2026-12-23T00:37:17.5561099Z",
+      "passed": true,
+      "measurements": {
+        "second_rule_activation_ms": 642.751,
+        "first_rule_takeover_ms": 316.913,
+        "back_to_second_rule_ms": 4099.856,
+        "return_ms": 4056.666
+      },
+      "error": null,
+      "finished_at": "2026-12-23T00:37:37.0846360Z",
+      "final_plan": "381b4222-f694-41f0-9685-ff5bb260df2e"
+    }
+  ]
+}

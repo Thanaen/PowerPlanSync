@@ -492,18 +492,16 @@ pub fn display(
                 .observed_plan
                 .map(name)
                 .unwrap_or_else(|| strings::OBSERVATION_UNAVAILABLE.into()),
-            resume: winner.map(|r| (name(r.plan), r.label.clone())),
+            resume: next_open(view, None)
+                .filter(|_| config.automation_enabled && power_allows(view))
+                .map(|r| (name(r.plan), r.label.clone())),
         }),
         Status::Blocked(blocked) => Some(match winner.filter(|r| refused(view, r)) {
             Some(rule) => Notice::Refused {
                 plan: name(rule.plan),
                 label: rule.label.clone(),
             },
-            None => Notice::Blocked(
-                error
-                    .clone()
-                    .unwrap_or_else(|| strings::error_message(blocked)),
-            ),
+            None => Notice::Blocked(blocked_message(blocked, error.as_deref())),
         }),
         _ => error.clone().map(Notice::Problem),
     };
@@ -538,10 +536,10 @@ pub fn display(
         ),
         power_source: strings::power_source(view.power_source).into(),
         power: view.power_source,
-        error_message: error.or_else(|| match &view.status {
-            Status::Blocked(error) => Some(strings::error_message(error)),
-            _ => None,
-        }),
+        error_message: match &view.status {
+            Status::Blocked(blocked) => Some(blocked_message(blocked, error.as_deref())),
+            _ => error,
+        },
         blocked: matches!(view.status, Status::Blocked(_) | Status::SessionInactive),
         paused: config.paused || view.status == Status::ManualOverride,
         automation_enabled: config.automation_enabled,
@@ -619,7 +617,10 @@ fn status(view: &ViewState, winner: Option<&AppRule>) -> (Automation, String) {
         (Status::Active, Some(rule)) => {
             return (Automation::Active, strings::software_open(&rule.label));
         }
-        (Status::Active | Status::ExitGrace { .. }, _) => (Automation::Active, strings::RETURNING),
+        (Status::Active | Status::ExitGrace { .. }, _) => match next_open(view, winner) {
+            Some(next) => return (Automation::Active, strings::taking_over(&next.label)),
+            None => (Automation::Active, strings::RETURNING),
+        },
         (Status::Applying, _) => (Automation::Active, strings::APPLYING),
         (Status::ManualOverride, _) => (Automation::Suspended, strings::CHOSEN_IN_WINDOWS),
         (Status::Paused, _) => (Automation::Paused, strings::NO_CHANGE),
@@ -658,6 +659,28 @@ fn status(view: &ViewState, winner: Option<&AppRule>) -> (Automation, String) {
     (automation, detail.into())
 }
 
+/// La raison du blocage d'abord : une erreur plus ancienne ou une action refusée ne la cache pas.
+fn blocked_message(blocked: &Error, error: Option<&str>) -> String {
+    let reason = strings::error_message(blocked);
+    match error.filter(|error| *error != reason) {
+        Some(error) => format!("{reason} {error}"),
+        None => reason,
+    }
+}
+
+/// Le premier logiciel suivi ouvert, sans compter `except`.
+fn next_open<'a>(view: &'a ViewState, except: Option<&AppRule>) -> Option<&'a AppRule> {
+    view.configuration.rules.iter().find(|rule| {
+        rule.enabled
+            && except.is_none_or(|other| other.id != rule.id)
+            && view.open_rules.contains(&rule.id)
+    })
+}
+
+fn power_allows(view: &ViewState) -> bool {
+    view.configuration.allow_on_battery || view.power_source == PowerSource::Ac
+}
+
 /// Les étapes du schéma, ou `None` quand il est masqué.
 fn route(
     view: &ViewState,
@@ -677,9 +700,7 @@ fn route(
     };
     Some(match (&view.status, &view.cycle, winner) {
         (Status::Active | Status::ExitGrace { .. }, Some(cycle), Some(rule)) => {
-            let next = config.rules.iter().find(|other| {
-                other.enabled && other.id != rule.id && view.open_rules.contains(&other.id)
-            });
+            let next = next_open(view, Some(rule));
             Route::Cycle {
                 now: step(strings::ROUTE_NOW, &rule.label, rule.plan, false),
                 back: step(
@@ -730,9 +751,7 @@ fn route(
                 .return_plan
                 .filter(|id| view.plans.iter().any(|p| p.id == *id))?;
             let aside = observed != main;
-            let opens = view.status == Status::Idle
-                && !config.paused
-                && (config.allow_on_battery || view.power_source == PowerSource::Ac);
+            let opens = view.status == Status::Idle && !config.paused && power_allows(view);
             Route::Waiting {
                 now: step(
                     strings::ROUTE_NOW,
@@ -758,16 +777,20 @@ fn route(
     })
 }
 
-/// Une autre session détient le contrôle : rien n'est géré ici, l'automatisation attend que
-/// le contrôle se libère. Le refus reste dans `error_message` pour le message de la page.
+/// Le contrôle n'a pas été pris : une autre session le détient, ou un journal illisible l'empêche.
+/// Rien n'est géré ici, l'automatisation attend. Le refus reste dans `error_message` pour le
+/// message de la page.
 pub fn without_control(model: UiDisplayModel) -> UiDisplayModel {
-    let detail = strings::CONTROL_ELSEWHERE;
-    let notice = Notice::ControlUnavailable(
-        model
-            .error_message
-            .clone()
-            .unwrap_or_else(|| strings::CONTROL_UNAVAILABLE.into()),
-    );
+    let refusal = model
+        .error_message
+        .clone()
+        .unwrap_or_else(|| strings::CONTROL_UNAVAILABLE.into());
+    let detail = if refusal == strings::CONTROL_HELD {
+        strings::CONTROL_ELSEWHERE
+    } else {
+        strings::NO_CONTROL
+    };
+    let notice = Notice::ControlUnavailable(refusal);
     UiDisplayModel {
         read_only: true,
         automation: Automation::Waiting,

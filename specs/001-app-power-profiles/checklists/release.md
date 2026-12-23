@@ -1,18 +1,28 @@
-# État de validation à la pause
+# État de validation avant livraison
 
-Cette checklist ne constitue pas une autorisation de distribution publique.
-Le détail et les preuves sont dans `evidence/checkpoint-2026-09-20.md`.
+État au 23 décembre 2026. Cette checklist n'autorise pas une distribution publique : la publication est
+décidée séparément. Une case n'est cochée qu'avec sa preuve.
 
-- [x] Moteur, stockage, adaptateurs Windows et interface intégrés.
-- [x] Tests des décisions sensibles, formatage et Clippy réussis.
-- [x] Cent cycles Windows avec le témoin léger et plan initial restauré.
-- [x] Instances, homonyme, lanceur, arrêt forcé, choix manuel et récupération vérifiés.
-- [x] Parcours de configuration démo et annonce du statut par le Narrateur vérifiés.
-- [x] Sources et instructions de reprise préparées pour le dépôt privé.
-- [ ] Sonde corrigée des cent cycles de fenêtre réexécutée avec sortie normale.
-- [ ] Protocole complet de ressources et trace de rendu masqué terminés.
-- [ ] Matrice complète clavier, Narrateur, thèmes et échelles terminée.
-- [ ] Matrice batterie, veille, sessions et démarrage facultatif terminée.
-- [ ] Essais de cinq utilisateurs et validation Windows 11 24H2 terminés.
-- [ ] Rapports finaux, analyse et convergence spec-kit terminés.
-- [x] Licence de redistribution du projet choisie avant publication publique : MIT, le 2026-11-01.
+## Vérifié
+
+- [x] Moteur, stockage, adaptateurs Windows et interface GPUI intégrés.
+- [x] Format, Clippy et tests réussis sous Windows, en local et dans la CI.
+- [x] Cent cycles réels, lancements et sorties décalés, plan initial restauré ([résultat](../evidence/windows-cycles/result.md)).
+- [x] Instances, homonyme, lanceur, arrêt forcé, redémarrage court, plan cible déjà actif, choix manuel et récupération ([témoin](../evidence/fixture-validation.md), [protections](../evidence/us2.md)).
+- [x] Clavier, Narrateur, thèmes, contraste élevé, échelles de 100 à 200 % et texte à 200 % ([essais](../evidence/installed-games.md)). Chaque réglage a été essayé, pas toutes leurs combinaisons.
+- [x] Démarrage avec Windows activé, puis désactivé ([essai](../evidence/prototype-results.md)).
+- [x] Jeux installés et message « autre fichier » ([essais](../evidence/installed-games.md)).
+- [x] Aucun réseau, données locales et diagnostics bornés ([audit](../evidence/privacy.md)).
+- [x] Licence MIT, notices des dépendances à jour et contrôlées à l'assemblage du paquet.
+- [x] Ressources de 30 minutes dans chaque état et cent cycles de fenêtre, dans les budgets ([campagne](../evidence/performance/campagne-20261223/README.md)). Fenêtre ouverte, la marge de mémoire est de 2 Mio.
+- [x] Paquet construit par `scripts/build-release.ps1`, assemblé, puis essayé depuis son archive ([essais](../evidence/prototype-results.md#paquet-et-corrections-du-23-décembre-2026-t044-t080-t103)). Il n'est pas publié.
+- [x] Dernières passes `speckit-analyze` et `speckit-converge` : les écarts T101 à T115 sont corrigés. Les corrections de T110 à T115 ont été relues dans #106, sans nouvelle passe complète.
+
+## À faire avec une personne ou un autre matériel
+
+- [ ] Batterie, avec son message et le changement de source en pause, veille et seconde session Windows (T027, T070).
+- [ ] Passage d'un écran à un autre (T048).
+- [ ] Ressenti des animations (T069).
+- [ ] Parcours initial par cinq personnes non spécialistes (T042).
+- [ ] Windows 11 24H2 (T045).
+- [ ] Jeux d'Epic Games, EA app, Ubisoft Connect et Battle.net sur un PC qui en a.

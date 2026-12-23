@@ -7,6 +7,34 @@ pub enum Intent {
     CloseRevoked,
 }
 
+/// Durée pendant laquelle une observation incertaine garde l'état (FR-023).
+pub const UNCERTAINTY_LIMIT_MS: u64 = 10_000;
+
+/// Ce qui arrête le suivi, quels que soient les logiciels ouverts.
+fn stopped(config: &Configuration, snapshot: &Snapshot, uncertain_expired: bool) -> Option<Status> {
+    if !snapshot.session_active {
+        Some(Status::SessionInactive)
+    } else if config.paused {
+        Some(Status::Paused)
+    } else if uncertain_expired {
+        Some(Status::Blocked(Error::ObservationUncertain))
+    } else if !config.automation_enabled
+        || (!config.allow_on_battery && snapshot.power_source != PowerSource::Ac)
+    {
+        Some(Status::Idle)
+    } else if config.return_plan.is_none() || !config.rules.iter().any(|r| r.enabled) {
+        Some(Status::Unconfigured)
+    } else {
+        None
+    }
+}
+
+/// Le retour dépend des logiciels ouverts, et cette lecture ne prouve pas qu'ils sont fermés.
+pub fn closure_is_unproven(config: &Configuration, snapshot: &Snapshot) -> bool {
+    stopped(config, snapshot, false).is_none()
+        && (!snapshot.complete || !snapshot.uncertain_pids.is_empty())
+}
+
 pub fn decide(
     state: &mut EngineState,
     config: &Configuration,
@@ -35,10 +63,9 @@ pub fn decide(
             .known
             .insert(process.key, (process.executable.clone(), None));
     }
-    let uncertain_expired = state
-        .known
-        .values()
-        .any(|(_, since)| since.is_some_and(|s| snapshot.now_ms.saturating_sub(s) >= 10_000));
+    let uncertain_expired = state.known.values().any(|(_, since)| {
+        since.is_some_and(|s| snapshot.now_ms.saturating_sub(s) >= UNCERTAINTY_LIMIT_MS)
+    });
     let eligible = config
         .rules
         .iter()
@@ -57,22 +84,7 @@ pub fn decide(
         }
         return Intent::None;
     }
-    let stop = if !snapshot.session_active {
-        Some(Status::SessionInactive)
-    } else if config.paused {
-        Some(Status::Paused)
-    } else if uncertain_expired {
-        Some(Status::Blocked(Error::ObservationUncertain))
-    } else if !config.automation_enabled
-        || (!config.allow_on_battery && snapshot.power_source != PowerSource::Ac)
-    {
-        Some(Status::Idle)
-    } else if config.return_plan.is_none() || !config.rules.iter().any(|r| r.enabled) {
-        Some(Status::Unconfigured)
-    } else {
-        None
-    };
-    if let Some(status) = stop {
+    if let Some(status) = stopped(config, snapshot, uncertain_expired) {
         if state.cycle.is_some() {
             return Intent::Restore(status);
         }

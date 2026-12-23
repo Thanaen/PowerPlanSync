@@ -19,12 +19,14 @@ dépendent d'aucune interface. La migration vers GPUI ne les change pas. `Instal
 | Observation | Présent vérifié, absent confirmé, indéterminé avec raison | Une erreur de lecture n'est pas une absence |
 | PowerSource | Secteur, batterie, inconnue | Batterie et inconnue inéligibles par défaut |
 | Cycle | Identifiant, plan initial, retour réservé, dernière application confirmée, règle gagnante | Le retour reste figé pendant ce cycle |
-| RecoveryRecordV1 | version, utilisateur et session propriétaire, cycle, transaction, horodatage | Écrit durablement avant tout changement |
+| RecoveryRecordV1 | version, utilisateur et session propriétaire, cycle, transaction, plan d'avant, plan voulu, phase | Écrit durablement avant tout changement |
 | ViewState | plan observé, raison, état du moteur, retour du cycle, erreur, actions | L'affichage ne devine pas qu'une écriture a réussi |
 
 Le tableau `rules` définit l'ordre, sans champ numérique de priorité concurrent.
 `automation_enabled` vaut faux jusqu'à l'activation explicite initiale. Une configuration complète
-reste inerte avant cette activation. `paused` représente ensuite une suspension persistante.
+reste inerte avant cette activation. Enregistrer une configuration sans aucune règle activée la
+remet à faux : une nouvelle activation explicite est nécessaire. `paused` représente ensuite une
+suspension persistante.
 Le libellé produit peut être « Battlefield 6 ». Son chemin est choisi sur le PC.
 Un changement du contenu du fichier au même chemin ne crée pas de nouvelle règle.
 Une modification du chemin exige une nouvelle validation depuis Windows.
@@ -51,7 +53,8 @@ Les raisons de blocage sont des variantes typées. Une accumulation de booléens
 
 1. Une règle éligible apparaît dans `Idle`. Lire le plan actif, réserver le retour configuré,
    préparer le journal puis appliquer le plan gagnant. Si ce plan est déjà actif, confirmer le
-   cycle sans appel d'écriture. Le cycle conserve tout de même son retour explicite.
+   cycle sans appel d'écriture. Le cycle conserve tout de même son retour explicite. Si le
+   retour n'est plus installé, passer à `Blocked` avant toute écriture.
 2. Le gagnant disparaît lors d'un snapshot complet. Entrer dans `ExitGrace` avec une échéance
    monotone à trois secondes. Une réapparition annule l'échéance.
 3. À l'échéance, recalculer tous les candidats. Appliquer le prochain gagnant ou clôturer par
@@ -97,6 +100,12 @@ Si `before` et `intended` sont égaux, aucune bascule n'était nécessaire mais 
 autorisé. La récupération peut clôturer vers le retour réservé si aucun logiciel n'est éligible.
 Une lecture échouée ne permet aucune écriture. Un journal illisible est conservé et bloque le suivi.
 Un journal d'un autre compte n'est pas consommé.
+
+Après un redémarrage, aucun processus n'est encore connu. Si le retour, ou le passage à un logiciel
+moins prioritaire, dépend des logiciels ouverts et que la lecture est incomplète ou contient un
+processus non identifié, rester dans `Recovering` sans écrire. Une lecture sûre décide aussitôt.
+Après dix secondes d'incertitude, la décision s'applique. Une révocation constatée pendant la
+récupération conduit à `Paused`, sans écriture, si la pause est enregistrée.
 
 Le cycle porte aussi `acquired`, qui distingue une acquisition initiale non confirmée d'un
 changement de gagnant dans un cycle déjà acquis. Un journal `Prepared` initial, avec `before`

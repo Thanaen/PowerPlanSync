@@ -4,8 +4,7 @@ Les maquettes de référence sont décrites dans [design/README.md](../design/RE
 suivent l'identité **Aiguillage**, propre à PowerPlanSync (D19). Ce contrat fixe les libellés, les
 comportements et l'accessibilité. En cas d'écart, ce contrat et la spécification font foi.
 
-Ce contrat décrit la cible des phases 16 et 17 de [tasks.md](../tasks.md). Jusqu'à leur fin,
-l'application garde l'interface précédente.
+Ce contrat décrit l'interface livrée par les phases 16 et 17 de [tasks.md](../tasks.md).
 
 ## Vocabulaire
 
@@ -32,7 +31,8 @@ entrée de démarrage qui lance une autre copie, n'a que son message.
 
 Les actions sont **Ajouter un logiciel** (Ctrl+N) et **Mettre en pause** ou **Reprendre**
 (Ctrl+Alt+P). Chaque surface n'a qu'une action principale. En pause, c'est **Reprendre**, placé
-en premier. Il n'y a pas d'interrupteur global permanent.
+en premier. Un message qui porte des actions prend ce rôle ; un simple avertissement ne le prend
+pas. Il n'y a pas d'interrupteur global permanent.
 
 ### Pastille de plan
 
@@ -83,6 +83,10 @@ Supprimer un logiciel ne demande pas de confirmation. Un message sous la liste a
 « Hollow Bloom a été retiré de la liste. » avec **Annuler** (Ctrl+Z). Un second retrait garde le
 même message et change son texte.
 
+Quand plus aucun logiciel n'est suivi, l'automatisation se désactive et « Pour commencer » revient.
+Suivre de nouveau un logiciel ne la relance pas : il faut refaire l'étape 3. **Annuler** remet
+l'automatisation telle qu'elle était avant le retrait.
+
 La barre d'état reprend l'état de l'automatisation, le nombre de logiciels suivis (« 2 logiciels
 suivis sur 3 », ou « Aucun logiciel associé »), la source d'alimentation et **Quitter** (Ctrl+Q). La palette de commandes (Ctrl+Maj+P, bouton
 **Commandes**) propose « Domaine : verbe », par exemple « Logiciels : ajouter ». Ses entrées
@@ -132,7 +136,8 @@ principal n'ajoute que celle de l'onglet affiché. **Annuler** (Échap) ferme sa
 cocher plusieurs :
 
 - chaque ligne donne le nom du jeu, son lanceur et le chemin abrégé du fichier à suivre ;
-- un jeu dont le fichier est déjà suivi est coché, indisponible, avec « Déjà dans la liste » ;
+- un jeu dont le fichier est déjà suivi est coché, indisponible, avec « Déjà dans la liste ». Il en va
+  de même d'un fichier choisi à la main dans son dossier, tant que le logiciel garde le nom du jeu ;
 - si le lanceur déclare le fichier du jeu, il est proposé. S'il existe d'autres candidats, un bouton à
   son nom permet d'en changer ;
 - sinon, si plusieurs fichiers sont plausibles, la ligne indique « Steam · 2 fichiers possibles » et un
@@ -189,7 +194,8 @@ dans une boîte de dialogue bloquante :
   explique : « Le plan Économies d'énergie a été choisi dans Windows pendant le cycle.
   PowerPlanSync garde ce plan et ne reviendra pas au plan de retour quand le dernier logiciel suivi
   se fermera. Reprendre l'automatisation applique de nouveau le plan Haute performance, car
-  Battlefield 6 est ouvert. ».
+  Battlefield 6 est ouvert. ». La dernière phrase nomme le premier logiciel suivi encore ouvert. Elle
+  est omise s'il n'y en a pas, ou si l'alimentation n'autorise aucun changement.
 - **Autre fichier d'un jeu** (FR-030) : message sous la liste, qui ne déplace aucune ligne, titré
   « Un autre fichier de Baldur's Gate 3 s'est ouvert », texte « PowerPlanSync suit bg3.exe, pas
   bg3_dx11.exe. Le plan n'a pas changé. Si le jeu utilise bg3_dx11.exe, suivez ce fichier à la
@@ -209,9 +215,19 @@ dans une boîte de dialogue bloquante :
   fichier long est raccourci au milieu dans les boutons. Le message occupe au plus 45 % de la hauteur
   de la fenêtre, puis défile.
 - **Windows a refusé le changement de plan** : badge **Refusé**, actions **Réessayer** et
-  **Ouvrir les options d'alimentation**. PowerPlanSync ne réessaie pas seul.
+  **Ouvrir les options d'alimentation**, qui ouvre la liste des plans du Panneau de configuration.
+  PowerPlanSync ne réessaie pas seul.
+- **Automatisation bloquée pour une autre raison** : le message donne cette raison et **Réessayer**.
+  Une autre erreur s'affiche à sa suite, jamais à sa place.
+- **Le plan de retour n'est plus installé** : aucun cycle ne commence et le plan actif ne change
+  pas. À l'ouverture d'un logiciel suivi, le message « Le plan de retour n’est plus disponible.
+  Choisissez-en un autre dans Réglages, puis réessayez. » propose **Réessayer**. S'il disparaît
+  pendant un cycle, son retour est déjà réservé : à la fermeture, le message demande de choisir un
+  plan dans Windows.
 - **Le retour au plan Utilisation normale a échoué** (en quittant) : actions **Réessayer**,
-  **Ouvrir les options d'alimentation** et **Quitter quand même**.
+  **Ouvrir les options d'alimentation** et **Quitter quand même**. Toute autre commande, comme
+  **Mettre en pause**, abandonne la demande de quitter : **Réessayer** ne ferme alors plus
+  l'application.
 - **Sur batterie** : « Automatisation en attente · sur batterie, aucun plan ne sera changé ».
 - **Contrôle indisponible** (une autre session Windows gère déjà les plans) : message titré
   « Contrôle indisponible », texte « PowerPlanSync gère déjà les plans depuis une autre session
@@ -220,7 +236,9 @@ dans une boîte de dialogue bloquante :
   autre session gère les plans », sans actions ni liste. La barre d'état n'affiche pas le compte
   des logiciels, que cette instance ne lit pas. Si le verrou ne peut pas être lu, le message, sans titre, dit « PowerPlanSync
   ne peut pas vérifier si une autre session gère déjà les plans. Aucun plan n’a été modifié.
-  Réessayez dans un instant. ». Une seconde instance de la même session ne montre rien : elle
+  Réessayez dans un instant. ». Dans ce cas, ou si le journal est illisible, le statut est
+  « Automatisation en attente · contrôle indisponible ». Le plan actif et la source d'alimentation
+  suivent Windows, ici comme en pause. Une seconde instance de la même session ne montre rien : elle
   ramène la fenêtre de la première et s'arrête.
 - **Les réglages sont illisibles** : l'automatisation reste arrêtée. Actions **Ouvrir le dossier
   des données**, **Relire les réglages** et **Ouvrir le guide**, qui renvoie à la section
@@ -251,14 +269,15 @@ et les cas demandant une action sont visibles dans la fenêtre et l'état de l'i
 
 ## Accessibilité
 
-L'ordre de tabulation suit la lecture et le focus est un anneau visible de 2 px. Les listes,
+L'ordre de tabulation suit la lecture et le focus est un anneau visible de 2 px. Au clavier, la page,
+le dialogue ou la liste défile sans animation jusqu'au contrôle ou à l'option atteints. Les listes,
 menus et dialogues portent noms, rôles et états. Une ligne s'annonce par exemple « 1. Battlefield 6,
 plan Haute performance, appliqué », avec le chemin complet en description. Tab atteint chaque
 ligne avant ses contrôles ; ↑ et ↓ passent d'une ligne à l'autre, Origine et Fin à la première et
 à la dernière. Les textes de la page sont lus, et les onglets de la barre de titre annoncent leur
 raccourci. En démonstration, la barre de titre porte le badge « Démo », lu « Démonstration ». Le Narrateur annonce
 une modification de statut sans déplacer le focus. Après **Monter** ou **Descendre**, il annonce
-« Blender déplacé en position 1 sur 3. Plan actif : Performances optimales. » (la seconde phrase
+« Blender déplacé en position 1 sur 3. Plan actif dans Windows : Performances optimales. » (la seconde phrase
 seulement si le plan actif change). Si le bouton utilisé devient indisponible, le focus passe au
 bouton opposé de la même ligne. Fermer un dialogue rend le focus au bouton qui l'a ouvert.
 Quand le bouton utilisé disparaît, le focus passe à la suite : **Activer l'automatisation** après

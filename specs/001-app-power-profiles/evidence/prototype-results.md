@@ -424,3 +424,40 @@ cause de cette rafale n'a pas été relevée ; un pointeur passé sur la fenêtr
 **Limites.** Mesure de 60 s sur « Pour commencer », sans les vingt règles : la campagne de 30 minutes
 de SC-004 (T039) reste à faire. Autre relevé ponctuel du même jour, page **Logiciels** remplie :
 93,1 Mio pour la fenêtre et 3,0 Mio pour le suivi, soit 96,1 Mio.
+
+## Contrôles réels du 22 décembre 2026 (T048, T070, T080)
+
+Machine de référence, données isolées, application pilotée par UI Automation et `SendInput`. Chaque
+réglage de Windows a été rétabli et relu après l'essai. Les autres contrôles du jour sont dans
+[installed-games.md](installed-games.md), [us2.md](us2.md) et [us3.md](us3.md).
+
+| Essai | Résultat |
+| --- | --- |
+| « Effets d'animation » désactivé | Ouverture du dialogue **Ajouter un logiciel** à la souris, binaire debug, mouvement ralenti huit fois, une capture toutes les 170 ms environ. Effets activés, l'image change jusqu'à 700 ms. Effets désactivés, la capture à 172 ms est déjà l'image finale |
+| Réouverture depuis l'icône | Fenêtre fermée, puis clic simulé sur l'icône : la fenêtre se rouvre, quatre fois sur quatre. Elle reste derrière la fenêtre active, car un clic simulé ne donne pas le droit au premier plan. L'essai a révélé un défaut du focus dans ce cas, corrigé par #95 |
+| **Démarrer avec Windows** | Activé, puis désactivé dans **Réglages** : l'entrée `Run` apparaît avec `--start-minimized`, puis disparaît. L'entrée de l'utilisateur, retirée pour l'essai, est rétablie à l'identique |
+| **Démarrer avec Windows** avec `--data-dir` | Refusé avec un message, aucune entrée créée |
+| **Ouvrir le dossier des données** | L'Explorateur s'ouvre sur le dossier de l'essai |
+| **Ouvrir le guide** | Le guide s'ouvre dans le navigateur |
+| **Ouvrir les options d'alimentation** | Vu dans le message de retour échoué, pas activé ce jour-là. Essayé le 23 décembre, ci-dessous |
+
+## Paquet et corrections du 23 décembre 2026 (T044, T080, T103)
+
+`scripts/build-release.ps1` puis `scripts/package-portable.ps1`, sur `9f49aed`. Le script d'assemblage a
+contrôlé les notices et l'absence de chemin de construction. Archive de 5 993 002 octets, SHA-256
+`73184198799f31db6b84c04c0d4e783a16caf198a8babb2742f4be18b665b062`. Après extraction, les sept fichiers du
+manifeste ont l'empreinte annoncée. L'archive n'est pas publiée.
+
+Le programme extrait de l'archive a été essayé en mode réel, avec le témoin et des données isolées. Le plan
+initial, Utilisation normale, a été relu après chaque essai.
+
+| Essai | Résultat |
+| --- | --- |
+| **Ouvrir les options d'alimentation** (T103) | Dans le message de retour échoué en quittant, Entrée ouvre « Options d'alimentation » du Panneau de configuration : les quatre plans du PC y sont, le plan actif coché |
+| Retour échoué, puis **Mettre en pause**, puis **Réessayer** (T101) | Un dossier occupe la place de `recovery.json`. **Quitter** laisse l'application ouverte avec le message. Après la pause et la remise du journal, **Réessayer** rétablit le plan de retour et l'application reste ouverte, en pause |
+| Arrêt forcé, relance avec le témoin toujours ouvert (T105) | Pendant 14 s, relevé toutes les 100 ms : le plan cible ne change jamais. Le retour suit la fermeture du témoin |
+| Journal illisible, second lancement (T112) | Le second processus se termine et la fenêtre du premier revient. Le journal reste identique |
+| Plan changé dans Windows, sans contrôle (T111) | La fenêtre ouverte affiche le nouveau plan |
+
+T110 n'est couvert que par les tests : ce PC fixe n'a pas de batterie. T113 aussi, car la pause efface
+l'avertissement de démarrage de l'essai.

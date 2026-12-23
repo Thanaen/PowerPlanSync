@@ -334,6 +334,38 @@ try {
         $measurements.return_ms = Wait-ForPlan $script:initialPlan $target.ExitTime
     }
 
+    # Rouvert avant la fin de la grâce, le logiciel garde son plan sans passer par le retour.
+    Invoke-Case 'short-restart' {
+        param($measurements)
+        $data = Join-Path $script:currentCasePath 'data'
+        Write-Configuration $data $script:fixture $script:initialPlan
+        Start-Application $data | Out-Null
+        $first = Start-Owned $script:fixture @('--sleep-ms', '5000') 'fixture-1'
+        $measurements.activation_ms = Wait-ForPlan $script:targetPlan $first.StartTime
+        $first.WaitForExit(); $first.Refresh()
+        Assert-PlanStays $script:targetPlan 1500
+        $second = Start-Owned $script:fixture @('--sleep-ms', '10000') 'fixture-2'
+        $measurements.closed_ms = [math]::Round(($second.StartTime - $first.ExitTime).TotalMilliseconds, 3)
+        if ($measurements.closed_ms -ge 3000) { throw "Le témoin a rouvert après $($measurements.closed_ms) ms, hors de la grâce." }
+        Assert-PlanStays $script:targetPlan 8000
+        $second.WaitForExit(); $second.Refresh()
+        $measurements.return_ms = Wait-ForPlan $script:initialPlan $second.ExitTime
+    }
+
+    # Le plan du logiciel est déjà actif : aucune bascule au lancement, mais le retour choisi s'applique.
+    Invoke-Case 'target-already-active' {
+        param($measurements)
+        $data = Join-Path $script:currentCasePath 'data'
+        Write-Configuration $data $script:fixture $script:initialPlan
+        Set-ActivePlan $script:targetPlan
+        Start-Application $data | Out-Null
+        Assert-PlanStays $script:targetPlan 3000
+        $target = Start-Owned $script:fixture @('--sleep-ms', '10000') 'fixture'
+        Assert-PlanStays $script:targetPlan 9000
+        $target.WaitForExit(); $target.Refresh()
+        $measurements.return_ms = Wait-ForPlan $script:initialPlan $target.ExitTime
+    }
+
     Invoke-Case 'manual-external-override' {
         param($measurements)
         $data = Join-Path $script:currentCasePath 'data'
@@ -413,11 +445,13 @@ try {
             homonym_other_path = 'initial throughout'
             launcher_child = 'initial after child exit while launcher still runs'
             forced_fixture_stop = 'initial after forced target exit'
+            short_restart = 'target throughout a restart shorter than the grace, initial after last exit'
+            target_already_active = 'target throughout, initial after exit'
             manual_external_override = 'external after last target exit'
             crash_restart_recovery = 'initial recovery plan captured before the crash'
             two_rules_priority = 'second rule, first rule, second rule after grace, then initial, never an intermediate plan'
         }
-        passed = -not $failure -and $results.Count -eq 7 -and @($results | Where-Object { -not $_.passed }).Count -eq 0
+        passed = -not $failure -and $results.Count -eq 9 -and @($results | Where-Object { -not $_.passed }).Count -eq 0
         failure = $failure
         cases = $results
     }

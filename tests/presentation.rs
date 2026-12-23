@@ -187,6 +187,29 @@ fn a_plan_chosen_in_windows_names_it_and_what_resuming_reapplies() {
 }
 
 #[test]
+fn resuming_names_only_what_it_would_apply() {
+    let resume = |change: Change| {
+        let mut view = active_view();
+        view.status = Status::ManualOverride;
+        view.configuration.rules[1].plan = PlanId(3);
+        change(&mut view);
+        match display(&view, false, false, None).notice {
+            Some(Notice::ChosenInWindows { resume, .. }) => resume,
+            notice => panic!("{notice:?}"),
+        }
+    };
+    let blender: Option<(String, String)> = Some(("Économies d'énergie".into(), "Blender".into()));
+    // Témoin s'est fermé depuis le choix fait dans Windows.
+    assert_eq!(resume(|v| v.open_rules = vec![RuleId(2)]), blender);
+    assert_eq!(
+        resume(|v| v.configuration.rules[0].enabled = false),
+        blender
+    );
+    assert_eq!(resume(|v| v.open_rules.clear()), None);
+    assert_eq!(resume(|v| v.power_source = PowerSource::Battery), None);
+}
+
+#[test]
 fn other_blocking_errors_and_failed_actions_have_their_own_notice() {
     let mut view = active_view();
     view.status = Status::Blocked(Error::Storage("disque".into()));
@@ -195,6 +218,43 @@ fn other_blocking_errors_and_failed_actions_have_their_own_notice() {
     let model = display(&active_view(), false, false, Some("Échec.".into()));
     assert_eq!(model.notice, Some(Notice::Problem("Échec.".into())));
     assert_eq!(display(&active_view(), false, false, None).notice, None);
+}
+
+#[test]
+fn a_block_keeps_its_reason_in_view_beside_another_error() {
+    let mut view = active_view();
+    view.status = Status::Blocked(Error::ObservationUncertain);
+    let reason = display(&view, false, false, None).error_message.unwrap();
+    let shown = |error: &str| {
+        let model = display(&view, false, false, Some(error.into()));
+        let Some(Notice::Blocked(text)) = model.notice else {
+            panic!("{:?}", model.notice)
+        };
+        assert_eq!(model.error_message.as_ref(), Some(&text));
+        text
+    };
+    assert_eq!(shown("Échec."), format!("{reason} Échec."));
+    assert_eq!(shown(&reason), reason);
+}
+
+#[test]
+fn refused_settings_never_speak_of_rules() {
+    let config = active_view().configuration;
+    let refusal = |change: fn(&mut Configuration)| {
+        let mut config = config.clone();
+        change(&mut config);
+        match config.validate() {
+            Err(Error::InvalidConfiguration(text)) => text,
+            result => panic!("{result:?}"),
+        }
+    };
+    for text in [
+        refusal(|c| c.rules.clear()),
+        refusal(|c| c.rules[0].id = RuleId(u64::MAX)),
+        refusal(|c| c.rules[1].executable = c.rules[0].executable.clone()),
+    ] {
+        assert!(!text.to_lowercase().contains("règle"), "{text}");
+    }
 }
 
 #[test]
@@ -260,17 +320,35 @@ fn failed_read_after_an_applied_plan_is_not_a_refusal() {
 #[test]
 fn every_engine_status_has_a_truthful_status_line() {
     let base = active_view();
-    let cases: [(Change, &str); 12] = [
+    let cases: [(Change, &str); 14] = [
         (
-            |v| v.status = Status::ExitGrace { deadline_ms: 0 },
+            |v| {
+                v.status = Status::ExitGrace { deadline_ms: 0 };
+                v.open_rules.clear();
+            },
             "Automatisation active · retour dans quelques secondes",
         ),
         (
             |v| {
                 v.status = Status::Active;
                 v.configuration.rules.remove(0);
+                v.open_rules.clear();
             },
             "Automatisation active · retour dans quelques secondes",
+        ),
+        (
+            |v| {
+                v.status = Status::ExitGrace { deadline_ms: 0 };
+                v.open_rules = vec![RuleId(2)];
+            },
+            "Automatisation active · Blender prend le relais dans quelques secondes",
+        ),
+        (
+            |v| {
+                v.status = Status::Active;
+                v.configuration.rules.remove(0);
+            },
+            "Automatisation active · Blender prend le relais dans quelques secondes",
         ),
         (
             |v| v.status = Status::Applying,
@@ -666,13 +744,22 @@ fn paused_rows_drop_the_stale_open_badge() {
 #[test]
 fn without_control_waits_instead_of_reporting_a_suspension() {
     let mut view = active_view();
+    view.status = Status::Blocked(Error::InvalidConfiguration(
+        power_plan_sync::interface::strings::CONTROL_HELD.into(),
+    ));
+    let held = without_control(display(&view, false, false, None));
+    assert_eq!(
+        held.status,
+        "Automatisation en attente · une autre session gère les plans"
+    );
+    // Un journal ou un verrou illisible n'accuse pas une autre session.
     view.status = Status::Blocked(Error::InvalidConfiguration("refus".into()));
     let model = without_control(display(&view, false, false, None));
     assert!(model.read_only && model.blocked);
     assert_eq!(model.automation, Automation::Waiting);
     assert_eq!(
         model.status,
-        "Automatisation en attente · une autre session gère les plans"
+        "Automatisation en attente · contrôle indisponible"
     );
     assert_eq!(model.error_message.as_deref(), Some("refus"));
     assert_eq!(

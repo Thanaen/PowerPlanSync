@@ -230,6 +230,10 @@ pub fn software_open(label: &str) -> String {
     format!("{label} est ouvert")
 }
 
+pub fn taking_over(label: &str) -> String {
+    format!("{label} prend le relais dans quelques secondes")
+}
+
 pub const RETURNING: &str = "retour dans quelques secondes";
 pub const APPLYING: &str = "changement de plan en cours";
 pub const ON_BATTERY: &str = "sur batterie, aucun plan ne sera changé";
@@ -253,6 +257,7 @@ pub fn return_failed_detail(active: &str) -> String {
 pub const ACTION_NEEDED: &str = "action nécessaire";
 pub const RECOVERING: &str = "récupération en cours";
 pub const SESSION_INACTIVE: &str = "session Windows inactive";
+pub const NO_CONTROL: &str = "contrôle indisponible";
 pub const CONTROL_ELSEWHERE: &str = "une autre session gère les plans";
 pub const STOPPED: &str = "PowerPlanSync s’arrête";
 
@@ -318,6 +323,8 @@ pub fn error_message(error: &Error) -> String {
         Error::Power(_) => "Windows n’a pas confirmé le plan demandé. Vérifiez les réglages puis réessayez.".into(),
         Error::Storage(_) => "La configuration ou le journal ne peut pas être lu ou enregistré. Les fichiers sont conservés. Vérifiez le dossier de données puis réessayez.".into(),
         Error::MissingPlan(_) => "Le plan demandé n’est plus disponible. Choisissez un plan installé.".into(),
+        Error::MissingReturnPlan(_) => "Le plan de retour n’est plus disponible. Choisissez-en un autre dans Réglages, puis réessayez.".into(),
+        Error::LostReturnPlan(_) => "Le plan de retour de ce cycle n’est plus disponible. Choisissez un plan dans Windows, puis réessayez.".into(),
         Error::InvalidConfiguration(message) => message.clone(),
         Error::ObservationUncertain => "Ce logiciel ne peut pas être identifié. L’automatisation est suspendue.".into(),
         Error::ForeignOwner => "Le journal appartient à un autre utilisateur. Aucun plan n’a été modifié.".into(),
@@ -349,10 +356,10 @@ pub const START_AT_LOGIN_DEMO: &str =
     "«\u{202f}Démarrer avec Windows\u{202f}» est indisponible en démonstration.";
 /// État de l'entrée de démarrage relu au lancement, quand il contredit les réglages.
 pub const START_AT_LOGIN_STILL_ENABLED: &str = "Windows lance PowerPlanSync à la connexion alors que \
-«\u{202f}Démarrer avec Windows\u{202f}» est désactivé. Activez puis désactivez l'option pour arrêter ce lancement.";
+«\u{202f}Démarrer avec Windows\u{202f}» est désactivé. Activez puis désactivez l’option pour arrêter ce lancement.";
 pub const START_AT_LOGIN_NO_LONGER_ENABLED: &str = "Windows ne lance plus PowerPlanSync à la connexion \
-alors que «\u{202f}Démarrer avec Windows\u{202f}» est activé. Désactivez puis réactivez l'option pour le rétablir.";
-pub const START_AT_LOGIN_CONFLICT: &str = "L'entrée de démarrage de PowerPlanSync dans Windows lance \
+alors que «\u{202f}Démarrer avec Windows\u{202f}» est activé. Désactivez puis réactivez l’option pour le rétablir.";
+pub const START_AT_LOGIN_CONFLICT: &str = "L’entrée de démarrage de PowerPlanSync dans Windows lance \
 un autre emplacement. Elle est conservée et «\u{202f}Démarrer avec Windows\u{202f}» ne la modifie pas.";
 pub const START_AT_LOGIN_UNCHECKED: &str =
     "«\u{202f}Démarrer avec Windows\u{202f}» ne peut pas être vérifié dans Windows.";
@@ -610,4 +617,25 @@ pub fn return_failed_hint(active: &str) -> String {
          tentera le retour si le plan n’a pas changé.",
         plan_name(active)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    /// Contrat, « Vocabulaire » : les textes affichés utilisent l'apostrophe typographique.
+    #[test]
+    fn displayed_texts_use_the_typographic_apostrophe() {
+        let source = include_str!("strings.rs");
+        let texts = source.split("#[cfg(test)]").next().unwrap();
+        let straight: Vec<_> = texts
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .filter(|line| {
+                let letters: Vec<char> = line.chars().collect();
+                letters
+                    .windows(3)
+                    .any(|w| w[0].is_alphabetic() && w[1] == '\'' && w[2].is_alphabetic())
+            })
+            .collect();
+        assert!(straight.is_empty(), "{straight:#?}");
+    }
 }

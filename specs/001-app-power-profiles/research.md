@@ -249,7 +249,7 @@ ou de `origin/main` (commit `d698537`, crates renommées `bientot-*` par la PR #
 | `gpui` | `=0.3.9`, paquet `gpui-pre` | `crates/worktime-app/Cargo.toml` |
 | `gpui_platform` | `=0.3.9`, paquet `gpui-pre-platform` | `crates/worktime-app/Cargo.toml` |
 | `gpui_wgpu` | `=0.3.9`, paquet `gpui-pre-wgpu`, Linux seulement, optionnel | fonctionnalité `screenshots` du même fichier |
-| `tray-icon` | `0.26`, sans fonctionnalités par défaut, Windows seulement | même fichier ; `Cargo.lock` résout 0.26.1 |
+| `tray-icon` | `0.26`, sans fonctionnalités par défaut, Windows seulement ; `0.28` depuis le 2026-12-22 | même fichier ; `Cargo.lock` y résout 0.26.1 |
 | `image` | `0.25`, fonctionnalités `ico` et `png` | même fichier |
 | `futures`, `raw-window-handle` | `0.3`, `0.6`, Windows seulement | même fichier |
 | `windows` | `0.62.2`, déjà épinglé ici | `gpui-pre-windows` dépend de `windows 0.62.2` dans `Cargo.lock` |
@@ -282,7 +282,7 @@ Windows sous des licences permissives, compatibles avec la licence MIT du projet
 
 ## D13. Icône de notification, fenêtre et instance unique
 
-**Décision.** L'icône et son menu natif utilisent `tray-icon` 0.26 et ses menus `muda`. Leurs
+**Décision.** L'icône et son menu natif utilisent `tray-icon` 0.28 et ses menus `muda`. Leurs
 événements rejoignent le thread principal de GPUI par des canaux lus dans une tâche GPUI, comme
 dans `crates/worktime-app/src/tray.rs`. La fenêtre des réglages est ouverte par `cx.open_window`
 et détruite par `window.remove_window()` à sa fermeture, comme `crates/worktime-app/src/shell.rs`

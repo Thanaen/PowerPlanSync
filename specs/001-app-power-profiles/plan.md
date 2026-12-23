@@ -1,6 +1,6 @@
 # Implementation Plan: Associer un plan d'alimentation à un logiciel
 
-**Branch**: `main`, premier lot intégré, migration GPUI planifiée | **Date**: 2026-09-20,
+**Branch**: `main`, interface GPUI, Aiguillage et jeux installés intégrés | **Date**: 2026-09-20,
 mise à jour le 2026-10-25, le 2026-10-31 et le 2026-12-22 | **Spec**: [spec.md](spec.md)
 
 **Input**: `specs/001-app-power-profiles/spec.md`
@@ -37,13 +37,13 @@ et le SDK Windows 10.0.26100.0. Les versions et preuves sont dans [toolchain.md]
 
 **Primary Dependencies**: `windows` 0.62.2 pour Win32, `serde` et `serde_json` pour les fichiers
 versionnés. Interface GPUI : `gpui` `=0.3.9` (paquet `gpui-pre`) et `gpui_platform` `=0.3.9`
-(paquet `gpui-pre-platform`), `tray-icon` 0.26 sans fonctionnalités par défaut, `image` 0.25
+(paquet `gpui-pre-platform`), `tray-icon` 0.28 sans fonctionnalités par défaut, `image` 0.25
 (`ico`, `png`), `futures` 0.3 et `raw-window-handle` 0.6. La fonctionnalité `screenshots` ajoute
 `gpui/test-support`, `gpui_platform/test-support` et `gpui_wgpu` `=0.3.9` (paquet `gpui-pre-wgpu`)
 sous Linux. Versions reprises de Bientôt (D12), épinglées en T046. `slint` 1.18.0 et `slint-build`
 ont été retirés en T071. La détection des jeux (D20) réutilise `windows` pour le
-registre et `serde_json` pour les manifestes d'Epic. Le format VDF de Steam demande un petit lecteur
-local ou `keyvalues-parser` ; T091 tranche selon la taille ajoutée au binaire. Bibliothèque standard pour le thread de surveillance, les
+registre et `serde_json` pour les manifestes d'Epic. Un petit lecteur local lit le format VDF de Steam
+(`src/launchers/vdf.rs`, T091). Bibliothèque standard pour le thread de surveillance, les
 canaux et les horloges. L'exécuteur de GPUI sert la seule interface ; aucun runtime asynchrone
 général n'est ajouté au moteur.
 
@@ -55,12 +55,12 @@ durable dans le même volume. Un seul coordinateur écrit l'état. Aucune base d
 fenêtre (`HeadlessAppContext`), essais Windows en compte standard, Narrateur et inspection de
 l'arbre UI Automation, mesures en binaire release. Les essais qui changent les plans réels sont
 explicites, sérialisés et utilisent l'exécutable témoin, jamais Battlefield.
-Dans un conteneur Linux, seuls `cargo fmt --check` et
-`cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings` s'exécutent :
-le crate dépend de `windows`. Les tests s'exécutent sous Windows, puis dans la CI Windows prévue
-(issue #7). Accessibilité, Narrateur, contraste et DPI exigent un vrai Windows.
+Sous Linux, `cargo test --locked --lib` et la fonctionnalité `screenshots` compilent la logique et
+l'interface ; les adaptateurs Windows y sont seulement vérifiés par Clippy, avec la cible Windows.
+Tous les tests s'exécutent sous Windows et dans la CI Windows. Accessibilité, Narrateur, contraste et DPI exigent un vrai Windows.
 
-**Target Platform**: Windows 11 x64. Matrice de validation prévue sur 24H2 et le PC local 25H2.
+**Target Platform**: Windows 11 x64. Les essais réels se font sur le PC de
+référence, build 26300. La version 24H2 reste à vérifier et porte la mention « non exécuté ».
 Une seule session interactive active contrôle la machine. ARM64 et Windows 10 hors périmètre.
 
 **Project Type**: application de bureau et de zone de notification, un binaire utilisateur.
@@ -146,17 +146,16 @@ specs/001-app-power-profiles/
 
 ### Source Code (repository root)
 
-Structure cible après la migration. `src/interface/`, `src/bin/screenshots.rs`,
-`examples/gpui_probe.rs`, `assets/` et `tests/presentation.rs` sont planifiés. `src/ui.rs`,
-`ui/*.slint`, `build.rs` et les exemples Slint ont disparu en T071.
+Structure livrée. Les modules de tests internes et les petits scripts d'appoint n'y sont pas.
 
 ```text
 Cargo.toml
 Cargo.lock
+build.rs              icône de l'exécutable
 rust-toolchain.toml
 assets/
-├── fonts/            Barlow et Barlow Semi Condensed (IBM Plex jusqu'à la phase 16)
-└── tray/             icônes des quatre états
+├── fonts/            Barlow et Barlow Semi Condensed
+└── icons/            icônes Lucide ; celles de notification sont dessinées par `icon.rs`
 src/
 ├── main.rs
 ├── lib.rs
@@ -172,11 +171,18 @@ src/
 ├── tracker.rs        processus de suivi : boucle Win32, icône, hôte du processus de fenêtre
 ├── window_protocol.rs trames versionnées entre les deux processus
 ├── window_process.rs processus de fenêtre `--window`
+├── window_life.rs    états du processus de fenêtre vus par le suivi
+├── game_list.rs      liste des jeux échangée entre les deux processus
+├── other_file.rs     signalement d'un autre fichier d'un jeu suivi
 ├── launchers/        jeux installés : un module par lanceur, fichiers candidats (D20)
 ├── bin/
 │   └── screenshots.rs
 ├── interface/
-│   ├── mod.rs        application GPUI, globals et raccourcis
+│   ├── mod.rs
+│   ├── app.rs        application GPUI, globals et raccourcis
+│   ├── assets.rs     icônes Lucide
+│   ├── icon.rs       icônes de l'application et de notification
+│   ├── reveal.rs     défilement vers le contrôle atteint au clavier
 │   ├── strings.rs
 │   ├── theme.rs
 │   ├── motion.rs
@@ -188,13 +194,18 @@ src/
 │   ├── software_page.rs
 │   ├── first_launch.rs
 │   ├── rule_dialog.rs
+│   ├── rule_dialog/
+│   │   └── games.rs  onglet des jeux installés
 │   ├── messages.rs
 │   ├── settings_page.rs
 │   ├── help_page.rs
 │   └── palette.rs
 └── windows/
     ├── mod.rs
+    ├── close_request.rs
     ├── file_dialog.rs
+    ├── foreground.rs
+    ├── launchers.rs  accès réel au registre des lanceurs
     ├── notifications.rs
     ├── power.rs
     ├── preferences.rs
@@ -207,17 +218,23 @@ tests/
 ├── presentation.rs
 ├── recovery_scenarios.rs
 ├── storage_failures.rs
-└── windows_integration.rs
+├── tray.rs
+└── window_process.rs
 examples/
 ├── windows_probe.rs
 ├── gpui_probe.rs
 └── demo_target.rs
 scripts/
-├── measure-overhead.ps1
-├── measure-window-reopen.ps1
-├── verify-window-lifecycle.ps1
-└── verify-windows.ps1
+├── build-release.ps1, package-portable.ps1, generate-third-party-notices.ps1
+├── measure-overhead.ps1, measure-window-states.ps1, measure-window-reopen.ps1
+├── verify-windows.ps1, verify-behaviors.ps1
+├── verify-prototypes.ps1, verify-window-lifecycle.ps1, measure-prototype.ps1  sondes du prototype
+├── changes.py, test_changes.py  notes de version
+└── uia-*.ps1, tray-act.ps1, send-keys.ps1  pilotage de l'interface réelle
 ```
+
+Les cycles réels sont dans les scripts et non dans un test Cargo, qui changerait le plan de toute
+machine lançant `cargo test`.
 
 **Structure Decision**: un seul package Rust. Le domaine et la décision ne dépendent pas de GPUI
 ni de Win32. `src/presentation.rs` produit un modèle d'affichage sans type graphique, testable
