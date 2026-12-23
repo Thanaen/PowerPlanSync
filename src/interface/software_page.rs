@@ -1295,7 +1295,7 @@ impl Render for OtherFileBar {
 
 /// Un message qui porte des actions prend le rôle principal ; un simple avertissement n'en a pas.
 fn main_action_is_free(model: &UiDisplayModel) -> bool {
-    model.notice.is_none()
+    matches!(model.notice, None | Some(Notice::Problem(_)))
 }
 
 #[cfg(test)]

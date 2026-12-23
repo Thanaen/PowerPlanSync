@@ -282,7 +282,7 @@ Windows sous des licences permissives, compatibles avec la licence MIT du projet
 
 ## D13. Icône de notification, fenêtre et instance unique
 
-**Décision.** L'icône et son menu natif utilisent `tray-icon` 0.26 et ses menus `muda`. Leurs
+**Décision.** L'icône et son menu natif utilisent `tray-icon` 0.28 et ses menus `muda`. Leurs
 événements rejoignent le thread principal de GPUI par des canaux lus dans une tâche GPUI, comme
 dans `crates/worktime-app/src/tray.rs`. La fenêtre des réglages est ouverte par `cx.open_window`
 et détruite par `window.remove_window()` à sa fermeture, comme `crates/worktime-app/src/shell.rs`

@@ -201,20 +201,11 @@ impl Worker {
         if self.controller.is_some() {
             return Ok(());
         }
-        // Des réglages illisibles gardent le contrôle unique : la relecture le reprend sans le
+        // Des fichiers illisibles gardent le contrôle unique : la relecture le reprend sans le
         // relâcher, pour qu'aucune autre instance ne le prenne entre-temps (#32).
-        let (kept_lease, kept_listener, kept_lock) = if self.settings_unreadable {
-            (
-                self.lease.take(),
-                self.open_listener.take(),
-                self.data_lock.take(),
-            )
-        } else {
-            (None, None, None)
-        };
-        self.open_listener = None;
-        self.lease = None;
-        self.data_lock = None;
+        let mut lease = self.lease.take();
+        let mut open_listener = self.open_listener.take();
+        let mut data_lock = self.data_lock.take();
         self.diagnostics = None;
         self.settings_unreadable = false;
         if !self.notifications_ready {
@@ -225,9 +216,6 @@ impl Worker {
         if !self.options.demo && !session::is_active_interactive_session(&self.owner) {
             return Err("Cette session n’est pas active. Le contrôle reste suspendu.".into());
         }
-        let mut lease = kept_lease;
-        let mut open_listener = kept_listener;
-        let mut data_lock = kept_lock;
         if self.options.demo {
             if data_lock.is_none() {
                 std::fs::create_dir_all(&self.options.data_directory)
@@ -254,16 +242,15 @@ impl Worker {
             }
         }
         let directory = self.data_folder();
-        let diagnostics = crate::diagnostics::Diagnostics::open(&directory).ok();
+        // Même si la suite échoue, l'instance reste celle qui contrôle : elle garde son verrou et
+        // rouvre sa fenêtre au second lancement (FR-016).
+        self.open_listener = open_listener;
+        self.lease = lease;
+        self.data_lock = data_lock;
+        self.diagnostics = crate::diagnostics::Diagnostics::open(&directory).ok();
         let mut store = FileStore::new(directory).map_err(|e| error_message(&e))?;
         if let Err(error) = store.load_configuration() {
-            // L'instance reste celle qui contrôle : elle garde son verrou et rouvre sa fenêtre
-            // au second lancement (FR-016).
             self.settings_unreadable = true;
-            self.open_listener = open_listener;
-            self.lease = lease;
-            self.data_lock = data_lock;
-            self.diagnostics = diagnostics;
             return Err(error_message(&error));
         }
         let mut controller = Controller::open(
@@ -310,10 +297,6 @@ impl Worker {
         self.controller = Some(controller);
         // La perte de session a pu rendre le contrôle par la même commande que **Quitter**.
         self.quit_requested = false;
-        self.open_listener = open_listener;
-        self.lease = lease;
-        self.data_lock = data_lock;
-        self.diagnostics = diagnostics;
         self.error = startup_error;
         Ok(())
     }
@@ -490,12 +473,15 @@ impl Worker {
             _ => self.windows_changed(),
         }
     }
-    /// Le plan actif ou l'alimentation a pu changer dans Windows.
+    /// Le plan actif ou l'alimentation a pu changer dans Windows. La fenêtre montre les deux, même
+    /// en pause ou sans contrôle.
     fn windows_changed(&mut self) {
-        self.command(Command::Refresh);
-        if self.view().poll_processes {
-            self.observe(true);
+        if self.controller.is_none() {
+            self.refresh_read_only();
+            return;
         }
+        self.command(Command::Refresh);
+        self.observe(true);
     }
     fn observe(&mut self, include_processes: bool) {
         if let Some(controller) = &self.controller {
@@ -1780,7 +1766,7 @@ mod tests {
     }
 
     #[test]
-    fn failed_setup_releases_the_directory_for_another_controller() {
+    fn failed_setup_keeps_the_directory_until_the_instance_quits() {
         let future = Configuration {
             schema_version: 2,
             ..Default::default()
@@ -1809,15 +1795,11 @@ mod tests {
             assert!(worker.acquire().is_err());
             assert!(worker.controller.is_none());
             assert_eq!(std::fs::read(&configuration_path).unwrap(), contents);
-            // Des réglages illisibles gardent le dossier (#32) ; l'instance le rend en quittant.
-            if worker.settings_unreadable {
-                assert!(worker.data_lock.is_some());
-                worker.data_lock = None;
-                worker.settings_unreadable = false;
-            }
-            assert!(worker.lease.is_none());
-            assert!(worker.open_listener.is_none());
-            assert!(worker.data_lock.is_none());
+            assert!(worker.data_lock.is_some());
+            assert!(worker.action(UiAction::Retry).is_err());
+            assert!(worker.controller.is_none());
+            assert!(worker.data_lock.is_some());
+            worker.data_lock = None;
             let independently_acquired = OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -1825,9 +1807,6 @@ mod tests {
                 .open(worker.options.data_directory.join("demo.lock"))
                 .unwrap();
             drop(independently_acquired);
-            assert!(worker.action(UiAction::Retry).is_err());
-            assert!(worker.controller.is_none());
-            assert_eq!(worker.data_lock.is_some(), worker.settings_unreadable);
             cleanup(worker);
         }
     }

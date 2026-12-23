@@ -19,12 +19,14 @@ dépendent d'aucune interface. La migration vers GPUI ne les change pas. `Instal
 | Observation | Présent vérifié, absent confirmé, indéterminé avec raison | Une erreur de lecture n'est pas une absence |
 | PowerSource | Secteur, batterie, inconnue | Batterie et inconnue inéligibles par défaut |
 | Cycle | Identifiant, plan initial, retour réservé, dernière application confirmée, règle gagnante | Le retour reste figé pendant ce cycle |
-| RecoveryRecordV1 | version, utilisateur et session propriétaire, cycle, transaction, horodatage | Écrit durablement avant tout changement |
+| RecoveryRecordV1 | version, utilisateur et session propriétaire, cycle, transaction, plan d'avant, plan voulu, phase | Écrit durablement avant tout changement |
 | ViewState | plan observé, raison, état du moteur, retour du cycle, erreur, actions | L'affichage ne devine pas qu'une écriture a réussi |
 
 Le tableau `rules` définit l'ordre, sans champ numérique de priorité concurrent.
 `automation_enabled` vaut faux jusqu'à l'activation explicite initiale. Une configuration complète
-reste inerte avant cette activation. `paused` représente ensuite une suspension persistante.
+reste inerte avant cette activation. Enregistrer une configuration sans aucune règle activée la
+remet à faux : une nouvelle activation explicite est nécessaire. `paused` représente ensuite une
+suspension persistante.
 Le libellé produit peut être « Battlefield 6 ». Son chemin est choisi sur le PC.
 Un changement du contenu du fichier au même chemin ne crée pas de nouvelle règle.
 Une modification du chemin exige une nouvelle validation depuis Windows.
