@@ -263,8 +263,9 @@ mod native {
 
     static ROUTE: Mutex<Option<Route>> = Mutex::new(None);
 
-    /// `muda` et `tray-icon` n'acceptent qu'un gestionnaire par processus, posé une fois pour
-    /// toutes : il relaie à la dernière icône créée, et plus à rien après son `Drop`.
+    /// `tray-icon` n'accepte qu'un gestionnaire par processus : les deux gestionnaires sont
+    /// posés une fois pour toutes, relaient à la dernière icône créée, et plus à rien après
+    /// son `Drop`.
     fn route_events(route: Route) {
         static INSTALL: Once = Once::new();
         INSTALL.call_once(|| {
