@@ -308,6 +308,13 @@ impl Worker {
             self.options.data_directory.clone()
         }
     }
+    fn power_source(&self) -> PowerSource {
+        if self.options.demo {
+            PowerSource::Ac
+        } else {
+            read_power_source()
+        }
+    }
     fn snapshot(&mut self, config: &Configuration, include_processes: bool) -> Snapshot {
         let now_ms = self.started.elapsed().as_millis().min(u64::MAX as u128) as u64;
         if self.options.demo {
@@ -317,7 +324,7 @@ impl Worker {
                 verified: config
                     .rules
                     .iter()
-                    .filter(|rule| include_processes && self.demo_running && rule.enabled)
+                    .filter(|rule| self.demo_running && rule.enabled)
                     .take(2)
                     .zip(1..)
                     .map(|(rule, pid)| ProcessInstance {
@@ -331,14 +338,14 @@ impl Worker {
                     .collect(),
                 uncertain_pids: vec![],
                 complete: true,
-                power_source: PowerSource::Ac,
+                power_source: self.power_source(),
                 session_active: true,
             };
         }
         let mut result = Snapshot {
             now_ms,
             session_active: session::is_active_interactive_session(&self.owner),
-            power_source: read_power_source(),
+            power_source: self.power_source(),
             complete: true,
             ..Default::default()
         };
@@ -474,15 +481,18 @@ impl Worker {
         }
     }
     /// Le plan actif ou l'alimentation a pu changer dans Windows. La fenêtre montre les deux, même
-    /// en pause ou sans contrôle. Les processus ne sont lus que si la boucle les relit ensuite :
-    /// sinon un logiciel fermé plus tard resterait noté ouvert.
+    /// en pause ou sans contrôle.
     fn windows_changed(&mut self) {
         if self.controller.is_none() {
             self.refresh_read_only();
             return;
         }
         self.command(Command::Refresh);
-        self.observe(self.view().poll_processes);
+        if self.view().poll_processes {
+            self.observe(true);
+        } else {
+            self.command(Command::PowerSource(self.power_source()));
+        }
     }
     fn observe(&mut self, include_processes: bool) {
         if let Some(controller) = &self.controller {
@@ -492,7 +502,10 @@ impl Worker {
         }
     }
     fn command(&mut self, command: Command) -> bool {
-        let preserve_message = matches!(command, Command::Refresh | Command::Observe(_));
+        let preserve_message = matches!(
+            command,
+            Command::Refresh | Command::Observe(_) | Command::PowerSource(_)
+        );
         if !preserve_message {
             self.quit_requested = matches!(command, Command::Quit | Command::QuitAnyway);
         }
@@ -523,7 +536,7 @@ impl Worker {
             view.plans = plans;
         }
         view.observed_plan = power.active_plan().ok();
-        view.power_source = read_power_source();
+        view.power_source = self.power_source();
         self.read_only_view = Some(view);
     }
     fn view(&self) -> ViewState {

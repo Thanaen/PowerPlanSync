@@ -262,6 +262,9 @@ pub enum Command {
     Refresh,
     SaveConfiguration(Configuration),
     Observe(Snapshot),
+    /// L'alimentation seule, pour l'affichage, quand rien ne relit les processus : une liste non
+    /// lue passerait pour une fermeture.
+    PowerSource(PowerSource),
     Pause,
     Resume,
     Retry,
