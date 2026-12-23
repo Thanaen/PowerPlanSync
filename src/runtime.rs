@@ -317,7 +317,7 @@ impl Worker {
                 verified: config
                     .rules
                     .iter()
-                    .filter(|rule| self.demo_running && rule.enabled)
+                    .filter(|rule| include_processes && self.demo_running && rule.enabled)
                     .take(2)
                     .zip(1..)
                     .map(|(rule, pid)| ProcessInstance {
@@ -474,14 +474,15 @@ impl Worker {
         }
     }
     /// Le plan actif ou l'alimentation a pu changer dans Windows. La fenêtre montre les deux, même
-    /// en pause ou sans contrôle.
+    /// en pause ou sans contrôle. Les processus ne sont lus que si la boucle les relit ensuite :
+    /// sinon un logiciel fermé plus tard resterait noté ouvert.
     fn windows_changed(&mut self) {
         if self.controller.is_none() {
             self.refresh_read_only();
             return;
         }
         self.command(Command::Refresh);
-        self.observe(true);
+        self.observe(self.view().poll_processes);
     }
     fn observe(&mut self, include_processes: bool) {
         if let Some(controller) = &self.controller {
@@ -1724,6 +1725,16 @@ mod tests {
         worker.power_notification(windows::power::PowerNotification::StatusChanged);
         assert_eq!(worker.view().power_source, PowerSource::Ac);
         assert_eq!(worker.view().status, Status::Paused);
+        cleanup(worker);
+    }
+
+    #[test]
+    fn a_power_change_reads_no_process_that_nothing_reads_again() {
+        let mut worker = following_games();
+        worker.action(UiAction::SetAutomation(false)).unwrap();
+        worker.demo_running = true;
+        worker.power_notification(windows::power::PowerNotification::StatusChanged);
+        assert_eq!(worker.view().open_rules, []);
         cleanup(worker);
     }
 
