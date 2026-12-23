@@ -21,8 +21,15 @@ création ou de la sortie réelle du processus, pas de sa détection. Rapport :
 | Homonyme dans un autre dossier | aucune | Plan inchangé pendant dix secondes | — |
 
 Le retour inclut la grâce de trois secondes. [Cent cycles](windows-cycles/result.md) donnent la
-distribution des activations. Le témoin rouvert avant la fin de la grâce n'a pas encore été essayé sur le
-vrai Windows (T040).
+distribution des activations.
+
+Le 23 décembre, les neuf cas du script réussissent sur `9f49aed`
+([result.json](behaviors/20261223-013510-c83a76d9/result.json)), dont deux nouveaux :
+
+| Cas | Résultat |
+| --- | --- |
+| Redémarrage court | Le témoin rouvre 1 566 ms après sa fermeture : le plan cible reste actif sans interruption, puis le retour suit la dernière fermeture de 3 236 ms |
+| Plan cible déjà actif | Aucun changement au lancement, puis retour au plan choisi 3 970 ms après la fermeture |
 
 ## Maintien long et coût
 

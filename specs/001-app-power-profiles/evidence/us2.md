@@ -22,11 +22,12 @@ a été relu identique après chacun : Haute performance le 31 octobre, Utilisat
 | Batterie non autorisée | `battery_wait_says_no_plan_will_change` (présentation) | **Non exécutable** : la machine de référence est un PC fixe sans batterie | Ouvert |
 | Veille et reprise | `suspend_keeps_cycle_and_resume_observes_current_processes`, `resume_broadcast_requests_a_fresh_snapshot` | **Non exécuté** : mettre le PC en veille interrompt la session d'essai sans personne pour le réveiller | Ouvert |
 | Changement de session | `global_probe_refuses_a_second_controller_and_recovers_after_release`, `screen_lock_does_not_mark_the_session_inactive`, `a_lock_held_or_denied_reads_as_another_session_in_control` | **Non exécuté** : exige un second compte standard ouvert en même temps | Ouvert |
-| Quitter avec retour refusé | `quit_after_failed_initial_write_leaves_the_original_plan`, `a_failed_return_while_quitting_keeps_the_active_plan_in_view` | — | Automatisé seulement |
+| Quitter avec retour refusé | `quit_after_failed_initial_write_leaves_the_original_plan`, `a_failed_return_while_quitting_keeps_the_active_plan_in_view` | Un dossier occupe la place de `recovery.json` : le message propose ses choix, puis **Réessayer** rétablit le plan ([essai](prototype-results.md#paquet-et-corrections-du-23-décembre-2026-t044-t080-t103)) | Vérifié |
 
 Les journaux et mesures des essais réels sont dans
-[behaviors/20261031-162909-fa4c40fa/](behaviors/20261031-162909-fa4c40fa/) et
-[behaviors/20261222-191505-bc53bc7c/](behaviors/20261222-191505-bc53bc7c/).
+[behaviors/20261031-162909-fa4c40fa/](behaviors/20261031-162909-fa4c40fa/),
+[behaviors/20261222-191505-bc53bc7c/](behaviors/20261222-191505-bc53bc7c/) et
+[behaviors/20261223-013510-c83a76d9/](behaviors/20261223-013510-c83a76d9/).
 
 ## Essais réels du 22 décembre 2026
 

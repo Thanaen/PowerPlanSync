@@ -439,4 +439,25 @@ réglage de Windows a été rétabli et relu après l'essai. Les autres contrôl
 | **Démarrer avec Windows** avec `--data-dir` | Refusé avec un message, aucune entrée créée |
 | **Ouvrir le dossier des données** | L'Explorateur s'ouvre sur le dossier de l'essai |
 | **Ouvrir le guide** | Le guide s'ouvre dans le navigateur |
-| **Ouvrir les options d'alimentation** | **Non exécuté**. Le bouton a été vu dans le message de retour échoué, pas activé |
+| **Ouvrir les options d'alimentation** | Vu dans le message de retour échoué, pas activé ce jour-là. Essayé le 23 décembre, ci-dessous |
+
+## Paquet et corrections du 23 décembre 2026 (T044, T080, T103)
+
+`scripts/build-release.ps1` puis `scripts/package-portable.ps1`, sur `9f49aed`. Le script d'assemblage a
+contrôlé les notices et l'absence de chemin de construction. Archive de 5 993 002 octets, SHA-256
+`73184198799f31db6b84c04c0d4e783a16caf198a8babb2742f4be18b665b062`. Après extraction, les sept fichiers du
+manifeste ont l'empreinte annoncée. L'archive n'est pas publiée.
+
+Le programme extrait de l'archive a été essayé en mode réel, avec le témoin et des données isolées. Le plan
+initial, Utilisation normale, a été relu après chaque essai.
+
+| Essai | Résultat |
+| --- | --- |
+| **Ouvrir les options d'alimentation** (T103) | Dans le message de retour échoué en quittant, Entrée ouvre « Options d'alimentation » du Panneau de configuration : les quatre plans du PC y sont, le plan actif coché |
+| Retour échoué, puis **Mettre en pause**, puis **Réessayer** (T101) | Un dossier occupe la place de `recovery.json`. **Quitter** laisse l'application ouverte avec le message. Après la pause et la remise du journal, **Réessayer** rétablit le plan de retour et l'application reste ouverte, en pause |
+| Arrêt forcé, relance avec le témoin toujours ouvert (T105) | Pendant 14 s, relevé toutes les 100 ms : le plan cible ne change jamais. Le retour suit la fermeture du témoin |
+| Journal illisible, second lancement (T112) | Le second processus se termine et la fenêtre du premier revient. Le journal reste identique |
+| Plan changé dans Windows, sans contrôle (T111) | La fenêtre ouverte affiche le nouveau plan |
+
+T110 n'est couvert que par les tests : ce PC fixe n'a pas de batterie. T113 aussi, car la pause efface
+l'avertissement de démarrage de l'essai.
