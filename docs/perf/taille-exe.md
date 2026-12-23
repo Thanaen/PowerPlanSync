@@ -28,16 +28,17 @@ l'autre.
 
 ## Ce qui limite
 
-Les ressources incluses dans l'exe (polices Barlow, 544 Ko, et pictogrammes SVG, 164 Ko)
-pèsent environ 5 % du total. Le reste est du code machine, surtout celui de GPUI et de sa pile
-de rendu (wgpu et son compilateur de shaders). Le profil release ne fait que mieux élaguer ce
-code ; il ne peut pas en retirer l'essentiel.
+Les ressources incluses dans l'exe (polices Barlow, 534 Ko, icône de l'application, 16 Ko, et
+pictogrammes SVG, 10 Ko) pèsent environ 4 % du total. Le reste vient du code et de ses données,
+dont GPUI et son rendu Direct3D 11 ; la part de chaque crate n'a pas été mesurée
+(`cargo bloat --release --crates` sous Windows la donnerait). Le profil release ne fait que
+mieux élaguer ce code.
 
 ## Décision
 
 Le meilleur réglage gagne 14,9 %, sous le seuil de 20 % fixé pour changer le code : le profil
-release reste celui de Cargo. Un ordre de grandeur demanderait de retirer une partie de la pile
-de rendu, ce qui sort du cadre de ce secteur.
+release reste celui de Cargo. Un ordre de grandeur demanderait de retirer du code de GPUI ou
+de ses dépendances, ce qui sort du cadre de ce secteur.
 
 ## Pistes écartées
 
