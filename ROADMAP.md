@@ -90,7 +90,7 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 - [ ] Bascule de plan d'alimentation
 - [ ] Mémoire au repos
 - [ ] Réveils du processeur au repos
-- [ ] Taille de l'exe
+- [x] Taille de l'exe : 15,1 Mo, LTO au mieux −14,9 %, profil inchangé ([docs/perf/taille-exe.md](docs/perf/taille-exe.md), [#100](https://github.com/Thanaen/PowerPlanSync/pull/100)).
 
 ## Journal
 
@@ -164,4 +164,12 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-22 | [#81](https://github.com/Thanaen/PowerPlanSync/pull/81) | Dependabot : serde_json 1.0.157. |
 | 2026-12-22 | [#80](https://github.com/Thanaen/PowerPlanSync/pull/80) | Dependabot : tray-icon 0.28, gestionnaire de menu passé dans un `Arc`. |
 | 2026-12-22 | [#79](https://github.com/Thanaen/PowerPlanSync/pull/79) | Dependabot : `windows` 0.101 fermée, migration de code suivie dans #97. |
-| 2026-12-22 | PR en cours (#98) | Taille de l'exe : banc de mesure Windows en CI. |
+| 2026-12-22 | [#99](https://github.com/Thanaen/PowerPlanSync/pull/99) | Défilement jusqu'au contrôle atteint au clavier (autre fil). |
+| 2026-12-22 | [#101](https://github.com/Thanaen/PowerPlanSync/pull/101) | Aucun cycle sans plan de retour installé (autre fil). |
+| 2026-12-22 | [#102](https://github.com/Thanaen/PowerPlanSync/pull/102) | Notices régénérées, paquet refusé si elles sont périmées (autre fil). |
+| 2026-12-22 | [#103](https://github.com/Thanaen/PowerPlanSync/pull/103) | Cent cycles décalés et essais réels du 22 décembre (autre fil). |
+| 2026-12-22 | [#104](https://github.com/Thanaen/PowerPlanSync/pull/104) | Conception accordée au code, écarts restants listés (autre fil). |
+| 2026-12-22 | [#105](https://github.com/Thanaen/PowerPlanSync/pull/105) | Écarts entre la conception et le code corrigés (autre fil). |
+| 2026-12-23 | [#106](https://github.com/Thanaen/PowerPlanSync/pull/106) | Alimentation à jour en pause, une seule instance (autre fil). |
+| 2026-12-23 | [#107](https://github.com/Thanaen/PowerPlanSync/pull/107) | Campagne finale et paquet du 23 décembre consignés (autre fil). |
+| 2026-12-23 | [#100](https://github.com/Thanaen/PowerPlanSync/pull/100) | Taille de l'exe : banc Windows en CI ; LTO fat −14,9 %, sous le seuil de 20 %, profil inchangé. |
