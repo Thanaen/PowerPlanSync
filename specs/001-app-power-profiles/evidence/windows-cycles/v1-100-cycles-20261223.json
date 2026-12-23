@@ -1,0 +1,1830 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-12-23T00:07:37.1424799Z",
+  "finished_at": "2026-12-23T00:32:22.8651728Z",
+  "machine": "PC de référence",
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "application_path": "target\\release\\power-plan-sync.exe",
+  "fixture_path": "target\\release\\examples\\demo_target.exe",
+  "data_directory": "PowerPlanSync\\.audit\\campagne-1223\\cycles\\20261223-010737-a0aae61c\\data",
+  "initial_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+  "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+  "requested_cycles": 100,
+  "completed_cycles": 100,
+  "minimum_process_seconds": 10,
+  "poll_milliseconds": 50,
+  "observation_timeout_ms": 10000,
+  "thresholds": {
+    "activation_p95_ms": 2000,
+    "return_p95_ms": 5000
+  },
+  "measurements": {
+    "activation_p95_ms": 1038.773,
+    "return_p95_ms": 4170.597
+  },
+  "restored_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+  "passed": true,
+  "failure": null,
+  "cycles": [
+    {
+      "cycle": 1,
+      "launch_offset_ms": 617,
+      "requested_lifetime_ms": 10766,
+      "fixture_start_time": "2026-12-23T00:07:38.3236479Z",
+      "fixture_exit_time": "2026-12-23T00:07:49.1166424Z",
+      "activation_ms": 1012.521,
+      "return_ms": 3363.005,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:07:39.3386556Z",
+        "working_set_bytes": 15835136,
+        "private_memory_bytes": 3198976,
+        "cpu_seconds": 0.0625,
+        "handles": 202
+      }
+    },
+    {
+      "cycle": 2,
+      "launch_offset_ms": 234,
+      "requested_lifetime_ms": 10532,
+      "fixture_start_time": "2026-12-23T00:07:52.8088405Z",
+      "fixture_exit_time": "2026-12-23T00:08:03.3681283Z",
+      "activation_ms": 579.063,
+      "return_ms": 4153.617,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:07:53.3879872Z",
+        "working_set_bytes": 15958016,
+        "private_memory_bytes": 3371008,
+        "cpu_seconds": 0.140625,
+        "handles": 202
+      }
+    },
+    {
+      "cycle": 3,
+      "launch_offset_ms": 851,
+      "requested_lifetime_ms": 10298,
+      "fixture_start_time": "2026-12-23T00:08:08.4796139Z",
+      "fixture_exit_time": "2026-12-23T00:08:18.8021378Z",
+      "activation_ms": 882.788,
+      "return_ms": 3789.729,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:08:09.3624823Z",
+        "working_set_bytes": 15941632,
+        "private_memory_bytes": 3321856,
+        "cpu_seconds": 0.234375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 4,
+      "launch_offset_ms": 468,
+      "requested_lifetime_ms": 10064,
+      "fixture_start_time": "2026-12-23T00:08:23.1526788Z",
+      "fixture_exit_time": "2026-12-23T00:08:33.2427869Z",
+      "activation_ms": 275.524,
+      "return_ms": 3396.977,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:08:23.4282943Z",
+        "working_set_bytes": 15962112,
+        "private_memory_bytes": 3342336,
+        "cpu_seconds": 0.265625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 5,
+      "launch_offset_ms": 85,
+      "requested_lifetime_ms": 10830,
+      "fixture_start_time": "2026-12-23T00:08:36.8186494Z",
+      "fixture_exit_time": "2026-12-23T00:08:47.6723931Z",
+      "activation_ms": 649.215,
+      "return_ms": 4036.743,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:08:37.4679416Z",
+        "working_set_bytes": 15982592,
+        "private_memory_bytes": 3358720,
+        "cpu_seconds": 0.359375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 6,
+      "launch_offset_ms": 702,
+      "requested_lifetime_ms": 10596,
+      "fixture_start_time": "2026-12-23T00:08:52.5055593Z",
+      "fixture_exit_time": "2026-12-23T00:09:03.1283295Z",
+      "activation_ms": 1118.916,
+      "return_ms": 3679.098,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:08:53.6245626Z",
+        "working_set_bytes": 16023552,
+        "private_memory_bytes": 3366912,
+        "cpu_seconds": 0.4375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 7,
+      "launch_offset_ms": 319,
+      "requested_lifetime_ms": 10362,
+      "fixture_start_time": "2026-12-23T00:09:07.2320760Z",
+      "fixture_exit_time": "2026-12-23T00:09:17.6207961Z",
+      "activation_ms": 485.965,
+      "return_ms": 3254.095,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:09:07.7181185Z",
+        "working_set_bytes": 16072704,
+        "private_memory_bytes": 3416064,
+        "cpu_seconds": 0.53125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 8,
+      "launch_offset_ms": 936,
+      "requested_lifetime_ms": 10128,
+      "fixture_start_time": "2026-12-23T00:09:21.9086691Z",
+      "fixture_exit_time": "2026-12-23T00:09:32.0642076Z",
+      "activation_ms": 872.269,
+      "return_ms": 3846.316,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:09:22.7810164Z",
+        "working_set_bytes": 16093184,
+        "private_memory_bytes": 3436544,
+        "cpu_seconds": 0.609375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 9,
+      "launch_offset_ms": 553,
+      "requested_lifetime_ms": 10894,
+      "fixture_start_time": "2026-12-23T00:09:36.5507092Z",
+      "fixture_exit_time": "2026-12-23T00:09:47.4708471Z",
+      "activation_ms": 282.903,
+      "return_ms": 3499.71,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:09:36.8337177Z",
+        "working_set_bytes": 16093184,
+        "private_memory_bytes": 3436544,
+        "cpu_seconds": 0.671875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 10,
+      "launch_offset_ms": 170,
+      "requested_lifetime_ms": 10660,
+      "fixture_start_time": "2026-12-23T00:09:51.2297052Z",
+      "fixture_exit_time": "2026-12-23T00:10:01.9137007Z",
+      "activation_ms": 657.88,
+      "return_ms": 4108.194,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:09:51.8876607Z",
+        "working_set_bytes": 16089088,
+        "private_memory_bytes": 3432448,
+        "cpu_seconds": 0.703125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 11,
+      "launch_offset_ms": 787,
+      "requested_lifetime_ms": 10426,
+      "fixture_start_time": "2026-12-23T00:10:06.9037085Z",
+      "fixture_exit_time": "2026-12-23T00:10:17.3564443Z",
+      "activation_ms": 1038.773,
+      "return_ms": 3775.164,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:10:07.9425652Z",
+        "working_set_bytes": 16076800,
+        "private_memory_bytes": 3420160,
+        "cpu_seconds": 0.8125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 12,
+      "launch_offset_ms": 404,
+      "requested_lifetime_ms": 10192,
+      "fixture_start_time": "2026-12-23T00:10:21.6214172Z",
+      "fixture_exit_time": "2026-12-23T00:10:31.8397642Z",
+      "activation_ms": 426.606,
+      "return_ms": 3340.246,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:10:22.0481023Z",
+        "working_set_bytes": 16072704,
+        "private_memory_bytes": 3416064,
+        "cpu_seconds": 0.921875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 13,
+      "launch_offset_ms": 21,
+      "requested_lifetime_ms": 10958,
+      "fixture_start_time": "2026-12-23T00:10:35.2962013Z",
+      "fixture_exit_time": "2026-12-23T00:10:46.2779608Z",
+      "activation_ms": 795.53,
+      "return_ms": 3978.028,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:10:36.0918065Z",
+        "working_set_bytes": 16109568,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 0.984375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 14,
+      "launch_offset_ms": 638,
+      "requested_lifetime_ms": 10724,
+      "fixture_start_time": "2026-12-23T00:10:50.9796170Z",
+      "fixture_exit_time": "2026-12-23T00:11:01.7294807Z",
+      "activation_ms": 193.977,
+      "return_ms": 3609.828,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:10:51.1736722Z",
+        "working_set_bytes": 16101376,
+        "private_memory_bytes": 3444736,
+        "cpu_seconds": 1.09375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 15,
+      "launch_offset_ms": 255,
+      "requested_lifetime_ms": 10490,
+      "fixture_start_time": "2026-12-23T00:11:05.6919186Z",
+      "fixture_exit_time": "2026-12-23T00:11:16.2086645Z",
+      "activation_ms": 566.87,
+      "return_ms": 4198.778,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:11:06.2589226Z",
+        "working_set_bytes": 16109568,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 1.15625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 16,
+      "launch_offset_ms": 872,
+      "requested_lifetime_ms": 10256,
+      "fixture_start_time": "2026-12-23T00:11:21.3696684Z",
+      "fixture_exit_time": "2026-12-23T00:11:31.6522959Z",
+      "activation_ms": 966.582,
+      "return_ms": 3803.429,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:11:22.3363282Z",
+        "working_set_bytes": 16101376,
+        "private_memory_bytes": 3444736,
+        "cpu_seconds": 1.171875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 17,
+      "launch_offset_ms": 489,
+      "requested_lifetime_ms": 10022,
+      "fixture_start_time": "2026-12-23T00:11:36.0379010Z",
+      "fixture_exit_time": "2026-12-23T00:11:46.0869371Z",
+      "activation_ms": 249.26,
+      "return_ms": 3403.096,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:11:36.2872332Z",
+        "working_set_bytes": 16097280,
+        "private_memory_bytes": 3440640,
+        "cpu_seconds": 1.21875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 18,
+      "launch_offset_ms": 106,
+      "requested_lifetime_ms": 10788,
+      "fixture_start_time": "2026-12-23T00:11:49.6833440Z",
+      "fixture_exit_time": "2026-12-23T00:12:00.4959306Z",
+      "activation_ms": 637.302,
+      "return_ms": 4064.556,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:11:50.3207252Z",
+        "working_set_bytes": 16097280,
+        "private_memory_bytes": 3440640,
+        "cpu_seconds": 1.296875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 19,
+      "launch_offset_ms": 723,
+      "requested_lifetime_ms": 10554,
+      "fixture_start_time": "2026-12-23T00:12:05.3697448Z",
+      "fixture_exit_time": "2026-12-23T00:12:15.9472723Z",
+      "activation_ms": 1036.005,
+      "return_ms": 3700.48,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:12:06.4058232Z",
+        "working_set_bytes": 16101376,
+        "private_memory_bytes": 3444736,
+        "cpu_seconds": 1.359375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 20,
+      "launch_offset_ms": 340,
+      "requested_lifetime_ms": 10320,
+      "fixture_start_time": "2026-12-23T00:12:20.0854000Z",
+      "fixture_exit_time": "2026-12-23T00:12:30.4319755Z",
+      "activation_ms": 470.917,
+      "return_ms": 3273.656,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:12:20.5563904Z",
+        "working_set_bytes": 16109568,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 1.4375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 21,
+      "launch_offset_ms": 957,
+      "requested_lifetime_ms": 10086,
+      "fixture_start_time": "2026-12-23T00:12:34.7616171Z",
+      "fixture_exit_time": "2026-12-23T00:12:44.8739450Z",
+      "activation_ms": 855.678,
+      "return_ms": 3909.955,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:12:35.6173686Z",
+        "working_set_bytes": 16109568,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 1.484375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 22,
+      "launch_offset_ms": 574,
+      "requested_lifetime_ms": 10852,
+      "fixture_start_time": "2026-12-23T00:12:49.4532233Z",
+      "fixture_exit_time": "2026-12-23T00:13:00.3329981Z",
+      "activation_ms": 157.125,
+      "return_ms": 3507.01,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:12:49.6104270Z",
+        "working_set_bytes": 16330752,
+        "private_memory_bytes": 3497984,
+        "cpu_seconds": 1.515625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 23,
+      "launch_offset_ms": 191,
+      "requested_lifetime_ms": 10618,
+      "fixture_start_time": "2026-12-23T00:13:04.1285854Z",
+      "fixture_exit_time": "2026-12-23T00:13:14.7732987Z",
+      "activation_ms": 540.1,
+      "return_ms": 4141.376,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:13:04.6687658Z",
+        "working_set_bytes": 16338944,
+        "private_memory_bytes": 3506176,
+        "cpu_seconds": 1.59375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 24,
+      "launch_offset_ms": 808,
+      "requested_lifetime_ms": 10384,
+      "fixture_start_time": "2026-12-23T00:13:19.8114390Z",
+      "fixture_exit_time": "2026-12-23T00:13:30.2227934Z",
+      "activation_ms": 1009.585,
+      "return_ms": 3760.619,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:13:20.8211024Z",
+        "working_set_bytes": 16334848,
+        "private_memory_bytes": 3502080,
+        "cpu_seconds": 1.625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 25,
+      "launch_offset_ms": 425,
+      "requested_lifetime_ms": 10150,
+      "fixture_start_time": "2026-12-23T00:13:34.4973100Z",
+      "fixture_exit_time": "2026-12-23T00:13:44.6741556Z",
+      "activation_ms": 397.7,
+      "return_ms": 3380.97,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:13:34.8950861Z",
+        "working_set_bytes": 16338944,
+        "private_memory_bytes": 3506176,
+        "cpu_seconds": 1.703125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 26,
+      "launch_offset_ms": 42,
+      "requested_lifetime_ms": 10916,
+      "fixture_start_time": "2026-12-23T00:13:48.1842882Z",
+      "fixture_exit_time": "2026-12-23T00:13:59.1245102Z",
+      "activation_ms": 782.164,
+      "return_ms": 3996.262,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:13:48.9665221Z",
+        "working_set_bytes": 16338944,
+        "private_memory_bytes": 3506176,
+        "cpu_seconds": 1.734375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 27,
+      "launch_offset_ms": 659,
+      "requested_lifetime_ms": 10682,
+      "fixture_start_time": "2026-12-23T00:14:03.8678568Z",
+      "fixture_exit_time": "2026-12-23T00:14:14.5765760Z",
+      "activation_ms": 163.034,
+      "return_ms": 3628.39,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:14:04.0309709Z",
+        "working_set_bytes": 16334848,
+        "private_memory_bytes": 3502080,
+        "cpu_seconds": 1.796875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 28,
+      "launch_offset_ms": 276,
+      "requested_lifetime_ms": 10448,
+      "fixture_start_time": "2026-12-23T00:14:18.5798792Z",
+      "fixture_exit_time": "2026-12-23T00:14:29.0536387Z",
+      "activation_ms": 448.26,
+      "return_ms": 4210.352,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:14:19.0282101Z",
+        "working_set_bytes": 16330752,
+        "private_memory_bytes": 3497984,
+        "cpu_seconds": 1.84375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 29,
+      "launch_offset_ms": 893,
+      "requested_lifetime_ms": 10214,
+      "fixture_start_time": "2026-12-23T00:14:34.2440340Z",
+      "fixture_exit_time": "2026-12-23T00:14:44.4851655Z",
+      "activation_ms": 864.177,
+      "return_ms": 3878.429,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:14:35.1082850Z",
+        "working_set_bytes": 16306176,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 1.90625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 30,
+      "launch_offset_ms": 510,
+      "requested_lifetime_ms": 10980,
+      "fixture_start_time": "2026-12-23T00:14:48.9726035Z",
+      "fixture_exit_time": "2026-12-23T00:14:59.9788945Z",
+      "activation_ms": 302.337,
+      "return_ms": 3487.544,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:14:49.2750107Z",
+        "working_set_bytes": 16322560,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 1.921875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 31,
+      "launch_offset_ms": 127,
+      "requested_lifetime_ms": 10746,
+      "fixture_start_time": "2026-12-23T00:15:03.6872949Z",
+      "fixture_exit_time": "2026-12-23T00:15:14.4577340Z",
+      "activation_ms": 620.959,
+      "return_ms": 4061.638,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:15:04.3083272Z",
+        "working_set_bytes": 16310272,
+        "private_memory_bytes": 3457024,
+        "cpu_seconds": 2.078125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 32,
+      "launch_offset_ms": 744,
+      "requested_lifetime_ms": 10512,
+      "fixture_start_time": "2026-12-23T00:15:19.3528172Z",
+      "fixture_exit_time": "2026-12-23T00:15:29.8960732Z",
+      "activation_ms": 1092.153,
+      "return_ms": 3698.542,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:15:20.4450792Z",
+        "working_set_bytes": 16318464,
+        "private_memory_bytes": 3465216,
+        "cpu_seconds": 2.125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 33,
+      "launch_offset_ms": 361,
+      "requested_lifetime_ms": 10278,
+      "fixture_start_time": "2026-12-23T00:15:34.0608004Z",
+      "fixture_exit_time": "2026-12-23T00:15:44.3627526Z",
+      "activation_ms": 450.954,
+      "return_ms": 3259.964,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:15:34.5118387Z",
+        "working_set_bytes": 16764928,
+        "private_memory_bytes": 3911680,
+        "cpu_seconds": 2.15625,
+        "handles": 204
+      }
+    },
+    {
+      "cycle": 34,
+      "launch_offset_ms": 978,
+      "requested_lifetime_ms": 10044,
+      "fixture_start_time": "2026-12-23T00:15:48.6878627Z",
+      "fixture_exit_time": "2026-12-23T00:15:58.7600617Z",
+      "activation_ms": 852.691,
+      "return_ms": 3959.333,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:15:49.5406179Z",
+        "working_set_bytes": 16322560,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 2.25,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 35,
+      "launch_offset_ms": 595,
+      "requested_lifetime_ms": 10810,
+      "fixture_start_time": "2026-12-23T00:16:03.4212012Z",
+      "fixture_exit_time": "2026-12-23T00:16:14.2607297Z",
+      "activation_ms": 221.957,
+      "return_ms": 3515.197,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:16:03.6432799Z",
+        "working_set_bytes": 16322560,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 2.3125,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 36,
+      "launch_offset_ms": 212,
+      "requested_lifetime_ms": 10576,
+      "fixture_start_time": "2026-12-23T00:16:18.0754160Z",
+      "fixture_exit_time": "2026-12-23T00:16:28.6758964Z",
+      "activation_ms": 537.026,
+      "return_ms": 4151.39,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:16:18.6124983Z",
+        "working_set_bytes": 16314368,
+        "private_memory_bytes": 3461120,
+        "cpu_seconds": 2.390625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 37,
+      "launch_offset_ms": 829,
+      "requested_lifetime_ms": 10342,
+      "fixture_start_time": "2026-12-23T00:16:33.7565018Z",
+      "fixture_exit_time": "2026-12-23T00:16:44.1241888Z",
+      "activation_ms": 908.431,
+      "return_ms": 3796.894,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:16:34.6649946Z",
+        "working_set_bytes": 16322560,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 2.484375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 38,
+      "launch_offset_ms": 446,
+      "requested_lifetime_ms": 10108,
+      "fixture_start_time": "2026-12-23T00:16:48.4675338Z",
+      "fixture_exit_time": "2026-12-23T00:16:58.6001771Z",
+      "activation_ms": 374.295,
+      "return_ms": 3357.806,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:16:48.8418947Z",
+        "working_set_bytes": 16306176,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 2.609375,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 39,
+      "launch_offset_ms": 63,
+      "requested_lifetime_ms": 10874,
+      "fixture_start_time": "2026-12-23T00:17:02.1190181Z",
+      "fixture_exit_time": "2026-12-23T00:17:13.0176518Z",
+      "activation_ms": 678.311,
+      "return_ms": 4011.858,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:17:02.7973881Z",
+        "working_set_bytes": 16306176,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 2.65625,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 40,
+      "launch_offset_ms": 680,
+      "requested_lifetime_ms": 10640,
+      "fixture_start_time": "2026-12-23T00:17:17.8015936Z",
+      "fixture_exit_time": "2026-12-23T00:17:28.4674064Z",
+      "activation_ms": 143.89,
+      "return_ms": 3623.074,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:17:17.9455490Z",
+        "working_set_bytes": 16306176,
+        "private_memory_bytes": 3452928,
+        "cpu_seconds": 2.6875,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 41,
+      "launch_offset_ms": 297,
+      "requested_lifetime_ms": 10406,
+      "fixture_start_time": "2026-12-23T00:17:32.4972335Z",
+      "fixture_exit_time": "2026-12-23T00:17:42.9274096Z",
+      "activation_ms": 432.524,
+      "return_ms": 3212.58,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:17:32.9298143Z",
+        "working_set_bytes": 16322560,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 2.75,
+        "handles": 203
+      }
+    },
+    {
+      "cycle": 42,
+      "launch_offset_ms": 914,
+      "requested_lifetime_ms": 10172,
+      "fixture_start_time": "2026-12-23T00:17:47.1457791Z",
+      "fixture_exit_time": "2026-12-23T00:17:57.3428371Z",
+      "activation_ms": 919.022,
+      "return_ms": 3871.493,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:17:48.0648680Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3510272,
+        "cpu_seconds": 2.875,
+        "handles": 205
+      }
+    },
+    {
+      "cycle": 43,
+      "launch_offset_ms": 531,
+      "requested_lifetime_ms": 10938,
+      "fixture_start_time": "2026-12-23T00:18:01.8409983Z",
+      "fixture_exit_time": "2026-12-23T00:18:12.8033437Z",
+      "activation_ms": 282.717,
+      "return_ms": 3473.726,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:18:02.1237864Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3506176,
+        "cpu_seconds": 2.96875,
+        "handles": 205
+      }
+    },
+    {
+      "cycle": 44,
+      "launch_offset_ms": 148,
+      "requested_lifetime_ms": 10704,
+      "fixture_start_time": "2026-12-23T00:18:16.5288189Z",
+      "fixture_exit_time": "2026-12-23T00:18:27.2582059Z",
+      "activation_ms": 668.051,
+      "return_ms": 4091.723,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:18:17.1969273Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3502080,
+        "cpu_seconds": 2.984375,
+        "handles": 205
+      }
+    },
+    {
+      "cycle": 45,
+      "launch_offset_ms": 765,
+      "requested_lifetime_ms": 10470,
+      "fixture_start_time": "2026-12-23T00:18:32.2046560Z",
+      "fixture_exit_time": "2026-12-23T00:18:42.6999697Z",
+      "activation_ms": 996.832,
+      "return_ms": 3777.937,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:18:33.2015435Z",
+        "working_set_bytes": 16367616,
+        "private_memory_bytes": 3514368,
+        "cpu_seconds": 3.015625,
+        "handles": 205
+      }
+    },
+    {
+      "cycle": 46,
+      "launch_offset_ms": 382,
+      "requested_lifetime_ms": 10236,
+      "fixture_start_time": "2026-12-23T00:18:46.9628126Z",
+      "fixture_exit_time": "2026-12-23T00:18:57.2227586Z",
+      "activation_ms": 436.425,
+      "return_ms": 3314.587,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:18:47.3992981Z",
+        "working_set_bytes": 16351232,
+        "private_memory_bytes": 3473408,
+        "cpu_seconds": 3.046875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 47,
+      "launch_offset_ms": 999,
+      "requested_lifetime_ms": 10002,
+      "fixture_start_time": "2026-12-23T00:19:01.6214821Z",
+      "fixture_exit_time": "2026-12-23T00:19:11.6486065Z",
+      "activation_ms": 770.143,
+      "return_ms": 3944.28,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:19:02.3916854Z",
+        "working_set_bytes": 16338944,
+        "private_memory_bytes": 3461120,
+        "cpu_seconds": 3.1875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 48,
+      "launch_offset_ms": 616,
+      "requested_lifetime_ms": 10768,
+      "fixture_start_time": "2026-12-23T00:19:16.3098036Z",
+      "fixture_exit_time": "2026-12-23T00:19:27.1031513Z",
+      "activation_ms": 206.985,
+      "return_ms": 3578.498,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:19:16.5168592Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.234375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 49,
+      "launch_offset_ms": 233,
+      "requested_lifetime_ms": 10534,
+      "fixture_start_time": "2026-12-23T00:19:31.0112327Z",
+      "fixture_exit_time": "2026-12-23T00:19:41.5694910Z",
+      "activation_ms": 590.598,
+      "return_ms": 4221.441,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:19:31.6018973Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.328125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 50,
+      "launch_offset_ms": 850,
+      "requested_lifetime_ms": 10300,
+      "fixture_start_time": "2026-12-23T00:19:46.7351575Z",
+      "fixture_exit_time": "2026-12-23T00:19:57.0594975Z",
+      "activation_ms": 990.98,
+      "return_ms": 3833.091,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:19:47.7262030Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.390625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 51,
+      "launch_offset_ms": 467,
+      "requested_lifetime_ms": 10066,
+      "fixture_start_time": "2026-12-23T00:20:01.4551743Z",
+      "fixture_exit_time": "2026-12-23T00:20:11.5463296Z",
+      "activation_ms": 277.032,
+      "return_ms": 3409.914,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:20:01.7322663Z",
+        "working_set_bytes": 16351232,
+        "private_memory_bytes": 3473408,
+        "cpu_seconds": 3.46875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 52,
+      "launch_offset_ms": 84,
+      "requested_lifetime_ms": 10832,
+      "fixture_start_time": "2026-12-23T00:20:15.1313010Z",
+      "fixture_exit_time": "2026-12-23T00:20:25.9873450Z",
+      "activation_ms": 659.883,
+      "return_ms": 4086.849,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:20:15.7912408Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.5,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 53,
+      "launch_offset_ms": 701,
+      "requested_lifetime_ms": 10598,
+      "fixture_start_time": "2026-12-23T00:20:30.8672839Z",
+      "fixture_exit_time": "2026-12-23T00:20:41.4900128Z",
+      "activation_ms": 128.41,
+      "return_ms": 3654.458,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:20:30.9957610Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.546875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 54,
+      "launch_offset_ms": 318,
+      "requested_lifetime_ms": 10364,
+      "fixture_start_time": "2026-12-23T00:20:45.5515471Z",
+      "fixture_exit_time": "2026-12-23T00:20:55.9392389Z",
+      "activation_ms": 513.755,
+      "return_ms": 3323.759,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:20:46.0653638Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.609375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 55,
+      "launch_offset_ms": 935,
+      "requested_lifetime_ms": 10130,
+      "fixture_start_time": "2026-12-23T00:21:00.2835879Z",
+      "fixture_exit_time": "2026-12-23T00:21:10.4388596Z",
+      "activation_ms": 901.808,
+      "return_ms": 3919.603,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:21:01.1854652Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.703125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 56,
+      "launch_offset_ms": 552,
+      "requested_lifetime_ms": 10896,
+      "fixture_start_time": "2026-12-23T00:21:14.9966692Z",
+      "fixture_exit_time": "2026-12-23T00:21:25.9187445Z",
+      "activation_ms": 283.122,
+      "return_ms": 3487.334,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:21:15.2798688Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 3.78125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 57,
+      "launch_offset_ms": 169,
+      "requested_lifetime_ms": 10662,
+      "fixture_start_time": "2026-12-23T00:21:29.6739957Z",
+      "fixture_exit_time": "2026-12-23T00:21:40.3609011Z",
+      "activation_ms": 651.65,
+      "return_ms": 4131.344,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:21:30.3257065Z",
+        "working_set_bytes": 16347136,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 3.859375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 58,
+      "launch_offset_ms": 786,
+      "requested_lifetime_ms": 10428,
+      "fixture_start_time": "2026-12-23T00:21:45.3804225Z",
+      "fixture_exit_time": "2026-12-23T00:21:55.8316048Z",
+      "activation_ms": 1013.715,
+      "return_ms": 3698.331,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:21:46.3941960Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 3.921875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 59,
+      "launch_offset_ms": 403,
+      "requested_lifetime_ms": 10194,
+      "fixture_start_time": "2026-12-23T00:22:00.0307277Z",
+      "fixture_exit_time": "2026-12-23T00:22:10.2503246Z",
+      "activation_ms": 342.119,
+      "return_ms": 3367.901,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:22:00.3729169Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 3.96875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 60,
+      "launch_offset_ms": 20,
+      "requested_lifetime_ms": 10960,
+      "fixture_start_time": "2026-12-23T00:22:13.7348492Z",
+      "fixture_exit_time": "2026-12-23T00:22:24.7187282Z",
+      "activation_ms": 797.136,
+      "return_ms": 3953.55,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:22:14.5320419Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 4.046875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 61,
+      "launch_offset_ms": 637,
+      "requested_lifetime_ms": 10726,
+      "fixture_start_time": "2026-12-23T00:22:29.4047667Z",
+      "fixture_exit_time": "2026-12-23T00:22:40.1559429Z",
+      "activation_ms": 90.706,
+      "return_ms": 3594.98,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:22:29.4955322Z",
+        "working_set_bytes": 16351232,
+        "private_memory_bytes": 3473408,
+        "cpu_seconds": 4.171875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 62,
+      "launch_offset_ms": 254,
+      "requested_lifetime_ms": 10492,
+      "fixture_start_time": "2026-12-23T00:22:44.1149272Z",
+      "fixture_exit_time": "2026-12-23T00:22:54.6328516Z",
+      "activation_ms": 549.969,
+      "return_ms": 4216.088,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:22:44.6649589Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 4.25,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 63,
+      "launch_offset_ms": 871,
+      "requested_lifetime_ms": 10258,
+      "fixture_start_time": "2026-12-23T00:22:59.8117666Z",
+      "fixture_exit_time": "2026-12-23T00:23:10.0948936Z",
+      "activation_ms": 959.779,
+      "return_ms": 3850.567,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:23:00.7716098Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 4.3125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 64,
+      "launch_offset_ms": 488,
+      "requested_lifetime_ms": 10024,
+      "fixture_start_time": "2026-12-23T00:23:14.5357465Z",
+      "fixture_exit_time": "2026-12-23T00:23:24.5849960Z",
+      "activation_ms": 247.879,
+      "return_ms": 3402.582,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:23:14.7836904Z",
+        "working_set_bytes": 16347136,
+        "private_memory_bytes": 3469312,
+        "cpu_seconds": 4.359375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 65,
+      "launch_offset_ms": 105,
+      "requested_lifetime_ms": 10790,
+      "fixture_start_time": "2026-12-23T00:23:28.1799543Z",
+      "fixture_exit_time": "2026-12-23T00:23:38.9940005Z",
+      "activation_ms": 730.212,
+      "return_ms": 4065.239,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:23:28.9102312Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 4.453125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 66,
+      "launch_offset_ms": 722,
+      "requested_lifetime_ms": 10556,
+      "fixture_start_time": "2026-12-23T00:23:43.8945736Z",
+      "fixture_exit_time": "2026-12-23T00:23:54.4745089Z",
+      "activation_ms": 1098.575,
+      "return_ms": 3655.789,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:23:44.9932100Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 4.5,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 67,
+      "launch_offset_ms": 339,
+      "requested_lifetime_ms": 10322,
+      "fixture_start_time": "2026-12-23T00:23:58.5529721Z",
+      "fixture_exit_time": "2026-12-23T00:24:08.9002391Z",
+      "activation_ms": 498.366,
+      "return_ms": 3301.77,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:23:59.0514017Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 4.53125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 68,
+      "launch_offset_ms": 956,
+      "requested_lifetime_ms": 10088,
+      "fixture_start_time": "2026-12-23T00:24:13.2570038Z",
+      "fixture_exit_time": "2026-12-23T00:24:23.3685635Z",
+      "activation_ms": 867.795,
+      "return_ms": 3920.533,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:24:14.1248661Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 4.609375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 69,
+      "launch_offset_ms": 573,
+      "requested_lifetime_ms": 10854,
+      "fixture_start_time": "2026-12-23T00:24:27.9583066Z",
+      "fixture_exit_time": "2026-12-23T00:24:38.8366605Z",
+      "activation_ms": 170.822,
+      "return_ms": 3556.307,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:24:28.1291924Z",
+        "working_set_bytes": 16367616,
+        "private_memory_bytes": 3489792,
+        "cpu_seconds": 4.671875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 70,
+      "launch_offset_ms": 190,
+      "requested_lifetime_ms": 10620,
+      "fixture_start_time": "2026-12-23T00:24:42.6775732Z",
+      "fixture_exit_time": "2026-12-23T00:24:53.3217194Z",
+      "activation_ms": 557.184,
+      "return_ms": 4170.597,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:24:43.2348166Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 4.6875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 71,
+      "launch_offset_ms": 807,
+      "requested_lifetime_ms": 10386,
+      "fixture_start_time": "2026-12-23T00:24:58.3880875Z",
+      "fixture_exit_time": "2026-12-23T00:25:08.7976435Z",
+      "activation_ms": 1037.345,
+      "return_ms": 3747.296,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:24:59.4254922Z",
+        "working_set_bytes": 16367616,
+        "private_memory_bytes": 3489792,
+        "cpu_seconds": 4.78125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 72,
+      "launch_offset_ms": 424,
+      "requested_lifetime_ms": 10152,
+      "fixture_start_time": "2026-12-23T00:25:13.0596244Z",
+      "fixture_exit_time": "2026-12-23T00:25:23.2375355Z",
+      "activation_ms": 408.527,
+      "return_ms": 3360.19,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:25:13.4682135Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 4.859375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 73,
+      "launch_offset_ms": 41,
+      "requested_lifetime_ms": 10918,
+      "fixture_start_time": "2026-12-23T00:25:26.7275345Z",
+      "fixture_exit_time": "2026-12-23T00:25:37.6683324Z",
+      "activation_ms": 780.318,
+      "return_ms": 3982.023,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:25:27.5079143Z",
+        "working_set_bytes": 16367616,
+        "private_memory_bytes": 3489792,
+        "cpu_seconds": 4.921875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 74,
+      "launch_offset_ms": 658,
+      "requested_lifetime_ms": 10684,
+      "fixture_start_time": "2026-12-23T00:25:42.3991179Z",
+      "fixture_exit_time": "2026-12-23T00:25:53.1107160Z",
+      "activation_ms": 163.706,
+      "return_ms": 3611.276,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:25:42.5628879Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 4.96875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 75,
+      "launch_offset_ms": 275,
+      "requested_lifetime_ms": 10450,
+      "fixture_start_time": "2026-12-23T00:25:57.0839092Z",
+      "fixture_exit_time": "2026-12-23T00:26:07.5600581Z",
+      "activation_ms": 550.83,
+      "return_ms": 3211.877,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:25:57.6347954Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 5.046875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 76,
+      "launch_offset_ms": 892,
+      "requested_lifetime_ms": 10216,
+      "fixture_start_time": "2026-12-23T00:26:11.7540159Z",
+      "fixture_exit_time": "2026-12-23T00:26:21.9962896Z",
+      "activation_ms": 849.774,
+      "return_ms": 3827.673,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:26:12.6038481Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 5.09375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 77,
+      "launch_offset_ms": 509,
+      "requested_lifetime_ms": 10982,
+      "fixture_start_time": "2026-12-23T00:26:26.4251440Z",
+      "fixture_exit_time": "2026-12-23T00:26:37.4332364Z",
+      "activation_ms": 318.548,
+      "return_ms": 3439.909,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:26:26.7437527Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 5.1875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 78,
+      "launch_offset_ms": 126,
+      "requested_lifetime_ms": 10748,
+      "fixture_start_time": "2026-12-23T00:26:41.1095205Z",
+      "fixture_exit_time": "2026-12-23T00:26:51.8834218Z",
+      "activation_ms": 672.016,
+      "return_ms": 4108.817,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:26:41.7815995Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 5.265625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 79,
+      "launch_offset_ms": 743,
+      "requested_lifetime_ms": 10514,
+      "fixture_start_time": "2026-12-23T00:26:56.8322636Z",
+      "fixture_exit_time": "2026-12-23T00:27:07.3725401Z",
+      "activation_ms": 1072.217,
+      "return_ms": 3663.328,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:26:57.9045384Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 5.34375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 80,
+      "launch_offset_ms": 360,
+      "requested_lifetime_ms": 10280,
+      "fixture_start_time": "2026-12-23T00:27:11.4920718Z",
+      "fixture_exit_time": "2026-12-23T00:27:21.7985567Z",
+      "activation_ms": 461.122,
+      "return_ms": 3283.849,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:27:11.9532541Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 5.390625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 81,
+      "launch_offset_ms": 977,
+      "requested_lifetime_ms": 10046,
+      "fixture_start_time": "2026-12-23T00:27:26.1556461Z",
+      "fixture_exit_time": "2026-12-23T00:27:36.2287489Z",
+      "activation_ms": 843.158,
+      "return_ms": 3928.794,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:27:26.9988656Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 5.453125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 82,
+      "launch_offset_ms": 594,
+      "requested_lifetime_ms": 10812,
+      "fixture_start_time": "2026-12-23T00:27:40.8588196Z",
+      "fixture_exit_time": "2026-12-23T00:27:51.6977487Z",
+      "activation_ms": 205.717,
+      "return_ms": 3553.886,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:27:41.0646132Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 5.515625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 83,
+      "launch_offset_ms": 211,
+      "requested_lifetime_ms": 10578,
+      "fixture_start_time": "2026-12-23T00:27:55.5548082Z",
+      "fixture_exit_time": "2026-12-23T00:28:06.1581957Z",
+      "activation_ms": 609.878,
+      "return_ms": 4165.365,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:27:56.1647428Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 5.5625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 84,
+      "launch_offset_ms": 828,
+      "requested_lifetime_ms": 10344,
+      "fixture_start_time": "2026-12-23T00:28:11.2413850Z",
+      "fixture_exit_time": "2026-12-23T00:28:21.6115742Z",
+      "activation_ms": 1010.414,
+      "return_ms": 3817.048,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:28:12.2518579Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 5.609375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 85,
+      "launch_offset_ms": 445,
+      "requested_lifetime_ms": 10110,
+      "fixture_start_time": "2026-12-23T00:28:25.9652983Z",
+      "fixture_exit_time": "2026-12-23T00:28:36.1015401Z",
+      "activation_ms": 380.926,
+      "return_ms": 3435.508,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:28:26.3462865Z",
+        "working_set_bytes": 16367616,
+        "private_memory_bytes": 3489792,
+        "cpu_seconds": 5.8125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 86,
+      "launch_offset_ms": 62,
+      "requested_lifetime_ms": 10876,
+      "fixture_start_time": "2026-12-23T00:28:39.6830361Z",
+      "fixture_exit_time": "2026-12-23T00:28:50.5833932Z",
+      "activation_ms": 764.943,
+      "return_ms": 4021.008,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:28:40.4480354Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 5.890625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 87,
+      "launch_offset_ms": 679,
+      "requested_lifetime_ms": 10642,
+      "fixture_start_time": "2026-12-23T00:28:55.3826222Z",
+      "fixture_exit_time": "2026-12-23T00:29:06.0505679Z",
+      "activation_ms": 132.036,
+      "return_ms": 3625.597,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:28:55.5147277Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 5.96875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 88,
+      "launch_offset_ms": 296,
+      "requested_lifetime_ms": 10408,
+      "fixture_start_time": "2026-12-23T00:29:10.0565414Z",
+      "fixture_exit_time": "2026-12-23T00:29:20.4913889Z",
+      "activation_ms": 533.354,
+      "return_ms": 3258.313,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:29:10.5899509Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 6.046875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 89,
+      "launch_offset_ms": 913,
+      "requested_lifetime_ms": 10174,
+      "fixture_start_time": "2026-12-23T00:29:24.7600917Z",
+      "fixture_exit_time": "2026-12-23T00:29:34.9605450Z",
+      "activation_ms": 902.789,
+      "return_ms": 3860.36,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:29:25.6629387Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 6.140625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 90,
+      "launch_offset_ms": 530,
+      "requested_lifetime_ms": 10940,
+      "fixture_start_time": "2026-12-23T00:29:39.4435927Z",
+      "fixture_exit_time": "2026-12-23T00:29:50.4104865Z",
+      "activation_ms": 286.395,
+      "return_ms": 3482.668,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:29:39.7300470Z",
+        "working_set_bytes": 16351232,
+        "private_memory_bytes": 3473408,
+        "cpu_seconds": 6.15625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 91,
+      "launch_offset_ms": 147,
+      "requested_lifetime_ms": 10706,
+      "fixture_start_time": "2026-12-23T00:29:54.1352859Z",
+      "fixture_exit_time": "2026-12-23T00:30:04.8643487Z",
+      "activation_ms": 588.821,
+      "return_ms": 4116.96,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:29:54.7241672Z",
+        "working_set_bytes": 16343040,
+        "private_memory_bytes": 3465216,
+        "cpu_seconds": 6.21875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 92,
+      "launch_offset_ms": 764,
+      "requested_lifetime_ms": 10472,
+      "fixture_start_time": "2026-12-23T00:30:09.8345566Z",
+      "fixture_exit_time": "2026-12-23T00:30:20.3333213Z",
+      "activation_ms": 975.507,
+      "return_ms": 3696.359,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:30:10.8101250Z",
+        "working_set_bytes": 16351232,
+        "private_memory_bytes": 3473408,
+        "cpu_seconds": 6.3125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 93,
+      "launch_offset_ms": 381,
+      "requested_lifetime_ms": 10238,
+      "fixture_start_time": "2026-12-23T00:30:24.4996327Z",
+      "fixture_exit_time": "2026-12-23T00:30:34.7643398Z",
+      "activation_ms": 440.533,
+      "return_ms": 3327.086,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:30:24.9402239Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 6.375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 94,
+      "launch_offset_ms": 998,
+      "requested_lifetime_ms": 10004,
+      "fixture_start_time": "2026-12-23T00:30:39.1759842Z",
+      "fixture_exit_time": "2026-12-23T00:30:49.2064160Z",
+      "activation_ms": 842.444,
+      "return_ms": 3994.197,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:30:40.0184843Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 6.4375,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 95,
+      "launch_offset_ms": 615,
+      "requested_lifetime_ms": 10770,
+      "fixture_start_time": "2026-12-23T00:30:53.9152643Z",
+      "fixture_exit_time": "2026-12-23T00:31:04.7109414Z",
+      "activation_ms": 196.039,
+      "return_ms": 3567.351,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:30:54.1113627Z",
+        "working_set_bytes": 16355328,
+        "private_memory_bytes": 3477504,
+        "cpu_seconds": 6.46875,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 96,
+      "launch_offset_ms": 232,
+      "requested_lifetime_ms": 10536,
+      "fixture_start_time": "2026-12-23T00:31:08.6097821Z",
+      "fixture_exit_time": "2026-12-23T00:31:19.1724543Z",
+      "activation_ms": 579.418,
+      "return_ms": 4204.273,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:31:09.1892628Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 6.53125,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 97,
+      "launch_offset_ms": 849,
+      "requested_lifetime_ms": 10302,
+      "fixture_start_time": "2026-12-23T00:31:24.3227112Z",
+      "fixture_exit_time": "2026-12-23T00:31:34.6511404Z",
+      "activation_ms": 965.319,
+      "return_ms": 3821.823,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:31:25.2880909Z",
+        "working_set_bytes": 16359424,
+        "private_memory_bytes": 3481600,
+        "cpu_seconds": 6.5625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 98,
+      "launch_offset_ms": 466,
+      "requested_lifetime_ms": 10068,
+      "fixture_start_time": "2026-12-23T00:31:39.0320670Z",
+      "fixture_exit_time": "2026-12-23T00:31:49.1255746Z",
+      "activation_ms": 348.875,
+      "return_ms": 3410.215,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:31:39.3810048Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 6.625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 99,
+      "launch_offset_ms": 83,
+      "requested_lifetime_ms": 10834,
+      "fixture_start_time": "2026-12-23T00:31:52.7128310Z",
+      "fixture_exit_time": "2026-12-23T00:32:03.5700966Z",
+      "activation_ms": 732.968,
+      "return_ms": 4079.346,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:31:53.4458579Z",
+        "working_set_bytes": 16367616,
+        "private_memory_bytes": 3489792,
+        "cpu_seconds": 6.640625,
+        "handles": 201
+      }
+    },
+    {
+      "cycle": 100,
+      "launch_offset_ms": 700,
+      "requested_lifetime_ms": 10600,
+      "fixture_start_time": "2026-12-23T00:32:08.4415442Z",
+      "fixture_exit_time": "2026-12-23T00:32:19.0673566Z",
+      "activation_ms": 1119.52,
+      "return_ms": 3675.142,
+      "target_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+      "returned_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "application": {
+        "timestamp": "2026-12-23T00:32:09.5611299Z",
+        "working_set_bytes": 16363520,
+        "private_memory_bytes": 3485696,
+        "cpu_seconds": 6.71875,
+        "handles": 201
+      }
+    }
+  ]
+}

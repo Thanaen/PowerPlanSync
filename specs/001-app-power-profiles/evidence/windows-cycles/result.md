@@ -36,7 +36,8 @@ décalage au lancement. Les cent décalages vont de 20 à 999 ms.
 1000). Les sorties sont donc toutes tombées au même instant de la seconde de sondage : les retours
 ci-dessous ne représentent qu'une phase. Les cas de
 [verify-behaviors](../behaviors/20261222-191505-bc53bc7c/result.json) montrent que le retour varie avec
-elle, de 3 241 à 4 117 ms. Le script est corrigé et la campagne est à refaire (T040).
+elle, de 3 241 à 4 117 ms. Le script a été corrigé, puis la campagne
+refaite le [23 décembre](#lancements-et-sorties-décalés-le-23-décembre-2026) (T040).
 
 Plan cible Haute performance, retour Utilisation normale, également actif avant l'essai. Rapport :
 [v1-100-cycles-20261222.json](v1-100-cycles-20261222.json). Même binaire que la
@@ -55,3 +56,28 @@ Plan cible Haute performance, retour Utilisation normale, également actif avant
 L'activation varie de 91 à 1 130 ms, soit la seconde de sondage : les décalages la couvrent bien. Le retour
 va de 3 753 à 4 072 ms, pour la seule phase mesurée.
 Pendant la campagne, la mémoire privée de l'application passe de 3,1 à 3,3 Mio et ses handles de 204 à 201.
+
+## Lancements et sorties décalés, le 23 décembre 2026
+
+Même protocole, avec le script corrigé. Les fins de témoin tombent maintenant dans toute la seconde, de 17
+à 996 ms, avec 51 ms au plus entre deux instants voisins. Rapport :
+[v1-100-cycles-20261223.json](v1-100-cycles-20261223.json).
+
+Binaire de #105 (`249b1bd`), SHA-256 `2340270762823577F646FDC4454C18EA79FBFE5D4EC22AC09401EF41B9065DC9`.
+#106, fusionnée pendant la campagne, ne change pas la décision du plan pendant le suivi. Ses neuf cas de
+[verify-behaviors](../behaviors/20261223-013510-c83a76d9/result.json) réussissent aussi ; les cent cycles n'ont
+pas été refaits dessus.
+
+| Mesure | Résultat | Limite SC-002 |
+|---|---:|---:|
+| Cycles réussis | 100 sur 100 | 100 |
+| Activation, médiane | 590 ms | |
+| Activation p95 depuis la création réelle | 1 039 ms | 2 000 ms |
+| Activation la plus longue | 1 120 ms | |
+| Retour le plus court | 3 212 ms | |
+| Retour, médiane | 3 724 ms | |
+| Retour p95 depuis la sortie réelle | 4 171 ms | 5 000 ms |
+| Retour le plus long | 4 221 ms | |
+
+La mémoire privée de l'application passe de 3,1 à 3,3 Mio, avec un maximum de 3,7 Mio, et ses handles de
+202 à 201. Le plan initial, Utilisation normale, est rétabli.

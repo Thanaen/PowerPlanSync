@@ -1,5 +1,7 @@
 # Campagne de ressources du 22 décembre 2026 (T039)
 
+Remplacée par la [campagne complète du 23 décembre](../campagne-20261223/README.md), sur la version suivante.
+
 Machine de référence : Ryzen 7 9800X3D, 16 processeurs logiques, 32 Go, Windows 11 Pro build 26300. Mode
 réel, données isolées, vingt règles de 16 `alternatives` chacune, tous les fichiers présents sur le disque.
 235 à 248 processus Windows pendant les mesures. 60 s de stabilisation, puis 30 minutes, un relevé toutes

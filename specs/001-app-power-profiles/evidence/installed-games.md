@@ -82,7 +82,7 @@ son bandeau ocre vient de l'entrée de démarrage d'une autre copie, présente s
 ## Mémoire
 
 Mémoire privée, relevés ponctuels pendant les essais ci-dessus, sauf la fenêtre fermée, mesurée par la
-[campagne de T039](performance/campagne-20261222/README.md).
+[campagne de T039](performance/campagne-20261223/README.md).
 
 | État | Suivi | Fenêtre | Somme |
 | --- | ---: | ---: | ---: |
