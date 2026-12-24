@@ -28,7 +28,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Sender},
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 enum AppEvent {
@@ -56,6 +56,10 @@ enum AppEvent {
 /// La première recherche laisse passer le démarrage de Windows.
 const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(60);
 const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// Windows ne compte pas la veille dans une attente : l'heure est relue régulièrement.
+const UPDATE_CLOCK: Duration = Duration::from_secs(60 * 60);
+/// Quand le suivi est arrêté, une version prête relit les logiciels ouverts à ce rythme.
+const UPDATE_RETRY: Duration = Duration::from_secs(30);
 /// Une nouvelle version qui s'arrête en erreur avant ce délai laisse la place à l'ancienne.
 const UPDATE_TRIAL: Duration = Duration::from_secs(10);
 
@@ -139,10 +143,17 @@ pub fn run(options: Options) -> Result<(), String> {
     let _ = tx.send(AppEvent::Stop);
     // Le contrôle, l'icône et la fenêtre sont rendus : la nouvelle version peut les prendre.
     if let Ok(Some((package, installation))) = worker.join() {
-        let replaced = update::replace(&package, &installation, &data_directory, |executable| {
-            start_after_update(executable, &data_directory)
-        });
-        return replaced.map_err(|error| format!("La mise à jour a échoué : {error}"));
+        update::replace(
+            &package,
+            &installation,
+            &data_directory,
+            |executable| start_after_update(executable, &data_directory),
+            |failure| {
+                if let Ok(mut log) = crate::diagnostics::Diagnostics::open(&data_directory) {
+                    let _ = log.record("mise à jour", failure);
+                }
+            },
+        );
     }
     Ok(())
 }
@@ -166,6 +177,14 @@ fn start_after_update(executable: &Path, data_directory: &Path) -> bool {
         }
     }
     true
+}
+
+/// Une horloge reculée ne repousse pas la recherche.
+fn update_is_due(last: Option<SystemTime>, now: SystemTime) -> bool {
+    last.is_none_or(|last| {
+        now.duration_since(last)
+            .map_or(true, |elapsed| elapsed >= UPDATE_INTERVAL)
+    })
 }
 
 /// L'état des mises à jour, vide hors d'un paquet installé.
@@ -538,12 +557,20 @@ impl Worker {
         }
     }
     /// Le redémarrage ne doit rien interrompre : ni cycle, ni logiciel suivi ouvert, ni fenêtre.
-    fn can_install_update(&self, view: &ViewState) -> bool {
+    /// En pause, `open_rules` n'est plus tenu à jour : les logiciels ouverts sont relus ici, et
+    /// une lecture incertaine ne prouve pas qu'ils sont fermés (FR-023).
+    fn can_install_update(&mut self, view: &ViewState) -> bool {
+        self.update_waits(view) && {
+            let open = self.snapshot(&view.configuration, true);
+            open.complete && open.verified.is_empty() && open.uncertain_pids.is_empty()
+        }
+    }
+    /// Une version prête n'attend plus que la fermeture des logiciels suivis.
+    fn update_waits(&self, view: &ViewState) -> bool {
         self.updates.package.is_some()
             && self.controller.is_some()
             && !self.window_open
             && view.cycle.is_none()
-            && view.open_rules.is_empty()
             && matches!(
                 view.status,
                 Status::Unconfigured | Status::Idle | Status::Paused
@@ -1241,13 +1268,17 @@ fn worker(
     }
     if worker.updates.installation.is_some() {
         std::thread::spawn(move || {
-            let mut wait = FIRST_UPDATE_CHECK;
+            std::thread::sleep(FIRST_UPDATE_CHECK);
+            let mut last = None;
             loop {
-                std::thread::sleep(wait);
-                if tx.send(AppEvent::UpdateDue).is_err() {
-                    break;
+                let now = SystemTime::now();
+                if update_is_due(last, now) {
+                    if tx.send(AppEvent::UpdateDue).is_err() {
+                        break;
+                    }
+                    last = Some(now);
                 }
-                wait = UPDATE_INTERVAL;
+                std::thread::sleep(UPDATE_CLOCK);
             }
         });
     }
@@ -1316,6 +1347,12 @@ fn worker(
                     next_poll = start + Duration::from_secs(1);
                     None
                 }
+                Err(_) => break,
+            }
+        } else if worker.update_waits(&view) {
+            match rx.recv_timeout(UPDATE_RETRY) {
+                Ok(event) => Some(event),
+                Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(_) => break,
             }
         } else {
@@ -1570,33 +1607,62 @@ mod tests {
     fn an_update_waits_for_the_window_and_the_followed_software() {
         let mut worker = following_games();
         let folder = std::env::temp_dir().join(format!("pps-package-{}", std::process::id()));
-        worker.updates.package = Some(Package::for_tests(&folder));
-        let ready = |worker: &Worker| worker.can_install_update(&worker.view());
+        worker.updates.package = Some(Package::for_tests(&folder, &[]));
+        let ready = |worker: &mut Worker| worker.can_install_update(&worker.view());
 
         worker.action(UiAction::DemoStart).unwrap();
         assert!(worker.view().cycle.is_some());
-        assert!(!ready(&worker));
+        assert!(!ready(&mut worker));
         worker.action(UiAction::DemoStop).unwrap();
         worker.action(UiAction::Pause).unwrap();
-        assert!(ready(&worker));
+        assert!(ready(&mut worker));
 
         worker.action(UiAction::WindowOpened).unwrap();
-        assert!(!ready(&worker));
+        assert!(!ready(&mut worker));
         worker.window_closed();
-        assert!(ready(&worker));
+        assert!(ready(&mut worker));
 
         worker.install_update();
         assert!(worker.updates.installing);
         assert_eq!(worker.view().status, Status::Exited);
         cleanup(worker);
     }
+    /// En pause, rien ne suit les logiciels : `open_rules` garde l'état d'avant.
+    #[test]
+    fn an_update_sees_software_opened_or_closed_during_a_pause() {
+        let mut worker = following_games();
+        worker.updates.package = Some(Package::for_tests(Path::new("absent"), &[]));
+        let ready = |worker: &mut Worker| worker.can_install_update(&worker.view());
+
+        worker.action(UiAction::Pause).unwrap();
+        worker.demo_running = true;
+        assert!(worker.view().open_rules.is_empty());
+        assert!(!ready(&mut worker));
+
+        worker.action(UiAction::Resume).unwrap();
+        worker.observe(true);
+        worker.action(UiAction::Pause).unwrap();
+        worker.demo_running = false;
+        assert!(!worker.view().open_rules.is_empty());
+        assert!(ready(&mut worker));
+        cleanup(worker);
+    }
+    #[test]
+    fn updates_are_due_each_day_by_the_wall_clock() {
+        let now = SystemTime::now();
+        let hours = |count: u64| Duration::from_secs(count * 60 * 60);
+        assert!(update_is_due(None, now));
+        assert!(!update_is_due(Some(now - hours(23)), now));
+        assert!(update_is_due(Some(now - hours(24)), now));
+        assert!(update_is_due(Some(now + hours(1)), now));
+    }
     #[test]
     fn turning_updates_off_forgets_a_ready_package() {
         let mut worker = following_games();
-        worker.updates.package = Some(Package::for_tests(Path::new("absent")));
+        worker.updates.package = Some(Package::for_tests(Path::new("absent"), &[]));
         worker.action(UiAction::SetAutoUpdate(false)).unwrap();
         assert_eq!(worker.updates.package, None);
-        worker.update_fetched(Ok(Some(Package::for_tests(Path::new("absent")))));
+        worker.update_fetched(Ok(Some(Package::for_tests(Path::new("absent"), &[]))));
         assert_eq!(worker.updates.package, None);
         assert!(!worker.view().configuration.auto_update);
         cleanup(worker);

@@ -701,9 +701,10 @@ L'application installée depuis une archive publiée se met à jour seule (FR-03
 `.sha256` et `update.json` : version, taille et empreinte de l'archive. L'archive contient un dossier
 `PowerPlanSync` sans numéro, puisque les mises à jour se font sur place.
 
-**Recherche.** Une minute après le lancement, puis toutes les 24 heures, un thread temporaire lit
+**Recherche.** Une minute après le lancement, puis chaque jour, un thread temporaire lit
 `releases/latest/download/update.json`. Cette adresse ne compte pas dans la limite de l'API de GitHub et
-ignore les préversions. L'adresse de l'archive est calculée depuis la version, jamais lue dans
+ignore les préversions. L'heure est relue toutes les heures, car Windows ne compte pas la veille dans
+une attente. L'adresse de l'archive est calculée depuis la version, jamais lue dans
 l'annonce. WinHTTP fournit TLS, les certificats et le proxy de Windows ; il refuse une redirection vers
 HTTP. La requête porte le nom et la version de PowerPlanSync ; GitHub voit l'adresse IP, comme pour
 toute visite.
@@ -713,13 +714,16 @@ dans le dossier de données, puis chaque fichier est comparé à `manifest.json`
 manifeste sont copiés, et leurs chemins restent dans le dossier.
 
 **Installation.** Le coordinateur s'arrête comme avec **Quitter** quand aucun cycle n'est en cours, aucun
-logiciel suivi n'est ouvert et la fenêtre est fermée. Le contrôle est rendu avant tout remplacement.
+logiciel suivi n'est ouvert et la fenêtre est fermée. En pause, rien ne suit les logiciels : ils sont
+relus exprès, toutes les 30 secondes tant qu'une version est prête, et une lecture incertaine fait
+attendre. Le contrôle est rendu avant tout remplacement.
 Windows laisse renommer un exécutable en cours : chaque ancien fichier devient `.old`, le nouveau prend
 sa place, et tout est remis si une étape échoue. L'entrée de démarrage reste valable, car le chemin ne
 change pas. L'ancien processus lance le nouveau et l'observe dix secondes. S'il s'arrête en erreur,
 l'ancienne version revient, repart et note dans `update.json` du dossier de données la version à ne plus
-essayer. Les fichiers `.old` et le paquet téléchargé partent une
-minute après le lancement suivant.
+essayer. Un remplacement impossible, comme un disque plein, ne condamne pas la version : le prochain
+essai attend 24 heures, pour ne pas redémarrer en boucle. Les fichiers `.old` et le paquet téléchargé
+partent une minute après le lancement suivant.
 
 **Où cela s'applique.** Seulement si `manifest.json` est à côté de l'exécutable, avec la même version. Une
 construction locale et la démonstration ne se remplacent jamais.

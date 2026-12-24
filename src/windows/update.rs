@@ -7,6 +7,7 @@ use std::io::{self, Read, Write};
 use std::os::windows::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::SystemTime;
 
 use windows::Win32::Networking::WinHttp::*;
 use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
@@ -15,12 +16,15 @@ use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::core::{Error, HSTRING, PCWSTR, w};
 
 use crate::update::{
-    ANNOUNCEMENT, ANNOUNCEMENT_LIMIT, Archive, Package, Version, refused, staging,
+    ANNOUNCEMENT, ANNOUNCEMENT_LIMIT, Archive, Package, Version, postponed, refused, staging,
 };
 
 /// Cherche une version plus récente et la prépare dans `data`. Rend `None` s'il n'y a rien à
 /// installer. Peut être lent : à appeler dans un thread à part.
 pub fn fetch(data: &Path, installation: &Path) -> Result<Option<Package>, String> {
+    if postponed(data, SystemTime::now()) {
+        return Err("le dernier remplacement a échoué, nouvel essai sous 24 heures".into());
+    }
     let mut json = vec![];
     if !download(ANNOUNCEMENT, ANNOUNCEMENT_LIMIT, &mut json)? {
         return Ok(None);
@@ -36,25 +40,27 @@ pub fn fetch(data: &Path, installation: &Path) -> Result<Option<Package>, String
         fs::remove_dir_all(&folder).map_err(text)?;
     }
     fs::create_dir_all(&folder).map_err(text)?;
-    let zip = folder.join("package.zip");
+    let zip = folder.join(ZIP);
     let mut file = File::create(&zip).map_err(text)?;
     if !download(&archive.url(), archive.bytes, &mut file)? {
         return Err("l'archive annoncée est introuvable".into());
     }
     drop(file);
-    prepare(&zip, &folder, &archive).map(Some)
+    prepare(&folder, &archive).map(Some)
 }
 
-/// Extrait dans `folder` l'archive reçue, si elle est celle annoncée.
-fn prepare(zip: &Path, folder: &Path, archive: &Archive) -> Result<Package, String> {
-    let text = |error: io::Error| error.to_string();
-    if !sha256(zip)
-        .map_err(text)?
+const ZIP: &str = "package.zip";
+
+/// Extrait dans `folder` l'archive qu'il contient, si elle est celle annoncée.
+fn prepare(folder: &Path, archive: &Archive) -> Result<Package, String> {
+    let zip = folder.join(ZIP);
+    if !sha256(&zip)
+        .map_err(|error| error.to_string())?
         .eq_ignore_ascii_case(&archive.sha256)
     {
         return Err("l'archive n'a pas l'empreinte annoncée".into());
     }
-    extract(zip, folder)?;
+    extract(folder)?;
     let _ = fs::remove_file(zip);
     Package::verified(folder, archive.version, sha256)
 }
@@ -182,20 +188,12 @@ fn sha256(path: &Path) -> io::Result<String> {
 }
 
 /// `tar.exe` fait partie de Windows 11 et lit les archives ZIP. Il refuse les chemins qui
-/// sortent de `folder`.
-fn extract(archive: &Path, folder: &Path) -> Result<(), String> {
-    let mut buffer = [0u16; 260];
-    let length = unsafe { GetSystemDirectoryW(Some(&mut buffer)) } as usize;
-    let system = buffer
-        .get(..length)
-        .filter(|path| !path.is_empty())
-        .map(String::from_utf16_lossy)
-        .ok_or("le dossier système est introuvable")?;
-    let status = Command::new(PathBuf::from(system).join("tar.exe"))
-        .arg("-xf")
-        .arg(archive)
-        .arg("-C")
-        .arg(folder)
+/// sortent du dossier. Il lit mal certains caractères dans ses arguments : le nom du compte n'y
+/// figure pas.
+fn extract(folder: &Path) -> Result<(), String> {
+    let status = Command::new(system_directory()?.join("tar.exe"))
+        .args(["-xf", ZIP])
+        .current_dir(folder)
         .creation_flags(CREATE_NO_WINDOW.0)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -207,6 +205,16 @@ fn extract(archive: &Path, folder: &Path) -> Result<(), String> {
     } else {
         Err("l'archive n'a pas pu être extraite".into())
     }
+}
+
+fn system_directory() -> Result<PathBuf, String> {
+    let mut buffer = [0u16; 260];
+    let length = unsafe { GetSystemDirectoryW(Some(&mut buffer)) } as usize;
+    buffer
+        .get(..length)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf16_lossy(path).into())
+        .ok_or_else(|| "le dossier système est introuvable".into())
 }
 
 #[cfg(test)]
@@ -225,6 +233,48 @@ mod tests {
         );
     }
 
+    #[test]
+    fn running_executables_are_replaced_and_put_back() {
+        const NAME: &str = "power-plan-sync.exe";
+        let folder = std::env::temp_dir().join(format!("pps-running-{}", std::process::id()));
+        let (target, new) = (folder.join("installée"), folder.join("reçu"));
+        let program = system_directory().unwrap().join("ping.exe");
+        let start = || {
+            Command::new(target.join(NAME))
+                .args(["-n", "60", "127.0.0.1"])
+                .creation_flags(CREATE_NO_WINDOW.0)
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        for folder in [&target, &new] {
+            fs::create_dir_all(folder).unwrap();
+            fs::copy(&program, folder.join(NAME)).unwrap();
+        }
+        // Des octets après la fin de l'image distinguent la nouvelle version.
+        let mut file = File::options().append(true).open(new.join(NAME)).unwrap();
+        file.write_all(b"neuf").unwrap();
+        drop(file);
+        let installed = || sha256(&target.join(NAME)).unwrap();
+        let before = installed();
+
+        let mut old_version = start();
+        let replaced = Package::for_tests(&new, &[NAME]).install(&target).unwrap();
+        assert_eq!(installed(), sha256(&new.join(NAME)).unwrap());
+        let mut new_version = start();
+        let undone = replaced.undo();
+        let running = [&mut old_version, &mut new_version].map(|child| {
+            let running = child.try_wait().unwrap().is_none();
+            child.kill().unwrap();
+            child.wait().unwrap();
+            running
+        });
+        assert_eq!(running, [true, true]);
+        undone.unwrap();
+        assert_eq!(installed(), before);
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
     /// Lancé avant chaque publication : un paquet que ce code refuserait bloquerait les mises à
     /// jour de toutes les installations.
     #[test]
@@ -234,14 +284,13 @@ mod tests {
         let archive = Archive::announced(&fs::read(assembled.join("update.json")).unwrap());
         let archive = archive.unwrap();
         let name = archive.url().rsplit_once('/').unwrap().1.to_owned();
-        let folder = std::env::temp_dir().join(format!("pps-package-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("pps-é-Ж-包-{}", std::process::id()));
         let target = folder.join("installée");
         fs::create_dir_all(&target).unwrap();
-        let zip = folder.join("package.zip");
-        let bytes = fs::copy(assembled.join(name), &zip).unwrap();
+        let bytes = fs::copy(assembled.join(name), folder.join(ZIP)).unwrap();
         assert_eq!(bytes, archive.bytes);
 
-        let package = prepare(&zip, &folder, &archive).unwrap();
+        let package = prepare(&folder, &archive).unwrap();
         package.install(&target).unwrap();
         let executable = target.join("power-plan-sync.exe");
         assert_eq!(crate::update::installation(&executable), Some(target));

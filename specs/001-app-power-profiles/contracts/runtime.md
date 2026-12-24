@@ -88,7 +88,8 @@ nouvelle fenêtre s'ouvre.
 ## Mise à jour
 
 Un paquet vérifié (D21) s'installe à trois conditions : aucun cycle, aucun logiciel suivi ouvert et
-fenêtre fermée. L'état doit être au repos, en pause ou non configuré : jamais bloqué ni suspendu. Le
+fenêtre fermée. Les logiciels ouverts sont relus au moment de décider, même en pause ; une lecture
+incomplète ou incertaine fait attendre. L'état doit être au repos, en pause ou non configuré : jamais bloqué ni suspendu. Le
 coordinateur s'arrête par la même commande que **Quitter**, puis le processus de suivi remplace les
 fichiers et relance l'application avec `--start-minimized` et le même dossier de données. Un échec du
 réseau, de la vérification ou du disque laisse la version en place et va au journal sous

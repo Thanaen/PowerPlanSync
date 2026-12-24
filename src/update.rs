@@ -5,6 +5,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -168,11 +169,11 @@ impl Package {
     }
 
     #[cfg(test)]
-    pub fn for_tests(folder: &Path) -> Self {
+    pub fn for_tests(folder: &Path, files: &[&str]) -> Self {
         Self {
             version: Version([99, 0, 0]),
             folder: folder.to_owned(),
-            files: vec![],
+            files: files.iter().map(PathBuf::from).collect(),
         }
     }
 
@@ -209,22 +210,38 @@ impl Package {
 }
 
 /// Remplace l'application arrêtée, puis lance la nouvelle version. Si `start` ne la voit pas
-/// tourner, la version d'avant revient, repart, et celle-ci n'est plus essayée.
+/// tourner, la version d'avant revient, repart, et celle-ci n'est plus essayée. Un remplacement
+/// impossible, comme un disque plein, sera retenté le lendemain. `log` reçoit la cause avant le
+/// redémarrage, tant que le journal est libre.
 pub fn replace(
     package: &Package,
     installation: &Path,
     data: &Path,
     start: impl Fn(&Path) -> bool,
-) -> io::Result<()> {
+    log: impl Fn(&str),
+) {
     let executable = installation.join(EXECUTABLE);
-    let result = match package.install(installation) {
-        Ok(_) if start(&executable) => return Ok(()),
-        Ok(replaced) => replaced.undo(),
-        Err(error) => Err(error),
+    let version = package.version;
+    let kept = |result: io::Result<()>| {
+        if let Err(error) = result {
+            log(&format!("retour à la version précédente : {error}"));
+        }
     };
-    let remembered = refuse(data, package.version);
+    match package.install(installation) {
+        Ok(_) if start(&executable) => return,
+        Ok(replaced) => {
+            log(&format!("la version {version} s'arrête au lancement"));
+            kept(replaced.undo());
+            kept(refuse(data, version));
+        }
+        Err(error) => {
+            log(&format!(
+                "la version {version} n'a pas pu être copiée : {error}"
+            ));
+            kept(postpone(data, SystemTime::now()));
+        }
+    }
     start(&executable);
-    result.and(remembered)
 }
 
 /// Un chemin du manifeste reste dans le dossier du paquet.
@@ -272,15 +289,20 @@ impl Replaced {
         Ok(())
     }
 
-    /// Remet les fichiers d'avant.
+    /// Remet les fichiers d'avant, même si l'un d'eux échoue. Un exécutable encore lancé se
+    /// renomme mais ne se supprime pas : [`clean`] le retirera.
     pub fn undo(self) -> io::Result<()> {
+        let mut result = Ok(());
         for (path, existed) in self.0.into_iter().rev() {
-            fs::remove_file(&path)?;
+            let new = beside(&path, NEW);
+            let mut restored = fs::rename(&path, &new);
             if existed {
-                fs::rename(beside(&path, OLD), &path)?;
+                restored = fs::rename(beside(&path, OLD), &path);
             }
+            let _ = fs::remove_file(new);
+            result = result.and(restored);
         }
-        Ok(())
+        result
     }
 }
 
@@ -295,35 +317,76 @@ pub fn clean(installation: &Path, data: &Path) {
     let Ok(manifest) = Manifest::read(installation) else {
         return;
     };
-    for file in manifest
+    let files = manifest
         .files
         .iter()
-        .filter_map(|file| relative(&file.path))
-    {
-        let _ = fs::remove_file(beside(&installation.join(file), OLD));
+        .filter_map(|file| relative(&file.path));
+    for file in files.chain([MANIFEST.into()]) {
+        for suffix in [OLD, NEW] {
+            let _ = fs::remove_file(beside(&installation.join(&file), suffix));
+        }
     }
-    let _ = fs::remove_file(beside(&installation.join(MANIFEST), OLD));
 }
 
-/// `update.json` du dossier de données : la version qui n'a pas pu s'installer. Elle n'est plus
-/// essayée ; la suivante le sera.
+/// `update.json` du dossier de données.
 #[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
 struct Memory {
+    /// La version qui s'arrête au lancement. Elle n'est plus essayée ; la suivante le sera.
     refused: Option<String>,
+    /// Après un remplacement impossible, l'heure du prochain essai, en secondes Unix.
+    retry_at: Option<u64>,
 }
 
 const MEMORY: &str = "update.json";
 
+impl Memory {
+    fn read(data: &Path) -> Self {
+        fs::read(data.join(MEMORY))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    fn write(&self, data: &Path) -> io::Result<()> {
+        fs::write(data.join(MEMORY), serde_json::to_vec_pretty(self)?)
+    }
+}
+
 pub fn refused(data: &Path) -> Option<Version> {
-    let memory: Memory = serde_json::from_slice(&fs::read(data.join(MEMORY)).ok()?).ok()?;
-    Version::parse(&memory.refused?)
+    Version::parse(&Memory::read(data).refused?)
 }
 
 fn refuse(data: &Path, version: Version) -> io::Result<()> {
-    let memory = Memory {
+    Memory {
         refused: Some(version.to_string()),
-    };
-    fs::write(data.join(MEMORY), serde_json::to_vec_pretty(&memory)?)
+        retry_at: None,
+    }
+    .write(data)
+}
+
+const RETRY_DELAY: u64 = 24 * 60 * 60;
+
+fn unix_seconds(time: SystemTime) -> u64 {
+    let elapsed = time.duration_since(SystemTime::UNIX_EPOCH);
+    elapsed.unwrap_or_default().as_secs()
+}
+
+/// Sans ce délai, un remplacement impossible redémarrerait l'application chaque minute.
+pub fn postponed(data: &Path, now: SystemTime) -> bool {
+    let wait = Memory::read(data)
+        .retry_at
+        .and_then(|retry_at| retry_at.checked_sub(unix_seconds(now)));
+    // Une attente plus longue vient d'une horloge reculée.
+    wait.is_some_and(|wait| (1..=RETRY_DELAY).contains(&wait))
+}
+
+fn postpone(data: &Path, now: SystemTime) -> io::Result<()> {
+    Memory {
+        retry_at: Some(unix_seconds(now) + RETRY_DELAY),
+        ..Memory::read(data)
+    }
+    .write(data)
 }
 
 #[cfg(test)]
@@ -525,14 +588,38 @@ mod tests {
         let (target, package) = installed_and_package(&folder.0);
         let before = tree(&target);
         let started = std::cell::RefCell::new(vec![]);
-        replace(&package, &target, &folder.0, |executable| {
+        let start = |executable: &Path| {
             started.borrow_mut().push(content(executable).unwrap());
             started.borrow().len() > 1
-        })
-        .unwrap();
+        };
+        replace(&package, &target, &folder.0, start, |_| ());
         assert_eq!(*started.borrow(), ["neuf", "ancien"]);
         assert_eq!(tree(&target), before);
         assert_eq!(refused(&folder.0), Some(package.version));
+        assert!(!postponed(&folder.0, SystemTime::now()));
+    }
+
+    #[test]
+    fn a_failed_copy_is_retried_the_next_day_without_refusing_the_version() {
+        let folder = Folder::new();
+        let (target, package) = installed_and_package(&folder.0);
+        fs::remove_file(package.folder.join("notices/a.txt")).unwrap();
+        let (started, logged) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
+        let start = |executable: &Path| {
+            assert_eq!(logged.get(), 1, "le journal est écrit avant le redémarrage");
+            assert_eq!(content(executable).unwrap(), "ancien");
+            started.set(started.get() + 1);
+            true
+        };
+        let log = |_: &str| logged.set(logged.get() + 1);
+        replace(&package, &target, &folder.0, start, log);
+        assert_eq!(started.get(), 1);
+        assert_eq!(refused(&folder.0), None);
+        let now = SystemTime::now();
+        let hours = |count: u64| std::time::Duration::from_secs(count * 60 * 60);
+        assert!(postponed(&folder.0, now + hours(23)));
+        assert!(!postponed(&folder.0, now + hours(25)));
+        assert!(!postponed(&folder.0, now - hours(48)));
     }
 
     #[test]

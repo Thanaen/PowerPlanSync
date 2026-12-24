@@ -126,7 +126,8 @@ avec les primitives Windows appropriées. Tester les coupures réelles et les er
 version du schéma reste 1. Changer le fichier par **Modifier** vide la liste. **Remplacer** échange
 le candidat ouvert et le fichier suivi. **Garder** retire ce candidat.
 `auto_update` est facultatif de la même façon et vaut alors vrai. Une version refusée au lancement est
-notée à part, dans `update.json` : ce n'est pas un réglage (D21).
+notée à part, dans `update.json`, avec l'heure du prochain essai après une copie impossible : ce ne
+sont pas des réglages (D21).
 Une sauvegarde de configuration valide est conservée. Les chemins des règles restent locaux.
 Le journal d'activité décrit règles et erreurs sans lignes de commande ni inventaire de processus.
 Sa rotation limite l'ensemble à 5 Mio.
