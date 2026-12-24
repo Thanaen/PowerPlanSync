@@ -15,7 +15,9 @@ Le [guide utilisateur](docs/guide-utilisateur.md) décrit le fonctionnement actu
 ## Installer et retirer
 
 PowerPlanSync est livré en archive portable, sans programme d'installation ni service Windows.
-Extraire l'archive dans un dossier durable, puis ouvrir `power-plan-sync.exe`. Pour le retirer,
+Télécharger la [dernière version](https://github.com/Thanaen/PowerPlanSync/releases/latest),
+extraire l'archive dans un dossier durable, puis ouvrir `power-plan-sync.exe`. L'application se met
+ensuite à jour seule ; une option de **Réglages** l'arrête. Pour la retirer,
 désactiver **Démarrer avec Windows**, choisir **Quitter**, puis supprimer le dossier extrait et,
 au besoin, les données de `%LOCALAPPDATA%\PowerPlanSync`. Les étapes détaillées, dont la
 vérification de l'empreinte de l'archive, sont dans

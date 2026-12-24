@@ -10,6 +10,15 @@ Environnement : Windows 11 Pro 10.0.26300.9711, compte non élevé, `rustc 1.98.
 `target/release/power-plan-sync.exe`, construit par `cargo build --locked --release`
 (29 135 872 octets, SHA-256 `D1717C6BF70F372A5ECC8EBCD5A6DBA61D08D5B6782AE01C6BEDDA57A04C7D78`).
 
+## Depuis cet audit
+
+Le 2026-12-24, D21 a ajouté la recherche de mise à jour. La version installée depuis un paquet publié
+contacte GitHub une minute après son lancement, puis une fois par jour, sauf si **Mettre à jour
+automatiquement** est désactivé. Elle envoie le nom et la version de PowerPlanSync. La section 2, qui
+constate l'absence de réseau, décrit donc l'état du 1er novembre. Depuis, le binaire importe
+`winhttp.dll`, lance `tar.exe` de Windows et écrit `update/` et `update.json` dans le dossier de données.
+Les autres constats n'ont pas été refaits.
+
 ## Conclusion
 
 Aucune violation de FR-020, FR-021 ou FR-022 n'a été trouvée. Le binaire n'importe aucune

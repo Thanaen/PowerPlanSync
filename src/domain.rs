@@ -66,6 +66,12 @@ pub struct Configuration {
     pub paused: bool,
     pub allow_on_battery: bool,
     pub start_at_login: bool,
+    /// Absent des fichiers écrits avant les mises à jour.
+    #[serde(default = "enabled")]
+    pub auto_update: bool,
+}
+fn enabled() -> bool {
+    true
 }
 impl Default for Configuration {
     fn default() -> Self {
@@ -77,6 +83,7 @@ impl Default for Configuration {
             paused: false,
             allow_on_battery: false,
             start_at_login: false,
+            auto_update: true,
         }
     }
 }

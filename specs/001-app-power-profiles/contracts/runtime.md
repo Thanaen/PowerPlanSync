@@ -85,6 +85,16 @@ et le code de sortie d'une instance qu'il a déjà arrêtée ou remplacée : ils
 l'état du processus suivant. Un remplacement n'affiche pas la notification de perte, puisqu'une
 nouvelle fenêtre s'ouvre.
 
+## Mise à jour
+
+Un paquet vérifié (D21) s'installe à trois conditions : aucun cycle, aucun logiciel suivi ouvert et
+fenêtre fermée. Les logiciels ouverts sont relus au moment de décider, même en pause ; une lecture
+incomplète ou incertaine fait attendre. L'état doit être au repos, en pause ou non configuré : jamais bloqué ni suspendu. Le
+coordinateur s'arrête par la même commande que **Quitter**, puis le processus de suivi remplace les
+fichiers et relance l'application avec `--start-minimized` et le même dossier de données. Un échec du
+réseau, de la vérification ou du disque laisse la version en place et va au journal sous
+« mise à jour ». Désactiver l'option oublie un paquet déjà prêt.
+
 ## Modes d'essai prévus
 
 - `--demo` fournit des plans, des processus et des jeux installés simulés. Il ne lit aucun lanceur. Ce mode n'appelle aucune écriture de plan réel.

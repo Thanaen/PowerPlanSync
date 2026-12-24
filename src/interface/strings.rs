@@ -1,5 +1,5 @@
 use crate::domain::{Error, PowerSource};
-use crate::presentation::{Automation, Badge};
+use crate::presentation::{Automation, Badge, UpdateState};
 
 pub const PLAN_UNAVAILABLE: &str = "Plan indisponible";
 pub const OBSERVATION_UNAVAILABLE: &str = "Lecture indisponible";
@@ -365,6 +365,10 @@ pub const START_AT_LOGIN_UNCHECKED: &str =
     "«\u{202f}Démarrer avec Windows\u{202f}» ne peut pas être vérifié dans Windows.";
 pub const START_AT_LOGIN_UNCHANGED: &str =
     "«\u{202f}Démarrer avec Windows\u{202f}» n’a pas pu être modifié dans Windows.";
+pub const UPDATES: &str = "Mises à jour";
+pub const AUTO_UPDATE: &str = "Mettre à jour automatiquement";
+const AUTO_UPDATE_HINT: &str = "Cherche chaque jour une nouvelle version sur GitHub. Elle s’installe \
+quand cette fenêtre est fermée et qu’aucun logiciel suivi n’est ouvert.";
 pub const DATA: &str = "Données";
 pub const DATA_FOLDER: &str = "Dossier des données";
 pub const DATA_FOLDER_HINT: &str =
@@ -374,8 +378,27 @@ pub const OPEN_FOLDER: &str = "Ouvrir le dossier";
 pub const HELP_SUBTITLE: &str = concat!(
     "PowerPlanSync ",
     env!("CARGO_PKG_VERSION"),
-    " · données locales, sans compte ni réseau"
+    " · données locales, sans compte"
 );
+
+/// Sous **Mettre à jour automatiquement**. Désactivé, l'état de la dernière recherche ne dit rien
+/// d'utile.
+pub fn auto_update_hint(enabled: bool, state: &UpdateState) -> String {
+    match state {
+        UpdateState::Ready(version) if enabled => format!(
+            "La version {version} est prête. Elle s’installera quand cette fenêtre sera fermée et \
+qu’aucun logiciel suivi ne sera ouvert."
+        ),
+        UpdateState::Refused(version) if enabled => format!(
+            "La version {version} n’a pas pu s’installer. Vous pouvez la télécharger sur GitHub ou \
+attendre la suivante."
+        ),
+        UpdateState::Unfinished if enabled => {
+            "La dernière recherche n’a pas abouti. PowerPlanSync réessaiera demain.".into()
+        }
+        _ => AUTO_UPDATE_HINT.into(),
+    }
+}
 
 pub struct HelpSection {
     pub title: &'static str,

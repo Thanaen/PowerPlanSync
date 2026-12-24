@@ -6,9 +6,10 @@ PowerPlanSync associe les plans d'alimentation déjà installés dans Windows au
 
 PowerPlanSync est livré dans une archive portable : aucun programme d'installation, service Windows ou changement global du PATH n'est nécessaire.
 
-1. Facultatif : comparez l'empreinte de l'archive avec celle du fichier `.zip.sha256` fourni à côté. Dans un terminal ouvert dans le dossier de téléchargement, `Get-FileHash .\<archive>.zip -Algorithm SHA256` affiche l'empreinte à comparer.
-2. Extrayez entièrement l'archive dans un dossier de votre choix, par exemple `%LOCALAPPDATA%\Programs\PowerPlanSync`. Choisissez un dossier où l'application pourra rester : **Démarrer avec Windows** retient cet emplacement.
-3. Ouvrez `power-plan-sync.exe`. Conservez les fichiers de notices fournis à côté de l'application.
+1. Téléchargez `PowerPlanSync-<version>-windows-x64.zip` depuis la [dernière version](https://github.com/Thanaen/PowerPlanSync/releases/latest).
+2. Facultatif : comparez l'empreinte de l'archive avec celle du fichier `.zip.sha256` fourni à côté. Dans un terminal ouvert dans le dossier de téléchargement, `Get-FileHash .\<archive>.zip -Algorithm SHA256` affiche l'empreinte à comparer.
+3. Extrayez entièrement l'archive dans un dossier de votre choix, par exemple `%LOCALAPPDATA%\Programs`. Évitez `Program Files`, où les mises à jour automatiques ne peuvent pas s'installer. Choisissez un dossier où l'application pourra rester : **Démarrer avec Windows** retient cet emplacement.
+4. Ouvrez `power-plan-sync.exe`. Gardez tous les fichiers fournis à côté : ils servent aussi aux mises à jour. L'application n'est pas signée : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 La page **Logiciels** affiche **Plan actif dans Windows**, puis un statut qui dit ce que fait l'automatisation, par exemple « Automatisation active · Battlefield 6 est ouvert ». Sous le statut, un schéma montre la suite : le plan de retour est la voie principale, et un logiciel suivi ouvre une déviation. La grande station marque **Maintenant**. Les suivantes disent quel logiciel prendra le relais et quel plan reviendra quand tous seront fermés. Chaque plan garde sa couleur et son initiale dans toute l'application. Au premier lancement, l'automatisation est désactivée et rien ne change dans Windows. Pour explorer l'interface avec des plans simulés, ouvrez un terminal dans le dossier extrait et exécutez cette commande facultative.
 
@@ -75,6 +76,14 @@ Le mode démo utilise par défaut `%LOCALAPPDATA%\PowerPlanSyncDemo\simulation`.
 **Démarrer avec Windows** est facultatif et désactivé par défaut. Cette option est disponible avec le dossier de données normal, sans mode démo. Elle ouvre l'application dans la zone de notification à votre connexion. Ne déplacez pas le dossier de PowerPlanSync tant que cette option est activée. Désactivez-la avant de déplacer le dossier, puis réactivez-la depuis le nouvel emplacement si vous le souhaitez.
 
 Pour sauvegarder vos réglages, quittez normalement l'application puis copiez son dossier de données. Ne supprimez pas un journal de récupération pour masquer un problème.
+
+## Mises à jour
+
+PowerPlanSync cherche une nouvelle version sur GitHub une minute après son lancement, puis chaque jour. Il la télécharge, vérifie son empreinte et l'installe quand aucun logiciel suivi n'est ouvert et que la fenêtre est fermée. Il redémarre alors dans la zone de notification, avec vos réglages et votre pause. Si la nouvelle version ne démarre pas, la précédente revient et **Réglages** le signale.
+
+Cette recherche est la seule connexion de l'application. Elle transmet à GitHub le nom et la version de PowerPlanSync ; votre adresse IP est visible, comme pour toute visite. Vos logiciels, réglages et diagnostics restent sur votre PC.
+
+Pour l'arrêter, désactivez **Mettre à jour automatiquement** dans **Réglages**. Vous pourrez toujours remplacer les fichiers vous-même après avoir quitté l'application.
 
 ## Réglages illisibles
 

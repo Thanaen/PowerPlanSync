@@ -247,6 +247,8 @@ pub struct UiDisplayModel {
     pub automation_can_enable: bool,
     pub allow_on_battery: bool,
     pub start_at_login: bool,
+    pub auto_update: bool,
+    pub update: UpdateState,
     pub demo_mode: bool,
     pub demo_process_running: bool,
     /// Une autre instance ou session détient le contrôle : rien ne peut être changé ici.
@@ -301,6 +303,22 @@ impl UiDisplayModel {
             _ => Some(UiAction::Pause),
         }
     }
+}
+
+/// Ce que **Réglages** dit des mises à jour (FR-031).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UpdateState {
+    /// Démonstration ou construction locale : rien ne se met à jour.
+    #[default]
+    Unavailable,
+    /// Rien à installer, ou pas encore cherché.
+    Quiet,
+    /// La dernière recherche n'a pas abouti.
+    Unfinished,
+    /// Cette version attend la fermeture de la fenêtre et des logiciels suivis.
+    Ready(String),
+    /// Cette version n'a pas pu s'installer : elle ne sera plus essayée.
+    Refused(String),
 }
 
 /// Ce que la page signale dans un message intégré, jamais dans un dialogue (FR-009, FR-012,
@@ -382,6 +400,7 @@ pub enum UiAction {
     SetAutomation(bool),
     SetAllowOnBattery(bool),
     SetStartAtLogin(bool),
+    SetAutoUpdate(bool),
     Pause,
     Resume,
     Retry,
@@ -550,6 +569,8 @@ pub fn display(
             && config.return_plan.is_some_and(plan_exists),
         allow_on_battery: config.allow_on_battery,
         start_at_login: config.start_at_login,
+        auto_update: config.auto_update,
+        update: UpdateState::default(),
         demo_mode: demo,
         demo_process_running: running,
         read_only: false,

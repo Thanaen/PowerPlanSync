@@ -5,9 +5,12 @@ use crate::{
     game_list::{self, Listing},
     interface::strings::error_message,
     other_file::{OtherFileAnswer, OtherFiles},
-    presentation::{self, GuideSection, RunningAppDisplay, UiAction, UiCommand, UiDisplayModel},
+    presentation::{
+        self, GuideSection, RunningAppDisplay, UiAction, UiCommand, UiDisplayModel, UpdateState,
+    },
     runtime_power::RuntimePower,
     storage::{FileStore, Store as _},
+    update::{self, Package, Version},
     windows::{
         self,
         notifications::{NativeNotification, NativeNotifications},
@@ -19,13 +22,13 @@ use std::{
     collections::HashMap,
     fs::{File, OpenOptions},
     os::windows::{fs::OpenOptionsExt, process::CommandExt as _},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Sender},
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 enum AppEvent {
@@ -44,9 +47,22 @@ enum AppEvent {
     WindowClosed,
     /// Le thread temporaire a fini de lire les lanceurs : la liste, et sa ligne de journal.
     GamesRead(Listing, String),
+    /// Le moment de chercher une mise à jour.
+    UpdateDue,
+    UpdateFetched(Result<Option<Package>, String>),
     Open,
     Stop,
 }
+/// La première recherche laisse passer le démarrage de Windows.
+const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(60);
+const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// Windows ne compte pas la veille dans une attente : l'heure est relue régulièrement.
+const UPDATE_CLOCK: Duration = Duration::from_secs(60 * 60);
+/// Quand le suivi est arrêté, une version prête relit les logiciels ouverts à ce rythme.
+const UPDATE_RETRY: Duration = Duration::from_secs(30);
+/// Une nouvelle version qui s'arrête en erreur avant ce délai laisse la place à l'ancienne.
+const UPDATE_TRIAL: Duration = Duration::from_secs(10);
+
 type AppController = Controller<RuntimePower, FileStore>;
 
 const GUIDE: &str = "https://github.com/Thanaen/PowerPlanSync/blob/main/docs/guide-utilisateur.md";
@@ -98,6 +114,7 @@ pub fn run(options: Options) -> Result<(), String> {
     let sink = mailbox.clone();
     let _ = UI_SINK.set(Box::new(move |command| sink.command(command)));
     let start_minimized = options.start_minimized;
+    let data_directory = options.data_directory.clone();
     let worker_tx = tx.clone();
     let worker = std::thread::spawn(move || worker(options, worker_tx, rx));
     let ui_tx = tx.clone();
@@ -124,8 +141,84 @@ pub fn run(options: Options) -> Result<(), String> {
         },
     );
     let _ = tx.send(AppEvent::Stop);
-    let _ = worker.join();
+    // Le contrôle, l'icône et la fenêtre sont rendus : la nouvelle version peut les prendre.
+    if let Ok(Some((package, installation))) = worker.join() {
+        update::replace(
+            &package,
+            &installation,
+            &data_directory,
+            |executable| start_after_update(executable, &data_directory),
+            |failure| {
+                if let Ok(mut log) = crate::diagnostics::Diagnostics::open(&data_directory) {
+                    let _ = log.record("mise à jour", failure);
+                }
+            },
+        );
+    }
     Ok(())
+}
+
+/// Rend vrai si l'application tourne encore après [`UPDATE_TRIAL`], ou s'est arrêtée sans erreur.
+fn start_after_update(executable: &Path, data_directory: &Path) -> bool {
+    let Ok(mut child) = std::process::Command::new(executable)
+        .arg("--start-minimized")
+        .arg("--data-dir")
+        .arg(data_directory)
+        .spawn()
+    else {
+        return false;
+    };
+    let deadline = Instant::now() + UPDATE_TRIAL;
+    while Instant::now() < deadline {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// Une horloge reculée ne repousse pas la recherche.
+fn update_is_due(last: Option<SystemTime>, now: SystemTime) -> bool {
+    last.is_none_or(|last| {
+        now.duration_since(last)
+            .map_or(true, |elapsed| elapsed >= UPDATE_INTERVAL)
+    })
+}
+
+/// L'état des mises à jour, vide hors d'un paquet installé.
+#[derive(Default)]
+struct Updates {
+    installation: Option<PathBuf>,
+    fetching: bool,
+    package: Option<Package>,
+    unfinished: bool,
+    refused: Option<Version>,
+    /// Le contrôle a été rendu pour installer `package`.
+    installing: bool,
+}
+
+impl Updates {
+    fn new(options: &Options) -> Self {
+        let executable = std::env::current_exe().ok().filter(|_| !options.demo);
+        Self {
+            installation: executable.and_then(|path| update::installation(&path)),
+            refused: update::refused(&options.data_directory)
+                .filter(|version| *version > Version::current()),
+            ..Self::default()
+        }
+    }
+
+    fn display(&self) -> UpdateState {
+        match (&self.package, self.refused) {
+            _ if self.installation.is_none() => UpdateState::Unavailable,
+            (Some(package), _) => UpdateState::Ready(package.version.to_string()),
+            _ if self.unfinished => UpdateState::Unfinished,
+            (None, Some(version)) => UpdateState::Refused(version.to_string()),
+            (None, None) => UpdateState::Quiet,
+        }
+    }
 }
 
 /// Les jeux installés demandés par la fenêtre, gardés jusqu'à sa fermeture (D20).
@@ -195,6 +288,8 @@ struct Worker {
     /// Refait seulement quand les règles changent, avec `other_files`.
     expected: ExpectedFiles,
     other_files: OtherFiles,
+    updates: Updates,
+    window_open: bool,
 }
 impl Worker {
     fn acquire(&mut self) -> Result<(), String> {
@@ -427,7 +522,71 @@ impl Worker {
             send_ui(UiCommand::Games(part));
         }
     }
+    /// Cherche une mise à jour dans un thread temporaire : une connexion lente ne retarde pas le
+    /// suivi.
+    fn look_for_update(&mut self) {
+        let wanted = self.controller.is_some() && self.view().configuration.auto_update;
+        let (Some(installation), Some(sender)) =
+            (self.updates.installation.clone(), self.sender.clone())
+        else {
+            return;
+        };
+        if !wanted || self.updates.fetching || self.updates.package.is_some() {
+            return;
+        }
+        self.updates.fetching = true;
+        let data = self.options.data_directory.clone();
+        std::thread::spawn(move || {
+            let fetched = windows::update::fetch(&data, &installation);
+            let _ = sender.send(AppEvent::UpdateFetched(fetched));
+        });
+    }
+    fn update_fetched(&mut self, fetched: Result<Option<Package>, String>) {
+        self.updates.fetching = false;
+        self.updates.unfinished = fetched.is_err();
+        match fetched {
+            // L'option a pu être désactivée pendant le téléchargement.
+            Ok(package) => {
+                self.updates.package = package.filter(|_| self.view().configuration.auto_update);
+            }
+            Err(error) => {
+                if let Some(log) = &mut self.diagnostics {
+                    let _ = log.record("mise à jour", &error);
+                }
+            }
+        }
+    }
+    /// Le redémarrage ne doit rien interrompre : ni cycle, ni logiciel suivi ouvert, ni fenêtre.
+    /// En pause, `open_rules` n'est plus tenu à jour : les logiciels ouverts sont relus ici, et
+    /// une lecture incertaine ne prouve pas qu'ils sont fermés (FR-023).
+    fn can_install_update(&mut self, view: &ViewState) -> bool {
+        self.update_waits(view) && {
+            let open = self.snapshot(&view.configuration, true);
+            open.complete && open.verified.is_empty() && open.uncertain_pids.is_empty()
+        }
+    }
+    /// Une version prête n'attend plus que la fermeture des logiciels suivis.
+    fn update_waits(&self, view: &ViewState) -> bool {
+        self.updates.package.is_some()
+            && self.controller.is_some()
+            && !self.window_open
+            && view.cycle.is_none()
+            && matches!(
+                view.status,
+                Status::Unconfigured | Status::Idle | Status::Paused
+            )
+    }
+    fn install_update(&mut self) {
+        if let (Some(log), Some(package)) = (&mut self.diagnostics, &self.updates.package) {
+            let _ = log.record("mise à jour", &format!("version {}", package.version));
+        }
+        self.updates.installing = self.command(Command::Quit);
+        if !self.updates.installing {
+            self.updates.package = None;
+        }
+    }
     fn window_closed(&mut self) {
+        self.window_open = false;
         self.closed_windows += 1;
         self.games.listing = None;
         self.games.wanted = false;
@@ -612,6 +771,7 @@ impl Worker {
     fn action(&mut self, action: UiAction) -> Result<(), String> {
         match action {
             UiAction::WindowOpened => {
+                self.window_open = true;
                 // Le message de retrait ne suit que les retraits faits fenêtre ouverte.
                 self.removed = None;
                 if self.controller.is_none() {
@@ -894,6 +1054,7 @@ impl Worker {
             UiAction::SetReturnPlan { plan_id } => config.return_plan = Some(plan(&plan_id)?),
             UiAction::SetAutomation(value) => config.automation_enabled = value,
             UiAction::SetAllowOnBattery(value) => config.allow_on_battery = value,
+            UiAction::SetAutoUpdate(value) => config.auto_update = value,
             UiAction::SetStartAtLogin(value) => {
                 if self.options.demo {
                     return Err(crate::interface::strings::START_AT_LOGIN_DEMO.into());
@@ -918,6 +1079,7 @@ impl Worker {
             config.automation_enabled = false;
         }
         config.validate().map_err(|e| error_message(&e))?;
+        let auto_update = config.auto_update;
         self.observe(true);
         let saved = self.command(Command::SaveConfiguration(config));
         // Tout autre enregistrement rend le retrait définitif.
@@ -941,6 +1103,10 @@ impl Worker {
             && let Some(error) = self.error.clone()
         {
             return Err(error);
+        }
+        if saved && auto_update != view.configuration.auto_update {
+            self.updates.package = None;
+            self.look_for_update();
         }
         if editing && saved {
             send_ui(UiCommand::FinishEditorSave);
@@ -1023,14 +1189,19 @@ fn request_existing_open(owner: &session::OwnerIdentity) -> bool {
     false
 }
 
-fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) {
+/// Rend le paquet à installer et son dossier quand l'arrêt sert à une mise à jour.
+fn worker(
+    options: Options,
+    tx: Sender<AppEvent>,
+    rx: mpsc::Receiver<AppEvent>,
+) -> Option<(Package, PathBuf)> {
     let owner = match session::current_owner() {
         Ok(owner) => owner,
         Err(_) => {
             send_ui(UiCommand::QuitFailure(
                 "L’identité de cette session ne peut pas être vérifiée.".into(),
             ));
-            return;
+            return None;
         }
     };
     let notification_tx = tx.clone();
@@ -1045,7 +1216,10 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
         }
     });
     let worker_sender = tx.clone();
+    let updates = Updates::new(&options);
     let mut worker = Worker {
+        updates,
+        window_open: false,
         options,
         owner,
         controller: None,
@@ -1078,7 +1252,7 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
         worker.error = Some(error);
         if !worker.options.demo && worker.lease.is_none() && request_existing_open(&worker.owner) {
             send_ui(UiCommand::Quit);
-            return;
+            return None;
         }
     }
     if notifications.is_err() {
@@ -1092,6 +1266,22 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
     if worker.controller.is_none() {
         worker.refresh_read_only();
     }
+    if worker.updates.installation.is_some() {
+        std::thread::spawn(move || {
+            std::thread::sleep(FIRST_UPDATE_CHECK);
+            let mut last = None;
+            loop {
+                let now = SystemTime::now();
+                if update_is_due(last, now) {
+                    if tx.send(AppEvent::UpdateDue).is_err() {
+                        break;
+                    }
+                    last = Some(now);
+                }
+                std::thread::sleep(UPDATE_CLOCK);
+            }
+        });
+    }
     let mut previous = None;
     let mut next_poll = Instant::now();
     loop {
@@ -1099,6 +1289,10 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
         if view.status == Status::Exited {
             send_ui(UiCommand::Quit);
             break;
+        }
+        if worker.can_install_update(&view) {
+            worker.install_update();
+            continue;
         }
         let mut display = presentation::display(
             &view,
@@ -1123,6 +1317,7 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                 .as_ref()
                 .map(|(_, rule, _)| rule.label.clone());
         }
+        display.update = worker.updates.display();
         if previous.as_ref() != Some(&display) {
             if let Some(log) = &mut worker.diagnostics {
                 let _ = log.record(
@@ -1154,6 +1349,12 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
                 }
                 Err(_) => break,
             }
+        } else if worker.update_waits(&view) {
+            match rx.recv_timeout(UPDATE_RETRY) {
+                Ok(event) => Some(event),
+                Err(mpsc::RecvTimeoutError::Timeout) => None,
+                Err(_) => break,
+            }
         } else {
             match rx.recv() {
                 Ok(event) => Some(event),
@@ -1183,6 +1384,17 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
             }
             Some(AppEvent::WindowClosed) => worker.window_closed(),
             Some(AppEvent::GamesRead(listing, line)) => worker.games_read(listing, &line),
+            Some(AppEvent::UpdateDue) => {
+                // Une minute après le lancement, l'ancienne version s'est arrêtée.
+                if let Some(installation) = &worker.updates.installation
+                    && !worker.updates.fetching
+                    && worker.updates.package.is_none()
+                {
+                    update::clean(installation, &worker.options.data_directory);
+                }
+                worker.look_for_update();
+            }
+            Some(AppEvent::UpdateFetched(fetched)) => worker.update_fetched(fetched),
             Some(AppEvent::Native(NativeNotification::PreferencesChanged)) => {
                 send_ui(UiCommand::PreferencesChanged)
             }
@@ -1227,6 +1439,11 @@ fn worker(options: Options, tx: Sender<AppEvent>, rx: mpsc::Receiver<AppEvent>) 
     }
     worker.open_listener = None;
     drop(notifications);
+    let updates = std::mem::take(&mut worker.updates);
+    updates
+        .installing
+        .then(|| updates.package.zip(updates.installation))
+        .flatten()
 }
 
 #[cfg(test)]
@@ -1290,6 +1507,8 @@ mod tests {
             games: Games::default(),
             expected: ExpectedFiles::default(),
             other_files: OtherFiles::default(),
+            updates: Updates::default(),
+            window_open: false,
         }
     }
     fn cleanup(mut worker: Worker) {
@@ -1382,6 +1601,70 @@ mod tests {
         worker.controller = None;
         worker.acquire().unwrap();
         assert!(!worker.quit_requested);
+        cleanup(worker);
+    }
+    #[test]
+    fn an_update_waits_for_the_window_and_the_followed_software() {
+        let mut worker = following_games();
+        let folder = std::env::temp_dir().join(format!("pps-package-{}", std::process::id()));
+        worker.updates.package = Some(Package::for_tests(&folder, &[]));
+        let ready = |worker: &mut Worker| worker.can_install_update(&worker.view());
+
+        worker.action(UiAction::DemoStart).unwrap();
+        assert!(worker.view().cycle.is_some());
+        assert!(!ready(&mut worker));
+        worker.action(UiAction::DemoStop).unwrap();
+        worker.action(UiAction::Pause).unwrap();
+        assert!(ready(&mut worker));
+
+        worker.action(UiAction::WindowOpened).unwrap();
+        assert!(!ready(&mut worker));
+        worker.window_closed();
+        assert!(ready(&mut worker));
+
+        worker.install_update();
+        assert!(worker.updates.installing);
+        assert_eq!(worker.view().status, Status::Exited);
+        cleanup(worker);
+    }
+    /// En pause, rien ne suit les logiciels : `open_rules` garde l'état d'avant.
+    #[test]
+    fn an_update_sees_software_opened_or_closed_during_a_pause() {
+        let mut worker = following_games();
+        worker.updates.package = Some(Package::for_tests(Path::new("absent"), &[]));
+        let ready = |worker: &mut Worker| worker.can_install_update(&worker.view());
+
+        worker.action(UiAction::Pause).unwrap();
+        worker.demo_running = true;
+        assert!(worker.view().open_rules.is_empty());
+        assert!(!ready(&mut worker));
+
+        worker.action(UiAction::Resume).unwrap();
+        worker.observe(true);
+        worker.action(UiAction::Pause).unwrap();
+        worker.demo_running = false;
+        assert!(!worker.view().open_rules.is_empty());
+        assert!(ready(&mut worker));
+        cleanup(worker);
+    }
+    #[test]
+    fn updates_are_due_each_day_by_the_wall_clock() {
+        let now = SystemTime::now();
+        let hours = |count: u64| Duration::from_secs(count * 60 * 60);
+        assert!(update_is_due(None, now));
+        assert!(!update_is_due(Some(now - hours(23)), now));
+        assert!(update_is_due(Some(now - hours(24)), now));
+        assert!(update_is_due(Some(now + hours(1)), now));
+    }
+    #[test]
+    fn turning_updates_off_forgets_a_ready_package() {
+        let mut worker = following_games();
+        worker.updates.package = Some(Package::for_tests(Path::new("absent"), &[]));
+        worker.action(UiAction::SetAutoUpdate(false)).unwrap();
+        assert_eq!(worker.updates.package, None);
+        worker.update_fetched(Ok(Some(Package::for_tests(Path::new("absent"), &[]))));
+        assert_eq!(worker.updates.package, None);
+        assert!(!worker.view().configuration.auto_update);
         cleanup(worker);
     }
     #[test]

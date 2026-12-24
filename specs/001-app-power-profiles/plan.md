@@ -29,6 +29,9 @@ Le 2026-12-22, le responsable produit a validé l'identité **Aiguillage** et l'
 installés. L'interface change d'apparence sans changer de cadre ni de moteur (D19, phase 16). La
 détection lit les fichiers locaux et le registre des lanceurs (D20, phase 17).
 
+Le 2026-12-24, le responsable produit a demandé des versions publiées et une application qui se met
+à jour seule (D21, phase 20). La constitution passe en 1.1.0 pour admettre cette communication.
+
 ## Technical Context
 
 **Language/Version**: Rust stable, édition 2024, cible `x86_64-pc-windows-msvc`.
@@ -75,8 +78,8 @@ Mémoire privée ≤ 100 Mio fenêtre ouverte au repos. Fenêtre fermée, la mes
 processus de suivi seul ; fenêtre ouverte, sur la somme du processus de suivi et du processus de
 fenêtre (D18). Méthode dans [quickstart.md](quickstart.md).
 
-**Constraints**: aucune élévation permanente, aucun accès mémoire du jeu, aucun pilote, réseau
-ou navigateur embarqué. Aucune création ou modification interne d'un plan Windows.
+**Constraints**: aucune élévation permanente, aucun accès mémoire du jeu, aucun pilote ni
+navigateur embarqué. Aucun réseau hors de la recherche de mise à jour (D21). Aucune création ou modification interne d'un plan Windows.
 La protection contre un changement simultané n'est pas atomique.
 
 **Scale/Scope**: validation nominale avec 20 règles et environ 200 processus. Pages Logiciels,
@@ -117,6 +120,10 @@ II : la détection est en lecture seule et ne décide d'aucun plan. Principe III
 ouverte, 95,1 Mio pour 100 Mio, est mesurée de nouveau en T090 et T100. Principe IV : le schéma a un
 nom accessible complet et l'état reste porté par des mots. Principe V : aucun droit supplémentaire,
 aucun réseau, aucune liste de jeux enregistrée. Aucune exception constitutionnelle.
+
+Réévaluation du 2026-12-24 (D21) : le principe V est amendé, à la demande du responsable produit. Les
+autres restent conformes sur conception. Principe II : une mise à jour n'interrompt aucun cycle.
+Principe III : aucune dépendance ajoutée, un thread endormi entre deux recherches quotidiennes.
 
 ## Project Structure
 
