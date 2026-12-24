@@ -88,7 +88,7 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 - [ ] Ouverture de la fenêtre
 - [ ] Détection des jeux lancés
 - [ ] Bascule de plan d'alimentation
-- [ ] Mémoire au repos
+- [ ] Mémoire au repos : suivi à 4 Mio, fenêtre ouverte à 98 Mio sur 100 ; répartition à mesurer sur un Windows réel (#108, [docs/perf/memoire-repos.md](docs/perf/memoire-repos.md)).
 - [ ] Réveils du processeur au repos
 - [x] Taille de l'exe : 15,1 Mo, LTO au mieux −14,9 %, profil inchangé ([docs/perf/taille-exe.md](docs/perf/taille-exe.md), [#100](https://github.com/Thanaen/PowerPlanSync/pull/100)).
 
@@ -173,3 +173,4 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-23 | [#106](https://github.com/Thanaen/PowerPlanSync/pull/106) | Alimentation à jour en pause, une seule instance (autre fil). |
 | 2026-12-23 | [#107](https://github.com/Thanaen/PowerPlanSync/pull/107) | Campagne finale et paquet du 23 décembre consignés (autre fil). |
 | 2026-12-23 | [#100](https://github.com/Thanaen/PowerPlanSync/pull/100) | Taille de l'exe : banc Windows en CI ; LTO fat −14,9 %, sous le seuil de 20 %, profil inchangé. |
+| 2026-12-24 | PR en cours | Mémoire au repos : chiffres de la campagne du 23 décembre, répartition de la fenêtre demandée (#108). |
