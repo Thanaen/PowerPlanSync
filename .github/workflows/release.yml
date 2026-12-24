@@ -18,9 +18,11 @@ on:
 permissions:
   contents: read
 
+# Seuls les essais d'une même PR se remplacent. Une publication garde son propre groupe : sinon,
+# le push suivant annulerait celle qui attend.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   version:
@@ -41,9 +43,16 @@ jobs:
         run: |
           read_version() { python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["package"]["version"])'; }
           version=$(read_version < Cargo.toml)
+          # Une préversion deviendrait la dernière version publiée.
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::La version $version n'a pas la forme X.Y.Z."
+            exit 1
+          fi
           publish=false
-          if [ "$EVENT" = push ] && [ "$(git show "$BEFORE:Cargo.toml" | read_version)" != "$version" ]; then
-            publish=true
+          if [ "$EVENT" = push ]; then
+            # Dans une affectation, une ancienne version illisible arrête le job.
+            previous=$(git show "$BEFORE:Cargo.toml" | read_version)
+            [ "$previous" = "$version" ] || publish=true
           elif [ "$EVENT" = workflow_dispatch ] && [ "$REF" = refs/heads/main ]; then
             publish=true
           fi
