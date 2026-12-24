@@ -1,0 +1,111 @@
+name: Publication
+
+# Publie une version quand `version` change dans Cargo.toml sur main, ou à la demande depuis
+# main. Une PR qui touche cette chaîne construit le paquet sans rien publier.
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/build-release.ps1
+      - scripts/changes.py
+      - scripts/generate-third-party-notices.ps1
+      - scripts/package-portable.ps1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      build: ${{ steps.version.outputs.build }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          read_version() { python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["package"]["version"])'; }
+          version=$(read_version < Cargo.toml)
+          publish=false
+          if [ "$EVENT" = push ] && [ "$(git show "$BEFORE:Cargo.toml" | read_version)" != "$version" ]; then
+            publish=true
+          elif [ "$EVENT" = workflow_dispatch ] && [ "$REF" = refs/heads/main ]; then
+            publish=true
+          fi
+          if [ "$publish" = true ] && [ -n "$(git tag --list "v$version")" ]; then
+            echo "::error::La version $version est déjà publiée."
+            exit 1
+          fi
+          build=$publish
+          [ "$EVENT" = push ] || build=true
+          printf '%s\n' "tag=v$version" "build=$build" "publish=$publish" | tee -a "$GITHUB_OUTPUT"
+
+  package:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Tests
+        run: cargo test --locked --all-targets
+      - name: Construction
+        shell: pwsh
+        run: ./scripts/build-release.ps1
+      - name: Paquet
+        shell: pwsh
+        run: ./scripts/package-portable.ps1 -OutputDirectory dist
+      - name: Notes de version
+        shell: bash
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          python scripts/changes.py notes ${previous:+--since "$previous"} > dist/notes.md
+          cat dist/notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+            dist/notes.md
+          if-no-files-found: error
+
+  # Seul ce job peut écrire dans le dépôt ; il n'exécute aucun code des dépendances.
+  publish:
+    needs: [version, package]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - name: Empreinte de l'archive
+        run: sha256sum --check ./*.zip.sha256
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PowerPlanSync ${TAG#v}" --notes-file notes.md ./*.zip ./*.zip.sha256

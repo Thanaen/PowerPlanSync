@@ -4,7 +4,9 @@
   check [--title TITRE --added FICHIER...]  valide les fichiers de changes/ et, pour
                                             une PR, exige un fichier neuf si son titre
                                             l'impose
-  notes [--since REF]                       assemble les notes de release en Markdown
+  notes [--since REF]                       assemble les notes de release en Markdown :
+                                            fichiers et commits ajoutés depuis REF, ou tous
+                                            les fichiers sans commits pour la première version
 """
 
 from __future__ import annotations
@@ -82,19 +84,32 @@ def render_notes(entries: list[dict[str, str]], subjects: list[str]) -> str:
     return "\n".join(out)
 
 
+def unpublished(paths: list[Path], published: set[str]) -> list[Path]:
+    """Écarte les fichiers déjà présents à la version précédente."""
+    return [path for path in paths if path.name not in published]
+
+
+def git(*args: str) -> list[str]:
+    result = subprocess.run(
+        ["git", "-c", "core.quotePath=false", *args],
+        cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8",
+    )
+    return result.stdout.splitlines()
+
+
 def notes(since: str | None) -> str:
+    published: set[str] = set()
+    commits: list[str] = []
+    if since:
+        published = {Path(p).name for p in git("ls-tree", "--name-only", since, "changes/")}
+        commits = git("log", "--no-merges", "--format=%s", f"{since}..HEAD")
     entries = []
-    for path in entry_files():
+    for path in unpublished(entry_files(), published):
         entry, errors = parse_entry(path.read_text(encoding="utf-8"))
         if errors:
             raise SystemExit(f"{path.name} : {'; '.join(errors)}")
         entries.append(entry)
-    revs = f"{since}..HEAD" if since else "HEAD"
-    log = subprocess.run(
-        ["git", "log", "--no-merges", "--format=%s", revs],
-        cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8",
-    )
-    return render_notes(entries, log.stdout.splitlines())
+    return render_notes(entries, commits)
 
 
 def main(argv: list[str]) -> int:
