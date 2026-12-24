@@ -461,3 +461,26 @@ initial, Utilisation normale, a été relu après chaque essai.
 
 T110 n'est couvert que par les tests : ce PC fixe n'a pas de batterie. T113 aussi, car la pause efface
 l'avertissement de démarrage de l'essai.
+
+## Mise à jour réelle du 24 décembre 2026 (T122)
+
+La version 0.1.0 est publiée depuis `d1bc4d2` par le workflow **Publication**. L'archive téléchargée sans
+compte pèse 6 042 209 octets et son SHA-256 est celui annoncé :
+`da024bf4a3979ef8acf64c3421a6b74b469045f0178cb19a953ab1590168fde6`.
+
+L'essai part d'un paquet 0.0.9 construit localement avec le même code, dossier d'installation et données
+isolés, automatisation en pause. Il se met à jour vers la version publiée, par le réseau.
+
+| Essai | Résultat |
+| --- | --- |
+| Recherche et téléchargement | Paquet prêt une minute environ après le lancement |
+| Témoin suivi ouvert, en pause | 45 s après la préparation, la version 0.0.9 tourne toujours, avec le même PID |
+| Témoin fermé | Version 0.1.0 installée et lancée 15 s plus tard (relecture toutes les 30 s) |
+| Après l'installation | Ancien processus terminé ; fichiers `.old` et paquet téléchargé retirés dans la minute ; règle, pause et automatisation conservées |
+| Nouvelle version qui s'arrête en erreur | La version 0.0.9 revient, avec le même exécutable, et repart. `update.json` refuse 0.1.0, le journal donne la cause, et rien n'est retenté 75 s plus tard |
+
+L'entrée de démarrage avec Windows, relue avant et après, n'a pas changé ; elle visait une autre copie. Le
+chemin de l'exécutable reste le même après une mise à jour. Le plan actif n'a pas changé.
+
+**Limite.** Pour le retour arrière, une variante locale de la version 0.0.9 passe une option inconnue au
+premier lancement de la version publiée, qui s'arrête alors en erreur. Le reste du code est celui publié.
