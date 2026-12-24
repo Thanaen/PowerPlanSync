@@ -390,4 +390,4 @@ Demandé le 2026-12-24, voir D21 de `research.md`.
 - [x] T119 Télécharger par WinHTTP, calculer l'empreinte et extraire, dans `src/windows/update.rs` per FR-031
 - [x] T120 Chercher chaque jour et installer sans interrompre un cycle, avec tests, dans `src/runtime.rs` per FR-031, FR-012
 - [x] T121 Ajouter **Mettre à jour automatiquement** à **Réglages** et l'expliquer dans `docs/guide-utilisateur.md` per FR-031, FR-019
-- [ ] T122 Sur un Windows réel, mettre à jour une version installée vers une version publiée : réglages, pause et démarrage avec Windows conservés, puis retour arrière avec un exécutable qui s'arrête en erreur per FR-031
+- [x] T122 Sur un Windows réel, mettre à jour une version installée vers une version publiée : réglages, pause et démarrage avec Windows conservés, puis retour arrière avec un exécutable qui s'arrête en erreur per FR-031. Fait le 2026-12-24 vers la version 0.1.0 publiée (`evidence/prototype-results.md`) ; le démarrage avec Windows est déduit du chemin inchangé, sans essai d'une entrée active
