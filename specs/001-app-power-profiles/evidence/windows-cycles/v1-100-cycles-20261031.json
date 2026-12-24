@@ -2,7 +2,7 @@
   "schema_version": 1,
   "started_at": "2026-10-31T15:31:07.4666670Z",
   "finished_at": "2026-10-31T15:54:36.0569900Z",
-  "machine": "PC-CLEM",
+  "machine": "PC de référence",
   "os": "Microsoft Windows NT 10.0.26300.0",
   "application_path": "D:\\Dev\\PowerPlanSync\\target\\release\\power-plan-sync.exe",
   "fixture_path": "D:\\Dev\\PowerPlanSync\\target\\release\\examples\\demo_target.exe",

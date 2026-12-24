@@ -3,11 +3,11 @@
   "process": {
     "id": 4148,
     "name": "power-plan-sync",
-    "executable_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\target\\release\\power-plan-sync.exe",
+    "executable_path": "target\\release\\power-plan-sync.exe",
     "started_utc": "2026-09-20T20:07:24.4714297Z"
   },
   "environment": {
-    "computer_name": "PC-CLEM",
+    "computer_name": "PC de référence",
     "os_version": "Microsoft Windows 10.0.26200",
     "logical_processors": 16,
     "logical_processor_source": "System.Environment.ProcessorCount",
@@ -17,7 +17,7 @@
     "window_state": "hidden",
     "window_state_source": "operator declaration; not inspected by this script",
     "rule_count": 20,
-    "rule_count_source": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\.audit\\performance\\v1-20260920-220700\\data\\config.json"
+    "rule_count_source": ".audit\\performance\\v1-20260920-220700\\data\\config.json"
   },
   "measurement": {
     "started_utc": "2026-09-20T20:08:24.5321297Z",
