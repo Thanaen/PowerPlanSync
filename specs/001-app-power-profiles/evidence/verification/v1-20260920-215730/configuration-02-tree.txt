@@ -20,7 +20,7 @@ Window: "PowerPlanSync", App: power-plan-sync.exe.
 				73 Texte Logiciel témoin
 				74 Texte Plan : Haute performance (simulation)
 				55 Texte État : En attente
-				56 Texte Chemin : C:\USERS\UTILISATEUR\DOCUMENTS\DEV\POWERPLANSYNC\TARGET\RELEASE\EXAMPLES\DEMO_TARGET.EXE
+				56 Texte Chemin : TARGET\RELEASE\EXAMPLES\DEMO_TARGET.EXE
 				57 Bouton Activer Logiciel témoin
 				58 Bouton Modifier Logiciel témoin
 				59 Bouton Supprimer Logiciel témoin

@@ -21,7 +21,7 @@ Window: "PowerPlanSync", App: power-plan-sync.exe.
 				54 Texte demo_target
 				55 Texte Plan : Haute performance (simulation)
 				56 Texte État : En attente
-				57 Texte Chemin : C:\USERS\UTILISATEUR\DOCUMENTS\DEV\POWERPLANSYNC\TARGET\RELEASE\EXAMPLES\DEMO_TARGET.EXE
+				57 Texte Chemin : TARGET\RELEASE\EXAMPLES\DEMO_TARGET.EXE
 				58 Bouton Activer demo_target
 				59 Bouton Modifier demo_target
 				60 Bouton Supprimer demo_target

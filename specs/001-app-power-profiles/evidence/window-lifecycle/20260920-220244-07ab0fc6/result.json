@@ -4,10 +4,10 @@
   "finished_utc": "2026-09-20T20:02:44.4905927Z",
   "process": {
     "id": 5572,
-    "executable_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\target\\release\\examples\\window_lifecycle.exe",
+    "executable_path": "target\\release\\examples\\window_lifecycle.exe",
     "started_utc": "2026-09-20T20:02:44.2332441Z"
   },
-  "executable_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\target\\release\\examples\\window_lifecycle.exe",
+  "executable_path": "target\\release\\examples\\window_lifecycle.exe",
   "expected_cycles": 100,
   "reported_cycles": null,
   "reported_successful_opens": null,
@@ -30,8 +30,8 @@
     "private_mib_max": 5,
     "handles_max": 10
   },
-  "stdout_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\specs\\001-app-power-profiles\\evidence\\window-lifecycle\\20260920-220244-07ab0fc6\\stdout.log",
-  "stderr_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\specs\\001-app-power-profiles\\evidence\\window-lifecycle\\20260920-220244-07ab0fc6\\stderr.log",
+  "stdout_path": "specs\\001-app-power-profiles\\evidence\\window-lifecycle\\20260920-220244-07ab0fc6\\stdout.log",
+  "stderr_path": "specs\\001-app-power-profiles\\evidence\\window-lifecycle\\20260920-220244-07ab0fc6\\stderr.log",
   "exit_code": 1,
   "measurement_scope": "PrivateMemorySize64 and HandleCount for the launched process at probe phase markers; no ETW.",
   "stabilization": {

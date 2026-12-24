@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "finished_at": "2026-09-20T20:03:59.6087598Z",
-  "application_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\target\\release\\power-plan-sync.exe",
-  "fixture_path": "C:\\Users\\Utilisateur\\Documents\\Dev\\PowerPlanSync\\target\\release\\examples\\demo_target.exe",
+  "application_path": "target\\release\\power-plan-sync.exe",
+  "fixture_path": "target\\release\\examples\\demo_target.exe",
   "initial_plan": "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
   "target_plan": "381b4222-f694-41f0-9685-ff5bb260df2e",
   "external_plan": "a1841308-3541-4fab-bc81-f71556f20b4a",
