@@ -8,9 +8,12 @@ binaire de `scripts/build-release.ps1` (code de `9f49aed`). 30 minutes par état
 ## Méthode
 
 ```
-pwsh scripts/measure-overhead.ps1 -ProcessId <pid> -ExecutablePath <exe> -WindowState hidden -OutputDirectory <dossier>
-pwsh scripts/measure-window-states.ps1 -OutputDirectory <dossier>
+pwsh scripts/measure-overhead.ps1 -ProcessId <pid> -ExecutablePath <exe> -WindowState hidden -OutputDirectory <dossier> -WarmupSeconds 60 -SampleIntervalMilliseconds 5000
+pwsh scripts/measure-overhead.ps1 -ProcessId <pid> -ExecutablePath <exe> -WindowState open -OutputDirectory <dossier> -WarmupSeconds 60 -SampleIntervalMilliseconds 5000
 ```
+
+La première commande mesure le processus de suivi dans les états sans fenêtre. La seconde est lancée
+fenêtre ouverte, une fois sur le processus de suivi et une fois sur le processus `--window`.
 
 La mémoire privée est la mesure retenue : elle ne dépend pas de ce que Windows retire du jeu de travail.
 
