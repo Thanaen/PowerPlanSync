@@ -482,5 +482,7 @@ isolés, automatisation en pause. Il se met à jour vers la version publiée, pa
 L'entrée de démarrage avec Windows, relue avant et après, n'a pas changé ; elle visait une autre copie. Le
 chemin de l'exécutable reste le même après une mise à jour. Le plan actif n'a pas changé.
 
-**Limite.** Pour le retour arrière, une variante locale de la version 0.0.9 passe une option inconnue au
+**Limites.** Pour le retour arrière, une variante locale de la version 0.0.9 passe une option inconnue au
 premier lancement de la version publiée, qui s'arrête alors en erreur. Le reste du code est celui publié.
+Une entrée de démarrage active qui vise la copie mise à jour n'a pas été essayée : sa conservation se
+déduit du chemin inchangé.
