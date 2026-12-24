@@ -249,8 +249,12 @@ dans une boîte de dialogue bloquante :
 
 **Réglages** regroupe **Après fermeture** (**Plan de retour**, avec « Appliqué quand le dernier
 logiciel suivi se ferme, même si un autre plan était actif avant son ouverture. »), **Conditions** (**Changer de plan
-sur batterie**, **Démarrer avec Windows**) et **Données** (**Ouvrir le dossier**). Les deux options
-sont désactivées par défaut. Si un cycle est en cours quand le plan de retour change, un message
+sur batterie**, **Démarrer avec Windows**), **Mises à jour** (**Mettre à jour automatiquement**) et
+**Données** (**Ouvrir le dossier**). Les deux options de **Conditions** sont désactivées par défaut.
+**Mettre à jour automatiquement** est activé. Son texte dit ce qui se passe : la recherche quotidienne,
+une version prête qui attend la fermeture de la fenêtre et des logiciels suivis, une recherche qui n'a
+pas abouti ou une version qui n'a pas pu s'installer. Aucune fenêtre ni notification ne s'ouvre pour
+une mise à jour. Cette section n'existe pas dans une démonstration ni une construction locale. Si un cycle est en cours quand le plan de retour change, un message
 indique : « À la fin du cycle en cours, PowerPlanSync reviendra au plan Utilisation normale,
 choisi à son début. Le plan Économies d'énergie s'appliquera à partir du prochain cycle. »
 

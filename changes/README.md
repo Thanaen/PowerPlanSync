@@ -20,7 +20,8 @@ concernées.
 1. Ouvrir une PR `build(app): publier la version X.Y.Z` qui change `version` dans `Cargo.toml` et
    `Cargo.lock`, et retire de `changes/` les fichiers déjà publiés par la version précédente.
 2. La fusionner. Le workflow **Publication** teste, construit et assemble le paquet, puis publie la
-   version `vX.Y.Z` avec l'archive et son empreinte.
+   version `vX.Y.Z` avec l'archive, son empreinte et `update.json`. Les applications installées
+   se mettent à jour dans la journée.
 
 `python3 scripts/changes.py notes --since <tag précédent>` assemble les sections « En bref » et
 « In short » avec les fichiers ajoutés depuis ce tag, puis la liste des commits sans ceux du site.

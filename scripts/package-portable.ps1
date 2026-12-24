@@ -19,6 +19,10 @@ $output = [IO.Path]::GetFullPath($OutputDirectory)
 $destination = Join-Path $output $packageName
 $zipPath = "$destination.zip"
 $zipHashPath = "$zipPath.sha256"
+# Lu par l'application pour se mettre à jour (D21).
+$updatePath = Join-Path $output 'update.json'
+# Sans version : une mise à jour remplace les fichiers sur place.
+$folder = Join-Path $destination 'PowerPlanSync'
 $sources = @(
     [pscustomobject]@{ Source = [IO.Path]::GetFullPath($ApplicationPath); Destination = 'power-plan-sync.exe' },
     [pscustomobject]@{ Source = Join-Path $repo 'docs/guide-utilisateur.md'; Destination = 'README.md' },
@@ -31,7 +35,7 @@ $sources = @(
 foreach ($item in $sources) {
     if (-not (Test-Path -LiteralPath $item.Source -PathType Leaf)) { throw "Fichier requis absent : $($item.Source)" }
 }
-foreach ($path in @($destination, $zipPath, $zipHashPath)) {
+foreach ($path in @($destination, $zipPath, $zipHashPath, $updatePath)) {
     if (Test-Path -LiteralPath $path) { throw "Destination déjà présente, aucun écrasement autorisé : $path" }
 }
 
@@ -57,13 +61,13 @@ foreach ($buildPath in @($env:USERPROFILE, $repo) | Where-Object { $_ }) {
 $lockPath = Join-Path $output ".$packageName.packaging.lock"
 $lock = [IO.File]::Open($lockPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
 try {
-    foreach ($path in @($destination, $zipPath, $zipHashPath)) {
+    foreach ($path in @($destination, $zipPath, $zipHashPath, $updatePath)) {
         if (Test-Path -LiteralPath $path) { throw "Destination déjà présente : $path" }
     }
-    [IO.Directory]::CreateDirectory($destination) | Out-Null
+    [IO.Directory]::CreateDirectory($folder) | Out-Null
     $entries = [Collections.Generic.List[object]]::new()
     foreach ($item in $sources) {
-        $target = Join-Path $destination $item.Destination
+        $target = Join-Path $folder $item.Destination
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
         $sourceHash = (Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash.ToLowerInvariant()
         [IO.File]::Copy($item.Source, $target, $false)
@@ -84,7 +88,7 @@ try {
         hash_algorithm = 'SHA-256'
         files = $entries.ToArray()
     } | ConvertTo-Json -Depth 6
-    $manifestPath = Join-Path $destination 'manifest.json'
+    $manifestPath = Join-Path $folder 'manifest.json'
     $manifestStream = [IO.File]::Open($manifestPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
     try {
         $manifestBytes = [Text.UTF8Encoding]::new($false).GetBytes($manifest + "`n")
@@ -96,7 +100,7 @@ try {
     try {
         $archive = [IO.Compression.ZipArchive]::new($zipStream, [IO.Compression.ZipArchiveMode]::Create, $true)
         foreach ($file in Get-ChildItem -LiteralPath $destination -Recurse -File | Sort-Object FullName) {
-            $entryPath = [IO.Path]::GetRelativePath($output, $file.FullName).Replace('\', '/')
+            $entryPath = [IO.Path]::GetRelativePath($destination, $file.FullName).Replace('\', '/')
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryPath, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
         }
     } finally {
@@ -109,7 +113,14 @@ try {
         $hashBytes = [Text.UTF8Encoding]::new($false).GetBytes("$zipHash  $([IO.Path]::GetFileName($zipPath))`n")
         $hashStream.Write($hashBytes)
     } finally { $hashStream.Dispose() }
-    [pscustomobject]@{ Directory = $destination; Archive = $zipPath; ArchiveSha256 = $zipHash; Manifest = $manifestPath }
+    $update = [ordered]@{
+        schema_version = 1
+        version = $version
+        bytes = ([IO.FileInfo]::new($zipPath)).Length
+        sha256 = $zipHash
+    } | ConvertTo-Json
+    [IO.File]::WriteAllText($updatePath, $update + "`n", [Text.UTF8Encoding]::new($false))
+    [pscustomobject]@{ Directory = $folder; Update = $updatePath; Archive = $zipPath; ArchiveSha256 = $zipHash; Manifest = $manifestPath }
 } finally {
     $lock.Dispose()
     [IO.File]::Delete($lockPath)

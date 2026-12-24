@@ -302,7 +302,9 @@ fn a_configuration_without_alternatives_is_read_and_rewritten_without_loss() {
     s.save_configuration(&c).unwrap();
     let value = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
     let written = fs::read_to_string(&path).unwrap();
-    assert_eq!(value(&written), value(BEFORE_ALTERNATIVES));
+    let mut expected = value(BEFORE_ALTERNATIVES);
+    expected["auto_update"] = true.into();
+    assert_eq!(value(&written), expected);
 
     c.rules[0].alternatives = vec![file("B.EXE"), file("C.EXE")];
     s.save_configuration(&c).unwrap();

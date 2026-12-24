@@ -140,7 +140,7 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - **FR-017**: Les règles et réglages DOIVENT survivre à un redémarrage. Un fichier endommagé ou incompatible est conservé, l'automatisation reste arrêtée et une erreur explique la récupération.
 - **FR-018**: L'interface DOIT montrer le plan observé, le logiciel responsable, l'état du suivi, la suite prévue et les actions utiles sans exposer d'identifiant technique dans le parcours principal.
 - **FR-019**: Le parcours complet DOIT fonctionner au clavier et au Narrateur, avec noms et états accessibles, focus visible, thèmes clair, sombre et contrasté, et échelle de 100 à 200 %. Une action au clavier n'est jamais animée et le réglage Windows « Effets d'animation » supprime toute animation.
-- **FR-020**: Le démarrage à la connexion DOIT être facultatif et désactivé à la première installation. L'application DOIT fonctionner sans compte, réseau ou télémétrie.
+- **FR-020**: Le démarrage à la connexion DOIT être facultatif et désactivé à la première installation. L'application DOIT fonctionner sans compte, réseau ou télémétrie. Seule la recherche de mise à jour utilise le réseau (FR-031).
 - **FR-021**: Les diagnostics DOIVENT être locaux et bornés à 5 Mio. Ils ne collectent ni arguments de lancement, ni liste exhaustive des applications, ni mémoire de jeu.
 - **FR-022**: Le premier produit DOIT utiliser exclusivement les plans existants. Il ne change ni priorité de processus, ni affinité, ni réglages internes des plans, et ne promet aucun gain de FPS.
 - **FR-023**: Un nouveau processus inaccessible ne DOIT jamais être reconnu par approximation. Une instance précédemment reconnue mais devenue indéterminée maintient l'état pendant au plus dix secondes, puis provoque une suspension visible et un retour protégé.
@@ -152,6 +152,7 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - **FR-028**: Un jeu détecté ne DOIT jamais être suivi sans choix explicite. Le fichier déclaré par le lanceur du jeu, ou à défaut le seul candidat crédible, est proposé avec son chemin et reste modifiable s'il y en a d'autres. Sans fichier déclaré et avec plusieurs candidats, l'utilisateur DOIT en choisir un. L'application ne présente pas une déduction comme une certitude.
 - **FR-029**: La liste des jeux détectés DOIT rester en mémoire. Elle n'est ni enregistrée, ni écrite dans les diagnostics. Seuls les jeux ajoutés entrent dans la configuration.
 - **FR-030**: Pour un logiciel suivi ajouté depuis cette liste, l'ouverture d'un autre fichier plausible de son dossier sans le fichier suivi DOIT être signalée dans la fenêtre, sans changer de plan. L'utilisateur choisit de garder le fichier ou de le remplacer. S'il le garde, ce fichier n'est plus signalé pour ce logiciel.
+- **FR-031**: Une version installée depuis un paquet publié DOIT chercher chaque jour une version plus récente sur GitHub et l'installer sans action de l'utilisateur. Une option, activée par défaut, l'arrête. L'installation DOIT attendre qu'aucun cycle ne soit en cours, qu'aucun logiciel suivi ne soit ouvert et que la fenêtre soit fermée. Elle conserve les réglages, la pause et le démarrage avec Windows. Un paquet dont l'empreinte diffère de celle annoncée n'est jamais installé. Si la nouvelle version s'arrête en erreur au lancement, la précédente DOIT revenir et l'échec s'afficher dans **Réglages**. Une recherche en échec ne gêne jamais le suivi.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -159,7 +160,7 @@ L'utilisateur réalise le parcours depuis une fenêtre courte et une icône prè
 - **Règle**. Logiciel choisi, plan associé, activation et position dans la liste. Une règle issue d'un jeu détecté garde aussi les autres fichiers plausibles de ce jeu.
 - **Jeu installé**. Nom, lanceur, dossier et fichiers candidats. Il n'existe que le temps d'un choix.
 - **Instance de logiciel**. Identité d'une exécution, session, chemin vérifié et degré de certitude.
-- **Configuration**. Règles, plan de retour, pause, option batterie et démarrage à la connexion.
+- **Configuration**. Règles, plan de retour, pause, option batterie, démarrage à la connexion et mise à jour automatique.
 - **Cycle**. Règles participantes, plan initial, retour réservé, plan appliqué et autorisation de continuer.
 - **Journal de récupération**. Dernière intention durable, résultat confirmé et propriétaire du cycle.
 - **État présenté**. Plan observé, raison, suspension ou erreur, et actions possibles.

@@ -38,7 +38,9 @@ les plans classiques des modes d'alimentation sans imposer ce vocabulaire à cha
 
 Le fonctionnement normal DOIT utiliser les droits de l'utilisateur. Aucun accès à la mémoire du jeu,
 injection, contournement d'anti-triche ou privilège de débogage n'est autorisé. Les règles et diagnostics
-restent locaux. Aucune télémétrie ni communication réseau n'est nécessaire au fonctionnement.
+restent locaux. Aucune télémétrie n'est admise. La seule communication réseau est la recherche de
+mise à jour, que l'utilisateur peut désactiver : elle n'envoie ni règle, ni diagnostic, ni
+identifiant. Tout le reste fonctionne sans réseau.
 Chaque livraison DOIT fournir des tests des décisions sensibles, une vérification Windows réelle et
 des mesures de consommation. La compatibilité Battlefield 6 ne peut être annoncée avant un essai réel.
 Sur demande du 2026-09-20, les essais de développement utilisent un exécutable témoin léger.
@@ -77,4 +79,4 @@ Chaque plan et chaque revue vérifient les cinq principes et justifient les exce
 Une suppression ou redéfinition incompatible augmente la version majeure. Un nouveau principe
 augmente la version mineure. Une précision sans changement de règle augmente le correctif.
 
-**Version**: 1.0.1 | **Ratified**: 2026-09-20 | **Last Amended**: 2026-09-20
+**Version**: 1.1.0 | **Ratified**: 2026-09-20 | **Last Amended**: 2026-12-24

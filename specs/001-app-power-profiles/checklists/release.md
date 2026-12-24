@@ -1,7 +1,7 @@
 # État de validation avant livraison
 
 État au 23 décembre 2026. Cette checklist n'autorise pas une distribution publique : la publication est
-décidée séparément. Une case n'est cochée qu'avec sa preuve.
+décidée séparément, en changeant la version (D21). Une case n'est cochée qu'avec sa preuve.
 
 ## Vérifié
 
@@ -12,11 +12,15 @@ décidée séparément. Une case n'est cochée qu'avec sa preuve.
 - [x] Clavier, Narrateur, thèmes, contraste élevé, échelles de 100 à 200 % et texte à 200 % ([essais](../evidence/installed-games.md)). Chaque réglage a été essayé, pas toutes leurs combinaisons.
 - [x] Démarrage avec Windows activé, puis désactivé ([essai](../evidence/prototype-results.md)).
 - [x] Jeux installés et message « autre fichier » ([essais](../evidence/installed-games.md)).
-- [x] Aucun réseau, données locales et diagnostics bornés ([audit](../evidence/privacy.md)).
+- [x] Données locales et diagnostics bornés ([audit](../evidence/privacy.md)). Depuis D21, seule la recherche de mise à jour utilise le réseau.
 - [x] Licence MIT, notices des dépendances à jour et contrôlées à l'assemblage du paquet.
 - [x] Ressources de 30 minutes dans chaque état et cent cycles de fenêtre, dans les budgets ([campagne](../evidence/performance/campagne-20261223/README.md)). Fenêtre ouverte, la marge de mémoire est de 2 Mio.
 - [x] Paquet construit par `scripts/build-release.ps1`, assemblé, puis essayé depuis son archive ([essais](../evidence/prototype-results.md#paquet-et-corrections-du-23-décembre-2026-t044-t080-t103)). Il n'est pas publié.
 - [x] Dernières passes `speckit-analyze` et `speckit-converge` : les écarts T101 à T115 sont corrigés. Les corrections de T110 à T115 ont été relues dans #106, sans nouvelle passe complète.
+
+## À faire à la première version publiée
+
+- [ ] Mise à jour réelle d'une version installée vers une version publiée (T122).
 
 ## À faire avec une personne ou un autre matériel
 

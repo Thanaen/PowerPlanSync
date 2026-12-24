@@ -14,7 +14,7 @@ dépendent d'aucune interface. La migration vers GPUI ne les change pas. `Instal
 | ExecutablePath | Chemin absolu Windows normalisé, chemin affichable | Sélection de fichier existant, comparaison Windows, pas de correspondance au nom seul |
 | AppRule | RuleId, libellé, ExecutablePath, PlanId, enabled, alternatives (ExecutablePath, 16 au plus) | Un chemin normalisé ne possède qu'une règle. `alternatives` ne contient jamais le chemin suivi et ne décide jamais d'un plan |
 | InstalledGame | nom, lanceur, dossier, fichiers candidats classés, fichier proposé ou choix requis | En mémoire seulement, jamais enregistré ni écrit au diagnostic (FR-029) |
-| ConfigurationV1 | schema_version, rules ordonnées, return_plan, automation_enabled, paused, allow_on_battery, start_at_login | Version reconnue, retour obligatoire avant activation |
+| ConfigurationV1 | schema_version, rules ordonnées, return_plan, automation_enabled, paused, allow_on_battery, start_at_login, auto_update | Version reconnue, retour obligatoire avant activation |
 | ProcessInstance | PID, création Windows, session, chemin vérifié | Un PID réutilisé crée une nouvelle instance |
 | Observation | Présent vérifié, absent confirmé, indéterminé avec raison | Une erreur de lecture n'est pas une absence |
 | PowerSource | Secteur, batterie, inconnue | Batterie et inconnue inéligibles par défaut |
@@ -125,6 +125,8 @@ avec les primitives Windows appropriées. Tester les coupures réelles et les er
 `alternatives` est facultatif : absent d'un `config.json` existant, il vaut une liste vide, et la
 version du schéma reste 1. Changer le fichier par **Modifier** vide la liste. **Remplacer** échange
 le candidat ouvert et le fichier suivi. **Garder** retire ce candidat.
+`auto_update` est facultatif de la même façon et vaut alors vrai. Une version refusée au lancement est
+notée à part, dans `update.json` : ce n'est pas un réglage (D21).
 Une sauvegarde de configuration valide est conservée. Les chemins des règles restent locaux.
 Le journal d'activité décrit règles et erreurs sans lignes de commande ni inventaire de processus.
 Sa rotation limite l'ensemble à 5 Mio.

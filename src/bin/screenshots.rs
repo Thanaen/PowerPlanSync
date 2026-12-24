@@ -52,8 +52,8 @@ mod shots {
     use power_plan_sync::other_file::OtherFileDisplay;
     use power_plan_sync::presentation::{
         BALANCED, Badge, HIGH_PERFORMANCE, Notice, POWER_SAVER, PlanMark, PlanTint,
-        RunningAppDisplay, ULTIMATE_PERFORMANCE, UiDisplayModel, after_failed_quit, display,
-        settings_unreadable, without_control,
+        RunningAppDisplay, ULTIMATE_PERFORMANCE, UiDisplayModel, UpdateState, after_failed_quit,
+        display, settings_unreadable, without_control,
     };
 
     fn executable(path: &str) -> ExecutablePath {
@@ -1099,7 +1099,16 @@ mod shots {
             })?;
             capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
         }
-        let shown = |view: ViewState| display(&view, false, false, None);
+        let shown = |view: ViewState| {
+            let mut model = display(&view, false, false, None);
+            model.update = UpdateState::Quiet;
+            model
+        };
+        let update_ready = {
+            let mut model = shown(paused());
+            model.update = UpdateState::Ready("0.2.0".into());
+            model
+        };
         let refused = {
             let mut model = shown(active());
             model.notice = Some(Notice::Problem(strings::START_AT_LOGIN_CUSTOM_DATA.into()));
@@ -1124,8 +1133,8 @@ mod shots {
                 "settings-idle",
                 WindowAppearance::Dark,
                 960.,
-                660.,
-                shown(paused()),
+                760.,
+                update_ready,
             ),
             (
                 "settings-narrow",

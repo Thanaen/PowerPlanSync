@@ -1,5 +1,6 @@
 //! La page **Réglages** : **Après fermeture** (**Plan de retour**), **Conditions** (**Changer
-//! de plan sur batterie**, **Démarrer avec Windows**) et **Données** (**Ouvrir le dossier**).
+//! de plan sur batterie**, **Démarrer avec Windows**), **Mises à jour** et **Données**
+//! (**Ouvrir le dossier**).
 //! Un plan de retour changé pendant un cycle s'explique sous la liste (FR-002, FR-014, FR-020,
 //! FR-024). Un réglage refusé s'explique en tête de page. Sans contrôle, la page ne montre que
 //! le message de la page **Logiciels** et le dossier : les valeurs n'ont pas été lues.
@@ -8,8 +9,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, Role, Styled,
-    Subscription, Window, div, prelude::*,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, Role, SharedString,
+    Styled, Subscription, Window, div, prelude::*,
 };
 
 use crate::interface::theme::spacing::*;
@@ -20,7 +21,7 @@ use crate::interface::widgets::{
 };
 use crate::interface::window::is_narrow;
 use crate::interface::{messages, strings};
-use crate::presentation::{Notice, PlanDisplay, UiAction, UiDisplayModel};
+use crate::presentation::{Notice, PlanDisplay, UiAction, UiDisplayModel, UpdateState};
 
 const SELECT_WIDTH: gpui::Rems = rem(250.);
 /// Avec la bordure de la carte, le texte commence à 19 px de son bord.
@@ -166,6 +167,21 @@ impl SettingsPage {
             )
     }
 
+    fn updates(&self, theme: &Theme) -> impl IntoElement + use<> {
+        let model = &self.model;
+        let on_action = Rc::clone(&self.on_action);
+        let toggle = Switch::new("auto-update", strings::AUTO_UPDATE, model.auto_update)
+            .backdrop(theme.surface)
+            .on_toggle(move |on, _, cx| on_action(UiAction::SetAutoUpdate(on), cx));
+        card(theme).child(setting(
+            strings::AUTO_UPDATE,
+            strings::auto_update_hint(model.auto_update, &model.update),
+            toggle.into_any_element(),
+            false,
+            theme,
+        ))
+    }
+
     fn data(&self, narrow: bool, theme: &Theme) -> impl IntoElement + use<> {
         let on_action = Rc::clone(&self.on_action);
         let open = Button::new("open-folder", strings::OPEN_FOLDER, ButtonStyle::Outlined)
@@ -214,7 +230,7 @@ fn card(theme: &Theme) -> gpui::Div {
 /// le texte : en fenêtre étroite, une liste ou un bouton ; un interrupteur reste à droite.
 fn setting(
     title: &'static str,
-    hint: &'static str,
+    hint: impl Into<SharedString>,
     control: AnyElement,
     stack: bool,
     theme: &Theme,
@@ -282,6 +298,9 @@ impl Render for SettingsPage {
                     self.conditions(&theme),
                     &theme,
                 ))
+                .when(self.model.update != UpdateState::Unavailable, |page| {
+                    page.child(section(strings::UPDATES, self.updates(&theme), &theme))
+                })
             })
             // **Les réglages sont illisibles** a déjà **Ouvrir le dossier des données**.
             .when(

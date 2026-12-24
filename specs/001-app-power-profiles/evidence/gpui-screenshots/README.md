@@ -9,7 +9,9 @@ cargo run --features screenshots --bin screenshots -- specs/001-app-power-profil
 ```
 
 Régénérées le 22 décembre 2026 avec l'identité Aiguillage (T090) et les jeux installés (T100), puis recompressées sans perte. Les
-captures de l'interface précédente restent dans l'historique Git. Les coins sont carrés : hors écran,
+captures de l'interface précédente restent dans l'historique Git. Les pages **Réglages** et **Aide**
+touchées par les mises à jour (T118) l'ont été de nouveau le 24 décembre ; les autres captures sont
+identiques au pixel près. Les coins sont carrés : hors écran,
 aucun compositeur ne les arrondit. `widgets-dark.png` et `widgets-light.png` montrent les composants
 seuls.
 
@@ -32,7 +34,7 @@ Les maquettes sont dans `design/aiguillage/`. Les écarts voulus sont dans `desi
 | `paused.png`, `battery.png` | aucune | Pause : **Reprendre** en premier. Batterie : attente et badge **Ouvert**. |
 | `first-launch*.png` | `premier-lancement.png` | Conforme : trois stations et trois cartes, l'étape du moment encadrée. Variantes : prêt, plan normal absent, logiciel non suivi, clair, étroit. |
 | `removed*.png` | aucune | Message de retrait avec **Annuler** ; dernier logiciel retiré : « Pour commencer » revient. |
-| `settings*.png` | `reglages.png` | Conforme. Variantes : réglage refusé, contrôle indisponible, réglages illisibles, étroit. |
+| `settings*.png` | `reglages.png` | Conforme. Variantes : réglage refusé, contrôle indisponible, réglages illisibles, étroit. **Mises à jour** est absente de la maquette ; `settings-idle.png` montre une version prête. |
 | `add-games.png`, `add-games-light.png`, `add-games-narrow.png` | `ajouter-jeux.png`, `ajouter-etroit.png` | Conforme : onglets, cases, compte et plan commun. Étroit : le dialogue occupe la fenêtre. |
 | `add-games-file.png` | `ajouter-fichier.png` | Conforme : le menu des fichiers s'ouvre sous son bouton. |
 | `add-games-none.png`, `add-games-searching.png` | `ajouter-aucun-jeu.png` | Conforme. La recherche en cours n'a pas de maquette. |

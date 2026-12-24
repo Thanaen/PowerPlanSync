@@ -83,6 +83,11 @@ jobs:
       - name: Paquet
         shell: pwsh
         run: ./scripts/package-portable.ps1 -OutputDirectory dist
+      - name: Paquet accepté par la mise à jour
+        shell: pwsh
+        env:
+          PACKAGE_DIRECTORY: ${{ github.workspace }}/dist
+        run: cargo test --locked --lib the_assembled_package -- --ignored
       - name: Notes de version
         shell: bash
         run: |
@@ -95,6 +100,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*.zip.sha256
+            dist/update.json
             dist/notes.md
           if-no-files-found: error
 
@@ -117,4 +123,4 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "PowerPlanSync ${TAG#v}" --notes-file notes.md ./*.zip ./*.zip.sha256
+            --title "PowerPlanSync ${TAG#v}" --notes-file notes.md ./*.zip ./*.zip.sha256 update.json

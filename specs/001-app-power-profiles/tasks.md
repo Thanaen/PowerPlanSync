@@ -379,3 +379,15 @@ L'outil ne garantit ni une hausse des FPS, ni une restauration immédiate après
 - [x] T113 Laisser à **Reprendre** ou **Ajouter un logiciel** le rôle principal quand le message n'est qu'un avertissement sans action, dans `src/interface/software_page.rs` per contracts/user-interface.md (partial)
 - [x] T114 Remplacer les apostrophes droites des textes affichés, dans `src/interface/strings.rs` per contracts/user-interface.md (partial)
 - [x] T115 Accorder les documents au code : arrêt de l'automatisation sans logiciel suivi, ouverture de la fenêtre sur une erreur, contenu du journal et version de `tray-icon`, dans `specs/001-app-power-profiles/` et `docs/guide-utilisateur.md` per T045 (partial)
+
+## Phase 20: Publication et mise à jour automatique
+
+Demandé le 2026-12-24, voir D21 de `research.md`.
+
+- [x] T116 Publier une version sur GitHub quand `version` change dans `Cargo.toml`, dans `.github/workflows/release.yml` et `scripts/changes.py` per FR-031
+- [x] T117 Écrire `update.json` et un dossier `PowerPlanSync` sans version dans l'archive, dans `scripts/package-portable.ps1` per FR-031
+- [x] T118 Lire l'annonce, vérifier le paquet, remplacer les fichiers et revenir en arrière, avec tests, dans `src/update.rs` per FR-031
+- [x] T119 Télécharger par WinHTTP, calculer l'empreinte et extraire, dans `src/windows/update.rs` per FR-031
+- [x] T120 Chercher chaque jour et installer sans interrompre un cycle, avec tests, dans `src/runtime.rs` per FR-031, FR-012
+- [x] T121 Ajouter **Mettre à jour automatiquement** à **Réglages** et l'expliquer dans `docs/guide-utilisateur.md` per FR-031, FR-019
+- [ ] T122 Sur un Windows réel, mettre à jour une version installée vers une version publiée : réglages, pause et démarrage avec Windows conservés, puis retour arrière avec un exécutable qui s'arrête en erreur per FR-031

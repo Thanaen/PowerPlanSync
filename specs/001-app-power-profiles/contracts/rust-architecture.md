@@ -120,3 +120,13 @@ Décidé le 2026-12-22, voir D20 de `research.md`.
   suivi, l'incertitude revient à la règle, même si un candidat a le même nom (FR-023). Sinon, elle
   est ignorée.
 - Ces messages changent `UiCommand` et `UiAction` : `window_protocol::VERSION` augmente.
+
+## Mises à jour
+
+Décidé le 2026-12-24, voir D21 de `research.md`.
+
+- `src/update.rs` lit l'annonce et le manifeste, vérifie le paquet et remplace les fichiers. Il reçoit
+  l'empreinte et le lancement en paramètre : ses tests n'utilisent ni réseau ni processus.
+- `src/windows/update.rs` est le seul module qui ouvre une connexion. Seul le processus de suivi
+  l'appelle, dans un thread temporaire.
+- `src/runtime.rs` décide du moment et rend le contrôle avant le remplacement.

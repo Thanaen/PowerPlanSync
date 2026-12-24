@@ -8,4 +8,5 @@ pub mod preferences;
 pub mod processes;
 pub mod session;
 pub mod startup;
+pub mod update;
 pub mod window_channel;
