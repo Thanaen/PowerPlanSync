@@ -1,4 +1,4 @@
-# PowerPlanSync 0.1.0
+# PowerPlanSync
 
 PowerPlanSync associe les plans d'alimentation déjà installés dans Windows aux logiciels ouverts. Il fonctionne sur Windows 11 x64 avec les droits de votre session. Il ne crée pas de plan et ne modifie pas le contenu des plans existants.
 

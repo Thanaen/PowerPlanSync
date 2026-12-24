@@ -55,6 +55,12 @@ class Check(unittest.TestCase):
         self.assertEqual(changes.check("docs(app): x", [], self.dir), ["x.md : ligne « en: » absente"])
 
 
+class Unpublished(unittest.TestCase):
+    def test_entries_of_the_previous_version_are_left_out(self):
+        paths = [Path("changes/ancien.md"), Path("changes/nouveau.md")]
+        self.assertEqual(changes.unpublished(paths, {"README.md", "ancien.md"}), [paths[1]])
+
+
 class RenderNotes(unittest.TestCase):
     def test_sections_and_site_commits_excluded(self):
         text = changes.render_notes(
