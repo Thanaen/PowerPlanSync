@@ -173,4 +173,9 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-23 | [#106](https://github.com/Thanaen/PowerPlanSync/pull/106) | Alimentation à jour en pause, une seule instance (autre fil). |
 | 2026-12-23 | [#107](https://github.com/Thanaen/PowerPlanSync/pull/107) | Campagne finale et paquet du 23 décembre consignés (autre fil). |
 | 2026-12-23 | [#100](https://github.com/Thanaen/PowerPlanSync/pull/100) | Taille de l'exe : banc Windows en CI ; LTO fat −14,9 %, sous le seuil de 20 %, profil inchangé. |
-| 2026-12-24 | PR en cours | Mémoire au repos : chiffres de la campagne du 23 décembre, répartition de la fenêtre demandée (#108). |
+| 2026-12-24 | [#109](https://github.com/Thanaen/PowerPlanSync/pull/109) | Mémoire au repos : chiffres de la campagne du 23 décembre, répartition de la fenêtre demandée (#108). |
+| 2026-12-24 | [#110](https://github.com/Thanaen/PowerPlanSync/pull/110) | Identifiants du PC retirés des preuves (autre fil). |
+| 2026-12-24 | [#111](https://github.com/Thanaen/PowerPlanSync/pull/111) | Version publiée quand son numéro change (autre fil). |
+| 2026-12-24 | [#112](https://github.com/Thanaen/PowerPlanSync/pull/112) | Mise à jour automatique de l'application (autre fil). |
+| 2026-12-24 | [#113](https://github.com/Thanaen/PowerPlanSync/pull/113) | Version 0.1.0 et mise à jour réelle consignées (autre fil). |
+| 2026-12-24 | PR en cours | Méthode de la mémoire au repos corrigée (relevés toutes les 5 s, 60 s de chauffe, fenêtre mesurée par `-WindowState open`). |
