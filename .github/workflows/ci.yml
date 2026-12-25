@@ -13,18 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Clippy vise Windows mais n'édite aucun lien : il tourne sous Linux, à côté des tests.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # `gpui-pre` compile une ressource Windows avec llvm-rc, installé hors du PATH.
+      - name: Expose llvm-rc
+        run: dirname "$(ls /usr/lib/llvm-*/bin/llvm-rc | tail -1)" >> "$GITHUB_PATH"
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+
   check:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - name: Install the pinned toolchain
-        run: |
-          rustup toolchain install
-          rustup component add rustfmt clippy
+        run: rustup toolchain install
+      # Une clé neuve : l'ancien cache gardait aussi les fichiers de Clippy.
       - uses: Swatinem/rust-cache@v2
-      - name: Format
-        run: cargo fmt --check
-      - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        with:
+          key: tests
+      # Les exemples n'ont aucun test : Clippy les compile, sans les lier.
       - name: Tests
-        run: cargo test --locked --all-targets
+        run: cargo test --locked --tests
