@@ -285,7 +285,7 @@ struct Worker {
     /// Fenêtres déjà fermées. Le sélecteur leur survit, et chacune numérote ses demandes depuis 1.
     closed_windows: u32,
     games: Games,
-    /// Refait seulement quand les règles changent, avec `other_files`.
+    /// Complété seulement quand les règles changent, avec `other_files`.
     expected: ExpectedFiles,
     other_files: OtherFiles,
     updates: Updates,
@@ -467,7 +467,7 @@ impl Worker {
     }
     fn watch_rules(&mut self, rules: &[AppRule]) {
         if self.other_files.set_rules(rules) {
-            self.expected = ExpectedFiles::new(rules);
+            self.expected = self.expected.with_rules(rules);
         }
     }
     /// Met le message « autre fichier » en accord avec les règles et le plan du moment.

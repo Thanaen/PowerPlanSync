@@ -668,7 +668,11 @@ autres candidats, `alternatives`, seulement pour signaler leur ouverture (FR-030
 ajoute leurs noms à ceux des fichiers suivis : elle ne lit toujours le chemin que des processus
 dont le nom est attendu. Comparer chaque processus reconnu à 340 chemins (20 règles, 16 candidats)
 pourrait coûter : T098 prépare les chemins normalisés une fois par configuration au lieu de les
-recalculer à chaque observation, et T039 mesure ce cas. **Garder**
+recalculer à chaque observation, et T039 mesure ce cas. Un changement de règles ne rouvre pas les fichiers
+déjà préparés : un partage réseau muet bloquait le suivi 21 s à chaque modification. Un lien ou une jonction
+modifié entre-temps, ou dont la cible était absente, est relu au lancement suivant, ou quand son logiciel est
+de nouveau suivi. La première préparation, au lancement, à l'ajout ou à la réactivation, attend encore un
+partage muet. **Garder**
 retire le candidat de cette liste, **Remplacer** l'échange avec le fichier suivi.
 
 **Alternatives.**
