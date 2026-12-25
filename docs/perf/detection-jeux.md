@@ -38,7 +38,7 @@ budget processeur de SC-004 était déjà tenu.
 ## Pistes écartées
 
 Aucune n'est consignée dans #120. La liste de base suffit : le tour de suivi restant (0,85 ms par
-seconde) est sous le bruit du budget de SC-004.
+seconde) pèse peu face au budget processeur de SC-004, déjà tenu avant le changement.
 
 ## Garde-fou
 
