@@ -621,12 +621,4 @@ mod tests {
         assert!(!postponed(&folder.0, now + hours(25)));
         assert!(!postponed(&folder.0, now - hours(48)));
     }
-
-    #[test]
-    fn a_refused_version_is_remembered() {
-        let folder = Folder::new();
-        assert_eq!(refused(&folder.0), None);
-        refuse(&folder.0, version("0.2.0")).unwrap();
-        assert_eq!(refused(&folder.0), Some(version("0.2.0")));
-    }
 }

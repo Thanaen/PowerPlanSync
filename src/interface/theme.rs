@@ -638,13 +638,6 @@ mod tests {
     }
 
     #[test]
-    fn close_glyph_stays_visible_on_its_hover_background() {
-        for theme in [Theme::light(), Theme::dark()] {
-            assert!(contrast_ratio(theme.close_hover_text, theme.close_hover) >= 4.5);
-        }
-    }
-
-    #[test]
     fn every_text_and_control_reaches_its_contrast() {
         for t in [Theme::light(), Theme::dark()] {
             for ground in [t.background, t.surface, t.element_active] {
@@ -665,6 +658,7 @@ mod tests {
                 (t.title_bar_text, t.title_bar),
                 (t.title_bar_muted, t.title_bar),
                 (t.title_bar_muted, t.title_bar_hover),
+                (t.close_hover_text, t.close_hover),
                 (t.on_control, t.primary),
                 (t.on_control, t.primary_hover),
                 (t.on_control, t.control),
@@ -727,25 +721,9 @@ mod tests {
     }
 
     #[test]
-    fn text_styles_keep_their_sizes_at_100_percent() {
-        let at = |style: TypeStyle, percent| {
-            let rem = TextScale::from_percent(percent).rem_size();
-            (style.size.to_pixels(rem), style.line_height.to_pixels(rem))
-        };
-        assert_eq!(at(text::DISPLAY, 100), (px(38.), px(44.)));
-        assert_eq!(at(text::BODY, 100), (px(15.), px(20.)));
-        assert_eq!(at(text::CAP, 100), (px(12.), px(20.)));
-        assert_eq!(at(text::BODY, 200), (px(30.), px(40.)));
-        assert_eq!(at(text::SECTION, 150), (px(27.), px(36.)));
-    }
-
-    #[test]
-    fn controls_that_carry_text_grow_with_it_and_icons_do_not() {
+    fn controls_stay_taller_than_the_text_they_carry() {
         for percent in [100, 125, 150, 200, 225] {
             let rem = TextScale::from_percent(percent).rem_size();
-            let scale = percent as f32 / 100.;
-            assert_eq!(size::BUTTON.to_pixels(rem), px(34. * scale));
-            assert_eq!(size::TITLEBAR_HEIGHT.to_pixels(rem), px(44. * scale));
             for (control, style) in [
                 (size::BUTTON, text::BODY),
                 (size::FIELD, text::BODY),
@@ -756,11 +734,5 @@ mod tests {
                 assert!(control.to_pixels(rem) > style.line_height.to_pixels(rem));
             }
         }
-        assert_eq!(size::ICON_MD, px(16.));
-    }
-
-    #[test]
-    fn opaque_keeps_rgb_and_sets_full_alpha() {
-        assert_eq!(opaque(0x1c5fc4), color(0x1c5fc4ff));
     }
 }

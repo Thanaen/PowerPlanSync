@@ -220,26 +220,27 @@ mod tests {
 
     #[test]
     fn each_state_keeps_its_own_shape_and_color() {
-        let at = |layers, x: u32, y: u32| {
+        let [applied, idle, suspended, action_needed] =
+            [APPLIED, IDLE, SUSPENDED, ACTION_NEEDED].map(|layers| rgba(layers, 100));
+        let at = |pixels: &[u8], x: u32, y: u32| {
             let start = ((y * 100 + x) * 4) as usize;
-            let pixels = rgba(layers, 100);
             let [r, g, b, a] = pixels[start..start + 4].try_into().unwrap();
             (u32::from_be_bytes([0, r, g, b]), a)
         };
-        for layers in [APPLIED, IDLE, SUSPENDED, ACTION_NEEDED] {
-            assert_eq!(at(layers, 0, 0).1, 0);
+        for pixels in [&applied, &idle, &suspended, &action_needed] {
+            assert_eq!(at(pixels, 0, 0).1, 0);
         }
         // Le « P » entier, puis interrompu sous la courbe.
-        assert_eq!(at(APPLIED, 50, 61), (PINK, 255));
-        assert_eq!(at(SUSPENDED, 70, 48), (NAVY, 255));
-        assert_eq!(at(SUSPENDED, 70, 52), (AMBER, 255));
-        assert_eq!(at(SUSPENDED, 50, 61), (AMBER, 255));
-        assert_eq!(at(APPLIED, 2, 50), (OUTLINE, 255));
-        assert_eq!(at(APPLIED, 10, 50), (NAVY, 255));
+        assert_eq!(at(&applied, 50, 61), (PINK, 255));
+        assert_eq!(at(&suspended, 70, 48), (NAVY, 255));
+        assert_eq!(at(&suspended, 70, 52), (AMBER, 255));
+        assert_eq!(at(&suspended, 50, 61), (AMBER, 255));
+        assert_eq!(at(&applied, 2, 50), (OUTLINE, 255));
+        assert_eq!(at(&applied, 10, 50), (NAVY, 255));
         // Une barre seule au centre, une croix.
-        assert_eq!(at(IDLE, 50, 50), (WHITE, 255));
-        assert_eq!(at(IDLE, 33, 50), (SLATE, 255));
-        assert_eq!(at(ACTION_NEEDED, 34, 34), (WHITE, 255));
-        assert_eq!(at(ACTION_NEEDED, 50, 30), (RED, 255));
+        assert_eq!(at(&idle, 50, 50), (WHITE, 255));
+        assert_eq!(at(&idle, 33, 50), (SLATE, 255));
+        assert_eq!(at(&action_needed, 34, 34), (WHITE, 255));
+        assert_eq!(at(&action_needed, 50, 30), (RED, 255));
     }
 }

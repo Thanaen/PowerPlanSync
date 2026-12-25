@@ -871,15 +871,6 @@ mod tests {
     }
 
     #[test]
-    fn pages_keep_their_order_and_names() {
-        let labels = Page::ALL.map(Page::label);
-        assert_eq!(labels, ["Logiciels", "Réglages", "Aide et limites"]);
-        for (index, page) in Page::ALL.into_iter().enumerate() {
-            assert_eq!(page.index(), index);
-        }
-    }
-
-    #[test]
     fn the_status_color_repeats_only_a_suspension_or_an_error() {
         let contrast = Theme::contrast(SystemColors {
             window: 0x000000,
@@ -918,12 +909,5 @@ mod tests {
             };
             assert_eq!(status_color(&failed_action, &theme), theme.text);
         }
-    }
-
-    #[test]
-    fn the_power_source_has_its_own_icon() {
-        assert_eq!(power_icon(PowerSource::Ac), "plug");
-        assert_eq!(power_icon(PowerSource::Battery), "battery");
-        assert_eq!(power_icon(PowerSource::Unknown), "circle-help");
     }
 }

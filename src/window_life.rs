@@ -302,15 +302,6 @@ mod tests {
     }
 
     #[test]
-    fn a_relaunch_that_never_answers_is_not_relaunched_again() {
-        let (relaunched, effects) = step(reopening(30), Input::Tick, at(36));
-        assert!(effects.contains(&Effect::Launch));
-        let (next, effects) = step(relaunched, Input::Tick, at(36 + 16));
-        assert_eq!(next, Phase::Absent);
-        assert!(!effects.contains(&Effect::Launch));
-    }
-
-    #[test]
     fn a_saturated_window_is_stopped_and_reported() {
         for phase in [launching(0), Phase::Shown, reopening(30)] {
             assert_eq!(

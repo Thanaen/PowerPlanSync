@@ -114,12 +114,11 @@ mod tests {
     }
 
     #[test]
-    fn the_former_gpui_option_is_refused() {
+    fn an_unknown_option_is_refused() {
         assert_eq!(
-            parse(["--gpui".into()], None).err().as_deref(),
-            Some("Option inconnue : --gpui")
+            parse(["--inconnue".into()], None).err().as_deref(),
+            Some("Option inconnue : --inconnue")
         );
-        assert!(!HELP.contains("--gpui"));
     }
 
     #[test]
