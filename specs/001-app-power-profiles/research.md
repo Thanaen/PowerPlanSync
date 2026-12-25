@@ -56,7 +56,9 @@ et [droits et stratégies](https://learn.microsoft.com/en-us/windows/win32/power
 
 ## D03. Mesurer un suivi de processus simple avant de complexifier
 
-**Décision.** Un snapshot Toolhelp par seconde, uniquement lorsque le suivi est utile.
+**Décision.** Une liste des processus par seconde, uniquement lorsque le suivi est utile : la liste de
+base de Windows (`SystemBasicProcessInformation`, à partir de la version 26100.4770), sinon un snapshot
+Toolhelp.
 Filtrer les noms candidats, puis vérifier session, heure de création et chemin complet.
 N'ouvrir que les candidats, avec `PROCESS_QUERY_LIMITED_INFORMATION`.
 Conserver les chaînes Windows en UTF-16 ou `OsString`, sans conversion UTF-8 destructive.
@@ -67,6 +69,11 @@ La résolution du chemin final traite liens et jonctions sans accepter une corre
 Son coût réel doit être mesuré. L'exécutable témoin valide la détection pendant cette réalisation ;
 l'accès à Battlefield reste un éventuel essai distinct, conformément à D09.
 Les instances sont identifiées par PID, heure de création et session, jamais par PID seul.
+Toolhelp relève aussi chaque thread. Sur un PC de développement en service (Windows 11 build 26300, 295 à
+301 processus, version optimisée, appels espacés de 300 ms, médianes), la lecture passe de 5,2 à 0,23 ms avec
+la liste de base. Un tour de suivi complet, une fois par seconde avec vingt règles, passe de 6,0 à 0,85 ms.
+Microsoft la recommande : elle évite aussi de réveiller les processeurs au repos. La campagne de trente
+minutes de SC-004 n'a pas été refaite.
 
 **Alternatives.** WMI ajoute COM et un fournisseur sans fournir directement un chemin fiable
 dans l'événement de démarrage. ETW peut être étudié si le prototype dépasse le budget CPU.
@@ -76,7 +83,8 @@ Le budget de retour part de la fermeture réelle. Un intervalle d'une seconde et
 de grâce peuvent consommer environ quatre secondes avant l'appel Windows. Le prototype doit
 mesurer la marge restante jusqu'à confirmation, en variant la sortie entre deux observations.
 La cible de cinq secondes n'est pas tenue pour acquise.
-Voir [Toolhelp](https://learn.microsoft.com/en-us/windows/win32/api/tlhelp32/nf-tlhelp32-createtoolhelp32snapshot),
+Voir [liste de base](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntquerysysteminformation#systembasicprocessinformation),
+[Toolhelp](https://learn.microsoft.com/en-us/windows/win32/api/tlhelp32/nf-tlhelp32-createtoolhelp32snapshot),
 [chemin complet](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamew),
 [droits des processus](https://learn.microsoft.com/en-us/windows/win32/procthread/process-security-and-access-rights),
 [WMI](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/krnlprov/win32-processstarttrace)

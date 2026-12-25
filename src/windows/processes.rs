@@ -1,12 +1,15 @@
 use std::collections::HashMap;
-use std::ffi::{OsStr, OsString};
+use std::ffi::{OsStr, OsString, c_void};
 use std::fmt;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use crate::domain::{self, AppRule, ExecutablePath};
 use crate::other_file::SeenFiles;
-use windows::Win32::Foundation::{CloseHandle, ERROR_NO_MORE_FILES, FILETIME, HANDLE};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_NO_MORE_FILES, FILETIME, HANDLE, NTSTATUS, STATUS_INFO_LENGTH_MISMATCH,
+    UNICODE_STRING,
+};
 use windows::Win32::Globalization::{
     CSTR_EQUAL, CompareStringOrdinal, LCMAP_UPPERCASE, LCMapStringEx, LOCALE_NAME_INVARIANT,
 };
@@ -100,6 +103,122 @@ fn snapshot_matching(
     session_id: Option<u32>,
     expected: impl Fn(&OsString) -> bool,
 ) -> Result<ProcessSnapshot, SnapshotError> {
+    let mut result = ProcessSnapshot::default();
+    for_each_process(|pid, image_name| {
+        if !expected(&image_name) {
+            return;
+        }
+        let process_session = process_session_id(pid);
+        let belongs_to_session = !matches!(
+            (session_id, &process_session),
+            (Some(expected), Ok(actual)) if expected != *actual
+        );
+        if !belongs_to_session {
+            return;
+        }
+        match process_session.and_then(|session| inspect_process(pid, image_name.clone(), session))
+        {
+            Ok(instance) => result.verified.push(instance),
+            Err(reason) => result.uncertain.push(ProcessIssue {
+                pid,
+                image_name,
+                reason,
+            }),
+        }
+    })?;
+    Ok(result)
+}
+
+/// La liste de base coûte bien moins que Toolhelp, qui relève aussi chaque thread et réveille les
+/// processeurs au repos. Windows 11 ne la donne que depuis la version 26100.4770.
+fn for_each_process(mut each: impl FnMut(u32, OsString)) -> Result<(), SnapshotError> {
+    match basic_processes(8 * 1024) {
+        Some(processes) => {
+            for (pid, image_name) in processes {
+                each(pid, image_name);
+            }
+            Ok(())
+        }
+        None => toolhelp_processes(each),
+    }
+}
+
+#[link(name = "ntdll", kind = "raw-dylib")]
+unsafe extern "system" {
+    fn NtQuerySystemInformation(
+        class: i32,
+        information: *mut c_void,
+        length: u32,
+        returned: *mut u32,
+    ) -> NTSTATUS;
+}
+
+const SYSTEM_BASIC_PROCESS_INFORMATION: i32 = 252;
+
+/// `SYSTEM_BASICPROCESS_INFORMATION` de `winternl.h`.
+#[repr(C)]
+struct BasicProcess {
+    next_entry_offset: u32,
+    pid: HANDLE,
+    parent_pid: HANDLE,
+    sequence_number: u64,
+    image_name: UNICODE_STRING,
+}
+
+/// `None` si cette version de Windows ne donne pas la liste de base, ou si sa lecture échoue.
+/// `capacity` est la première taille essayée, en mots de 8 octets.
+fn basic_processes(capacity: usize) -> Option<Vec<(u32, OsString)>> {
+    let mut buffer = vec![0_u64; capacity];
+    let mut returned = 0;
+    loop {
+        let status = unsafe {
+            NtQuerySystemInformation(
+                SYSTEM_BASIC_PROCESS_INFORMATION,
+                buffer.as_mut_ptr().cast(),
+                size_of_val(buffer.as_slice()) as u32,
+                &mut returned,
+            )
+        };
+        if status == STATUS_INFO_LENGTH_MISMATCH && buffer.len() < 1024 * 1024 {
+            // Des processus ont pu démarrer entre deux lectures : le tampon double.
+            buffer.resize(buffer.len() * 2, 0);
+            continue;
+        }
+        if status.is_err() || returned == 0 {
+            return None;
+        }
+        break;
+    }
+    let base = buffer.as_ptr() as usize;
+    let written = returned as usize;
+    let mut processes = Vec::new();
+    let mut offset = 0;
+    loop {
+        // Windows aligne chaque entrée sur 8 octets et place les noms dans ce même tampon. Une
+        // autre disposition ne doit rien faire lire au-delà : Toolhelp prend le relais.
+        if offset % 8 != 0 || offset + size_of::<BasicProcess>() > written {
+            return None;
+        }
+        let entry = unsafe { &*buffer.as_ptr().byte_add(offset).cast::<BasicProcess>() };
+        let name = &entry.image_name;
+        // Le processus inactif n'a ni nom ni fichier.
+        if !name.Buffer.is_null() {
+            let start = (name.Buffer.0 as usize).checked_sub(base)?;
+            if start % 2 != 0 || start.checked_add(usize::from(name.Length))? > written {
+                return None;
+            }
+            let units =
+                unsafe { std::slice::from_raw_parts(name.Buffer.0, usize::from(name.Length) / 2) };
+            processes.push((entry.pid.0 as usize as u32, OsString::from_wide(units)));
+        }
+        if entry.next_entry_offset == 0 {
+            return Some(processes);
+        }
+        offset += entry.next_entry_offset as usize;
+    }
+}
+
+fn toolhelp_processes(mut each: impl FnMut(u32, OsString)) -> Result<(), SnapshotError> {
     let handle = OwnedHandle(
         unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.map_err(SnapshotError)?,
     );
@@ -107,43 +226,18 @@ fn snapshot_matching(
         dwSize: size_of::<PROCESSENTRY32W>() as u32,
         ..Default::default()
     };
-    let mut result = ProcessSnapshot::default();
-    if let Err(error) = unsafe { Process32FirstW(handle.0, &mut entry) } {
-        return if is_end_of_snapshot(&error) {
-            Ok(result)
-        } else {
-            Err(SnapshotError(error))
-        };
-    }
+    let mut next = unsafe { Process32FirstW(handle.0, &mut entry) };
     loop {
-        let image_name = nul_terminated_os_string(&entry.szExeFile);
-        if expected(&image_name) {
-            let process_session = process_session_id(entry.th32ProcessID);
-            let belongs_to_session = !matches!(
-                (session_id, &process_session),
-                (Some(expected), Ok(actual)) if expected != *actual
-            );
-            if belongs_to_session {
-                match process_session.and_then(|session| {
-                    inspect_process(entry.th32ProcessID, image_name.clone(), session)
-                }) {
-                    Ok(instance) => result.verified.push(instance),
-                    Err(reason) => result.uncertain.push(ProcessIssue {
-                        pid: entry.th32ProcessID,
-                        image_name,
-                        reason,
-                    }),
-                }
-            }
+        match next {
+            Ok(()) => each(
+                entry.th32ProcessID,
+                nul_terminated_os_string(&entry.szExeFile),
+            ),
+            Err(error) if is_end_of_snapshot(&error) => return Ok(()),
+            Err(error) => return Err(SnapshotError(error)),
         }
-        if let Err(error) = unsafe { Process32NextW(handle.0, &mut entry) } {
-            if is_end_of_snapshot(&error) {
-                break;
-            }
-            return Err(SnapshotError(error));
-        }
+        next = unsafe { Process32NextW(handle.0, &mut entry) };
     }
-    Ok(result)
 }
 
 /// Les fichiers des règles activées, préparés une fois par configuration : normaliser un chemin
@@ -469,6 +563,32 @@ mod tests {
     fn nul_terminated_name_ignores_tail() {
         let name = nul_terminated_os_string(&[65, 66, 0, 67]);
         assert_eq!(name, OsString::from("AB"));
+    }
+
+    /// D'autres processus démarrent et s'arrêtent pendant l'essai : seuls ceux que Toolhelp voit
+    /// avant et après la liste de base doivent s'y trouver, sous le même nom. Le tampon de départ,
+    /// trop petit, doit grandir.
+    #[test]
+    fn the_basic_list_names_the_same_processes_as_toolhelp() {
+        let toolhelp = || {
+            let mut all = std::collections::HashSet::new();
+            toolhelp_processes(|pid, name| {
+                all.insert((pid, name));
+            })
+            .unwrap();
+            all
+        };
+        let before = toolhelp();
+        let Some(basic) = basic_processes(16) else {
+            eprintln!("non exécuté : cette version de Windows n'a pas la liste de base");
+            return;
+        };
+        let after = toolhelp();
+        let basic: std::collections::HashSet<_> = basic.into_iter().collect();
+        assert!(basic.iter().any(|(pid, _)| *pid == std::process::id()));
+        for process in before.intersection(&after).filter(|(pid, _)| *pid != 0) {
+            assert!(basic.contains(process), "{process:?} is missing");
+        }
     }
 
     #[test]
