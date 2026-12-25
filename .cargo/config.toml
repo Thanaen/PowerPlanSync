@@ -1,0 +1,4 @@
+# Compilation locale et CI : les traces de panique gardent leurs fichiers et leurs lignes, sans le
+# coût du débogage complet. Pour un débogueur : CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
