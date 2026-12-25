@@ -86,7 +86,7 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 
 - [ ] Démarrage
 - [ ] Ouverture de la fenêtre
-- [ ] Détection des jeux lancés
+- [x] Détection des jeux lancés : liste des processus 22 fois plus rapide, tour de suivi de 6,0 à 0,85 ms ([docs/perf/detection-jeux.md](docs/perf/detection-jeux.md), [#120](https://github.com/Thanaen/PowerPlanSync/pull/120)) ; campagne SC-004 à refaire sur Windows réel.
 - [ ] Bascule de plan d'alimentation
 - [ ] Mémoire au repos : suivi à 4 Mio, fenêtre ouverte à 98 Mio sur 100 ; répartition à mesurer sur un Windows réel (#108, [docs/perf/memoire-repos.md](docs/perf/memoire-repos.md)).
 - [ ] Réveils du processeur au repos
@@ -178,4 +178,14 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-24 | [#111](https://github.com/Thanaen/PowerPlanSync/pull/111) | Version publiée quand son numéro change (autre fil). |
 | 2026-12-24 | [#112](https://github.com/Thanaen/PowerPlanSync/pull/112) | Mise à jour automatique de l'application (autre fil). |
 | 2026-12-24 | [#113](https://github.com/Thanaen/PowerPlanSync/pull/113) | Version 0.1.0 et mise à jour réelle consignées (autre fil). |
-| 2026-12-24 | PR en cours | Méthode de la mémoire au repos corrigée (relevés toutes les 5 s, 60 s de chauffe, fenêtre mesurée par `-WindowState open`). |
+| 2026-12-24 | [#114](https://github.com/Thanaen/PowerPlanSync/pull/114) | Méthode de la mémoire au repos corrigée (relevés toutes les 5 s, 60 s de chauffe, fenêtre mesurée par `-WindowState open`). |
+| 2026-12-25 | [#115](https://github.com/Thanaen/PowerPlanSync/pull/115) | Informations de débogage locales allégées (autre fil). |
+| 2026-12-25 | [#116](https://github.com/Thanaen/PowerPlanSync/pull/116) | CI : vérification et tests en parallèle (autre fil). |
+| 2026-12-25 | [#117](https://github.com/Thanaen/PowerPlanSync/pull/117) | CI : pas de compilation pour une PR de documentation (autre fil). |
+| 2026-12-25 | [#118](https://github.com/Thanaen/PowerPlanSync/pull/118) | Tests sans valeur retirés, tests lents accélérés (autre fil). |
+| 2026-12-25 | [#119](https://github.com/Thanaen/PowerPlanSync/pull/119) | Captures rendues bien plus vite (autre fil). |
+| 2026-12-25 | [#120](https://github.com/Thanaen/PowerPlanSync/pull/120) | Détection des jeux : liste des processus sans les threads, 5,2 → 0,23 ms (autre fil). |
+| 2026-12-25 | [#121](https://github.com/Thanaen/PowerPlanSync/pull/121) | Fichiers suivis non rouverts à chaque modification (autre fil). |
+| 2026-12-25 | [#122](https://github.com/Thanaen/PowerPlanSync/pull/122) | Démarrage sans attendre un partage réseau muet (autre fil). |
+| 2026-12-25 | [#123](https://github.com/Thanaen/PowerPlanSync/pull/123) | Modifier s'ouvre sans attendre un partage réseau muet (autre fil). |
+| 2026-12-25 | PR en cours | Secteur « Détection des jeux lancés » documenté d'après #120. |
