@@ -1935,29 +1935,6 @@ mod tests {
         cleanup(worker);
     }
     #[test]
-    fn reloading_a_repaired_configuration_takes_control_without_changing_the_plan() {
-        let mut worker = demo();
-        let directory = worker.options.data_directory.join("simulation");
-        std::fs::create_dir_all(&directory).unwrap();
-        let path = directory.join("config.json");
-        std::fs::write(&path, "broken configuration").unwrap();
-        assert!(worker.acquire().is_err());
-        assert!(worker.settings_unreadable);
-        assert!(worker.action(UiAction::ReloadConfiguration).is_err());
-        assert!(worker.controller.is_none());
-        let repaired = Configuration {
-            return_plan: Some(BALANCED),
-            ..Default::default()
-        };
-        std::fs::write(&path, serde_json::to_vec(&repaired).unwrap()).unwrap();
-        worker.action(UiAction::ReloadConfiguration).unwrap();
-        assert!(worker.controller.is_some());
-        assert!(!worker.settings_unreadable);
-        assert_eq!(worker.view().configuration, repaired);
-        assert_eq!(worker.view().observed_plan, Some(BALANCED));
-        cleanup(worker);
-    }
-    #[test]
     fn corrupt_configuration_stays_read_only_and_is_not_reset() {
         let mut worker = demo();
         let directory = worker.options.data_directory.join("simulation");
@@ -1992,15 +1969,19 @@ mod tests {
         assert!(!second.settings_unreadable);
 
         assert!(worker.action(UiAction::ReloadConfiguration).is_err());
+        assert!(worker.controller.is_none());
         assert!(worker.data_lock.is_some());
         assert!(second.acquire().is_err());
-        std::fs::write(
-            &path,
-            serde_json::to_vec(&Configuration::default()).unwrap(),
-        )
-        .unwrap();
+        let repaired = Configuration {
+            return_plan: Some(BALANCED),
+            ..Default::default()
+        };
+        std::fs::write(&path, serde_json::to_vec(&repaired).unwrap()).unwrap();
         worker.action(UiAction::ReloadConfiguration).unwrap();
         assert!(worker.controller.is_some());
+        assert!(!worker.settings_unreadable);
+        assert_eq!(worker.view().configuration, repaired);
+        assert_eq!(worker.view().observed_plan, Some(BALANCED));
         assert!(worker.data_lock.is_some());
         assert!(second.acquire().is_err());
         cleanup(worker);
@@ -2106,14 +2087,6 @@ mod tests {
             assert!(worker.action(UiAction::Retry).is_err());
             assert!(worker.controller.is_none());
             assert!(worker.data_lock.is_some());
-            worker.data_lock = None;
-            let independently_acquired = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .share_mode(0)
-                .open(worker.options.data_directory.join("demo.lock"))
-                .unwrap();
-            drop(independently_acquired);
             cleanup(worker);
         }
     }

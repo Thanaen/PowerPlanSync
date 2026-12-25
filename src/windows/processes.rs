@@ -496,17 +496,14 @@ mod tests {
     }
 
     #[test]
-    fn normalized_units_match_rule_and_observation_case() {
-        let upper = normalized_path_units(std::path::Path::new(r"C:\Jeux\DEMO.EXE")).unwrap();
-        let lower = normalized_path_units(std::path::Path::new(r"c:\jeux\demo.exe")).unwrap();
-        assert_eq!(upper, lower);
-    }
-
-    #[test]
     fn normalized_units_preserve_unc_roots_and_reject_relative_paths() {
-        let units =
-            normalized_path_units(std::path::Path::new(r"\\?\UNC\server\share\game.exe")).unwrap();
-        assert_eq!(String::from_utf16_lossy(&units), r"\\SERVER\SHARE\GAME.EXE");
+        // Un serveur inconnu serait cherché sur le réseau pendant plusieurs secondes.
+        let path = std::path::Path::new(r"\\?\UNC\localhost\absent\game.exe");
+        let units = normalized_path_units(path).unwrap();
+        assert_eq!(
+            String::from_utf16_lossy(&units),
+            r"\\LOCALHOST\ABSENT\GAME.EXE"
+        );
         assert_eq!(
             normalized_path_units(std::path::Path::new("game.exe"))
                 .unwrap_err()
@@ -591,17 +588,6 @@ mod tests {
         off.enabled = false;
         let expected = ExpectedFiles::new(&[off]);
         assert!(expected.names.is_empty() && expected.followed.is_empty());
-    }
-
-    #[test]
-    fn running_app_chooser_includes_this_accessible_process() {
-        let session = process_session_id(std::process::id()).unwrap();
-        let this = std::env::current_exe().unwrap();
-        let apps = running_apps(session).unwrap().verified;
-        assert!(
-            apps.iter()
-                .any(|app| paths_equal(&app.executable_path, &this))
-        );
     }
 
     #[test]

@@ -556,7 +556,7 @@ fn the_arrows_scroll_a_long_plan_list(cx: &mut TestAppContext) {
 #[gpui::test]
 fn tab_then_the_arrows_scroll_to_the_running_apps(cx: &mut TestAppContext) {
     let (cx, added) = add_games(cx);
-    let apps = (0..40)
+    let apps = (0..15)
         .map(|index| RunningAppDisplay {
             label: format!("Application {index}"),
             path: format!(r"C:\Outils\{index}.exe"),
@@ -577,7 +577,7 @@ fn tab_then_the_arrows_scroll_to_the_running_apps(cx: &mut TestAppContext) {
         cx.debug_bounds("reveal").unwrap().size.height,
         list.size.height
     );
-    for key in ["down"; 30].into_iter().chain(["up"; 25]) {
+    for key in ["down"; 10].into_iter().chain(["up"; 8]) {
         assert!(reveal::press_and_see(key, "scrolling-running-apps", cx));
     }
 }

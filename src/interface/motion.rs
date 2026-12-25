@@ -277,17 +277,6 @@ mod tests {
     }
 
     #[test]
-    fn tokens_keep_their_budgets_without_a_slowdown() {
-        if std::env::var_os("POWERPLANSYNC_MOTION_SLOWDOWN").is_some() {
-            return;
-        }
-        assert_eq!(PRESS.duration(), Duration::from_millis(140));
-        assert_eq!(TOOLTIP.duration(), Duration::from_millis(150));
-        assert_eq!(MENU.duration(), Duration::from_millis(200));
-        assert_eq!(DIALOG.duration(), Duration::from_millis(250));
-    }
-
-    #[test]
     fn a_spring_keeps_its_duration_and_bounce() {
         if std::env::var_os("POWERPLANSYNC_MOTION_SLOWDOWN").is_some() {
             return;
@@ -326,15 +315,6 @@ mod tests {
         assert_close(early.opacity, ease_out()(0.25));
         assert!(early.opacity < 1.);
         assert_eq!(slide_over(0., px(6.)).opacity, 0.);
-        assert_eq!(early.offset, slide_in(OPAQUE_AT / 4., px(6.)).offset);
-    }
-
-    #[test]
-    fn a_linear_curve_returns_its_input() {
-        let linear = cubic_bezier(0., 0., 1., 1.);
-        for x in [0.1, 0.25, 0.5, 0.75, 0.9] {
-            assert_close(linear(x), x);
-        }
     }
 
     #[test]

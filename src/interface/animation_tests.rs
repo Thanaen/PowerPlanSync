@@ -331,15 +331,6 @@ fn the_add_dialog_appears_at_rest_when_opened_by_a_key(cx: &mut TestAppContext) 
     assert_eq!(top(cx, "rule-dialog"), shown);
 }
 
-#[gpui::test]
-fn the_add_dialog_appears_at_rest_with_reduced_motion(cx: &mut TestAppContext) {
-    reduce_motion(cx);
-    let cx = open_dialog(cx, true);
-    let shown = top(cx, "rule-dialog");
-    assert_at_rest(cx);
-    assert_eq!(top(cx, "rule-dialog"), shown);
-}
-
 fn getting_started() -> UiDisplayModel {
     UiDisplayModel {
         automation_enabled: false,

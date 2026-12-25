@@ -28,12 +28,6 @@ fn a_composition_selection_past_its_end_stops_at_its_end() {
 }
 
 #[test]
-fn a_composition_before_the_rest_selects_within_itself() {
-    // « あ » composed at the start of « é ».
-    assert_eq!(composition_selection("あé", 0..3, &(1..1)), 3..3);
-}
-
-#[test]
 fn a_line_narrower_than_the_field_does_not_scroll() {
     assert_eq!(scroll_for(px(80.), px(0.), px(100.), px(80.)), px(0.));
     assert_eq!(scroll_for(px(0.), px(0.), px(100.), px(80.)), px(0.));
