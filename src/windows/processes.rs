@@ -240,7 +240,7 @@ fn toolhelp_processes(mut each: impl FnMut(u32, OsString)) -> Result<(), Snapsho
     }
 }
 
-/// Les fichiers des règles activées, préparés une fois par configuration : normaliser un chemin
+/// Les fichiers des règles activées, préparés une fois par fichier suivi : normaliser un chemin
 /// ouvre le fichier, et 20 logiciels peuvent en avoir 340 (D20).
 #[derive(Default)]
 pub struct ExpectedFiles {
@@ -249,6 +249,8 @@ pub struct ExpectedFiles {
     others: HashMap<Vec<u16>, ExecutablePath>,
     /// Les noms attendus et les fichiers suivis qui les portent, aucun pour un autre fichier.
     names: HashMap<Vec<u16>, Vec<ExecutablePath>>,
+    /// Le chemin normalisé et le nom de chaque fichier, repris tant que sa règle reste activée.
+    prepared: HashMap<Vec<u16>, (Vec<u16>, Vec<u16>)>,
 }
 
 /// Une observation, prête pour le moteur et pour le message « autre fichier ».
@@ -267,9 +269,15 @@ enum Expected {
 
 impl ExpectedFiles {
     pub fn new(rules: &[AppRule]) -> Self {
+        Self::default().with_rules(rules)
+    }
+
+    /// Les fichiers de ces règles. Ceux déjà préparés ne sont pas rouverts : sur un partage
+    /// réseau muet, une seule ouverture bloque le suivi une vingtaine de secondes.
+    pub fn with_rules(&self, rules: &[AppRule]) -> Self {
         let mut files = Self::default();
         for rule in rules.iter().filter(|rule| rule.enabled) {
-            let (path, name) = prepared(&rule.executable);
+            let (path, name) = self.prepare(&rule.executable, &mut files.prepared);
             files
                 .names
                 .entry(name)
@@ -281,7 +289,7 @@ impl ExpectedFiles {
                 .entry(path)
                 .or_insert_with(|| rule.executable.clone());
             for alternative in &rule.alternatives {
-                let (path, name) = prepared(alternative);
+                let (path, name) = self.prepare(alternative, &mut files.prepared);
                 files.names.entry(name).or_default();
                 files
                     .others
@@ -290,6 +298,19 @@ impl ExpectedFiles {
             }
         }
         files
+    }
+
+    fn prepare(
+        &self,
+        file: &ExecutablePath,
+        kept: &mut HashMap<Vec<u16>, (Vec<u16>, Vec<u16>)>,
+    ) -> (Vec<u16>, Vec<u16>) {
+        kept.entry(file.0.clone())
+            .or_insert_with(|| {
+                let known = self.prepared.get(&file.0).cloned();
+                known.unwrap_or_else(|| prepared(file))
+            })
+            .clone()
     }
 
     fn find(&self, path: &Path) -> std::io::Result<Option<Expected>> {
@@ -708,6 +729,37 @@ mod tests {
         off.enabled = false;
         let expected = ExpectedFiles::new(&[off]);
         assert!(expected.names.is_empty() && expected.followed.is_empty());
+    }
+
+    /// Le fichier disparaît après la première préparation : le rouvrir donnerait un autre chemin.
+    #[test]
+    fn a_change_to_another_rule_does_not_reopen_a_prepared_file() {
+        let folder = std::env::temp_dir().join(format!("pps-prepared-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("detour")).unwrap();
+        let real = folder.join("jeu.exe");
+        std::fs::write(&real, b"").unwrap();
+        let resolved = normalized_path_units(&real).unwrap();
+        let indirect = format!(r"{}\detour\..\jeu.exe", folder.display());
+        let mut followed = rule(1, &indirect, &[]);
+        // `rule` normalise déjà le chemin.
+        followed.executable = ExecutablePath(indirect.encode_utf16().collect());
+
+        let first = ExpectedFiles::new(std::slice::from_ref(&followed));
+        assert!(first.followed.contains_key(&resolved));
+        std::fs::remove_dir_all(&folder).unwrap();
+
+        let added = [followed.clone(), rule(2, r"C:\Absent\autre.exe", &[])];
+        let second = first.with_rules(&added);
+        assert!(second.followed.contains_key(&resolved));
+        assert_eq!(second.followed.len(), 2);
+
+        // Ne plus suivre puis suivre de nouveau rouvre le fichier.
+        followed.enabled = false;
+        let off = second.with_rules(std::slice::from_ref(&followed));
+        assert!(off.followed.is_empty());
+        followed.enabled = true;
+        let on = off.with_rules(&[followed]);
+        assert!(!on.followed.contains_key(&resolved));
     }
 
     #[test]
