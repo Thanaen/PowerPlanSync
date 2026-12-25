@@ -2,7 +2,9 @@
 //! `specs/001-app-power-profiles/design/ecrans/`. Il faut un pilote Vulkan, par exemple
 //! lavapipe (`mesa-vulkan-drivers`).
 //!
-//! `cargo run --features screenshots --bin screenshots -- <dossier>`
+//! `cargo run --features screenshots --bin screenshots -- <dossier> [nom...]`
+//!
+//! Sans nom, toutes les captures sont rendues. Un nom est celui du fichier sans `.png`.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -18,15 +20,18 @@ fn main() -> anyhow::Result<()> {
 #[cfg(target_os = "linux")]
 mod shots {
 
-    use std::path::{Path, PathBuf};
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+    use std::rc::Rc;
     use std::sync::Arc;
 
     use std::time::Duration;
 
     use gpui::{
-        AnyWindowHandle, App, AppContext as _, Context, Entity, HeadlessAppContext, IntoElement,
-        Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
-        PlatformInput, Render, Styled, Window, WindowAppearance, div, point, px, size,
+        AnyWindowHandle, App, AppContext as _, Context, DevicePixels, Entity, HeadlessAppContext,
+        IntoElement, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent,
+        ParentElement, PlatformAtlas, PlatformHeadlessRenderer, PlatformInput, Render, Scene, Size,
+        Styled, Window, WindowAppearance, div, point, px, size,
     };
     use power_plan_sync::domain::PowerSource;
     use power_plan_sync::domain::{
@@ -618,15 +623,76 @@ mod shots {
         }
     }
 
+    /// Un seul moteur de rendu pour toutes les fenêtres : en créer un recompile les shaders.
+    #[derive(Clone)]
+    struct SharedRenderer(Rc<RefCell<Box<dyn PlatformHeadlessRenderer>>>);
+
+    impl PlatformHeadlessRenderer for SharedRenderer {
+        fn render_scene_to_image(
+            &mut self,
+            scene: &Scene,
+            size: Size<DevicePixels>,
+        ) -> anyhow::Result<image::RgbaImage> {
+            self.0.borrow_mut().render_scene_to_image(scene, size)
+        }
+
+        fn render_scene(&mut self, scene: &Scene, size: Size<DevicePixels>) -> anyhow::Result<()> {
+            self.0.borrow_mut().render_scene(scene, size)
+        }
+
+        fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+            self.0.borrow().sprite_atlas()
+        }
+    }
+
+    /// Le dossier de sortie et les captures demandées : toutes si `requested` est vide.
+    struct Output {
+        folder: PathBuf,
+        requested: Vec<String>,
+        known: Vec<String>,
+    }
+
+    impl Output {
+        fn wants(&mut self, name: &str) -> bool {
+            self.known.push(name.into());
+            self.requested.is_empty() || self.requested.iter().any(|requested| requested == name)
+        }
+
+        /// Demander une des deux images d’une animation rend les deux.
+        fn wants_motion(&mut self, name: &str) -> bool {
+            let start = self.wants(&format!("motion-{name}-000"));
+            let half = self.wants(&format!("motion-{name}-050"));
+            start || half
+        }
+
+        fn check_names(&self) -> anyhow::Result<()> {
+            let unknown: Vec<_> = self
+                .requested
+                .iter()
+                .filter(|name| !self.known.contains(name))
+                .map(String::as_str)
+                .collect();
+            anyhow::ensure!(
+                unknown.is_empty(),
+                "Captures inconnues : {}. Noms possibles : {}",
+                unknown.join(", "),
+                self.known.join(", ")
+            );
+            Ok(())
+        }
+    }
+
     fn capture(
         cx: &mut HeadlessAppContext,
         window: AnyWindowHandle,
-        path: &Path,
+        output: &Output,
+        name: &str,
     ) -> anyhow::Result<()> {
+        let path = output.folder.join(format!("{name}.png"));
         cx.run_until_parked();
         cx.update_window(window, |_, window, _| window.refresh())?;
         cx.run_until_parked();
-        cx.capture_screenshot(window)?.save(path)?;
+        cx.capture_screenshot(window)?.save(&path)?;
         println!("{}", path.display());
         Ok(())
     }
@@ -665,16 +731,16 @@ mod shots {
     fn capture_motion(
         cx: &mut HeadlessAppContext,
         window: AnyWindowHandle,
-        output: &Path,
+        output: &Output,
         name: &str,
         half: Duration,
     ) -> anyhow::Result<()> {
-        capture(cx, window, &output.join(format!("motion-{name}-000.png")))?;
+        capture(cx, window, output, &format!("motion-{name}-000"))?;
         cx.advance_clock(half);
-        capture(cx, window, &output.join(format!("motion-{name}-050.png")))
+        capture(cx, window, output, &format!("motion-{name}-050"))
     }
 
-    fn motion(cx: &mut HeadlessAppContext, output: &Path) -> anyhow::Result<()> {
+    fn motion(cx: &mut HeadlessAppContext, output: &mut Output) -> anyhow::Result<()> {
         cx.update(|cx| cx.set_global(ForcedAppearance(WindowAppearance::Dark)));
         let main_window = |cx: &mut HeadlessAppContext, model: UiDisplayModel| {
             let page = cx.update(|cx| software_page(&model, cx));
@@ -694,81 +760,99 @@ mod shots {
                 cx.update(|cx| page.update(cx, |page, cx| page.set_model(model, cx)));
             };
 
-        let (page, window) = main_window(cx, display(&active(), false, false, None))?;
-        click(cx, window, (743., 354.))?;
-        let mut reordered = active();
-        reordered.configuration.rules.swap(0, 1);
-        set_model(cx, &page, display(&reordered, false, false, None));
-        capture_motion(cx, window, output, "reorder", Duration::from_millis(100))?;
+        if output.wants_motion("reorder") {
+            let (page, window) = main_window(cx, display(&active(), false, false, None))?;
+            click(cx, window, (743., 354.))?;
+            let mut reordered = active();
+            reordered.configuration.rules.swap(0, 1);
+            set_model(cx, &page, display(&reordered, false, false, None));
+            capture_motion(cx, window, output, "reorder", Duration::from_millis(100))?;
+        }
 
-        let (page, window) = main_window(cx, display(&active(), false, false, None))?;
-        click(cx, window, (833., 354.))?;
-        set_model(cx, &page, removed());
-        capture_motion(cx, window, output, "removed", Duration::from_millis(100))?;
+        if output.wants_motion("removed") {
+            let (page, window) = main_window(cx, display(&active(), false, false, None))?;
+            click(cx, window, (833., 354.))?;
+            set_model(cx, &page, removed());
+            capture_motion(cx, window, output, "removed", Duration::from_millis(100))?;
+        }
 
-        let (page, window) = main_window(cx, display(&active(), false, false, None))?;
-        click(cx, window, (703., 408.))?;
-        let mut followed = active();
-        followed.configuration.rules[2].enabled = true;
-        set_model(cx, &page, display(&followed, false, false, None));
-        capture_motion(cx, window, output, "switch", Duration::from_millis(70))?;
+        if output.wants_motion("switch") {
+            let (page, window) = main_window(cx, display(&active(), false, false, None))?;
+            click(cx, window, (703., 408.))?;
+            let mut followed = active();
+            followed.configuration.rules[2].enabled = true;
+            set_model(cx, &page, display(&followed, false, false, None));
+            capture_motion(cx, window, output, "switch", Duration::from_millis(70))?;
+        }
 
-        // À mi-course, la station est à 60 % de son trajet.
-        let (page, window) = main_window(cx, display(&waiting(), false, false, None))?;
-        set_model(cx, &page, display(&active(), false, false, None));
-        capture_motion(cx, window, output, "route", Duration::from_millis(125))?;
+        if output.wants_motion("route") {
+            // À mi-course, la station est à 60 % de son trajet.
+            let (page, window) = main_window(cx, display(&waiting(), false, false, None))?;
+            set_model(cx, &page, display(&active(), false, false, None));
+            capture_motion(cx, window, output, "route", Duration::from_millis(125))?;
+        }
 
-        let mut pending = first_launch(true, true);
-        pending.configuration.return_plan = None;
-        let (page, window) = main_window(cx, display(&pending, false, false, None))?;
-        cx.update(|cx| note_validating_input(false, cx));
-        set_model(
-            cx,
-            &page,
-            display(&first_launch(true, true), false, false, None),
-        );
-        capture_motion(
-            cx,
-            window,
-            output,
-            "first-launch-ready",
-            Duration::from_millis(125),
-        )?;
+        if output.wants_motion("first-launch-ready") {
+            let mut pending = first_launch(true, true);
+            pending.configuration.return_plan = None;
+            let (page, window) = main_window(cx, display(&pending, false, false, None))?;
+            cx.update(|cx| note_validating_input(false, cx));
+            set_model(
+                cx,
+                &page,
+                display(&first_launch(true, true), false, false, None),
+            );
+            capture_motion(
+                cx,
+                window,
+                output,
+                "first-launch-ready",
+                Duration::from_millis(125),
+            )?;
+        }
 
-        let model = display(&active(), false, false, None);
-        let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
-            let page = software_page(&model, cx);
-            let dialog = cx.new(|cx| dialog(DialogCase::Add, &model, true, window, cx));
-            cx.new(|cx| {
-                let mut main = MainWindow::new(model.clone(), window, cx);
-                show_software(&mut main, page, cx);
-                main.set_dialog(dialog, cx);
-                main
-            })
-        })?;
-        capture_motion(
-            cx,
-            window.into(),
-            output,
-            "add-rule",
-            Duration::from_millis(125),
-        )
+        if output.wants_motion("add-rule") {
+            let model = display(&active(), false, false, None);
+            let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
+                let page = software_page(&model, cx);
+                let dialog = cx.new(|cx| dialog(DialogCase::Add, &model, true, window, cx));
+                cx.new(|cx| {
+                    let mut main = MainWindow::new(model.clone(), window, cx);
+                    show_software(&mut main, page, cx);
+                    main.set_dialog(dialog, cx);
+                    main
+                })
+            })?;
+            capture_motion(
+                cx,
+                window.into(),
+                output,
+                "add-rule",
+                Duration::from_millis(125),
+            )?;
+        }
+        Ok(())
     }
 
     /// Les trois onglets, **Commandes**, **Ajouter un logiciel** et **Mettre en pause**.
     const TABS_TO_FIRST_ROW: usize = 7;
 
     pub fn run() -> anyhow::Result<()> {
-        let output = PathBuf::from(std::env::args().nth(1).unwrap_or("out".into()));
-        std::fs::create_dir_all(&output)?;
+        let mut arguments = std::env::args().skip(1);
+        let mut output = Output {
+            folder: arguments.next().unwrap_or("out".into()).into(),
+            requested: arguments.collect(),
+            known: Vec::new(),
+        };
+        std::fs::create_dir_all(&output.folder)?;
         let text_system = Arc::new(gpui_wgpu::CosmicTextSystem::new_without_system_fonts(
             theme::FONT_FAMILY,
         ));
-        let mut cx = HeadlessAppContext::with_platform(
-            text_system,
-            Arc::new(Assets),
-            gpui_platform::current_headless_renderer,
-        );
+        let renderer = gpui_platform::current_headless_renderer()?
+            .map(|renderer| SharedRenderer(Rc::new(RefCell::new(renderer))));
+        let mut cx = HeadlessAppContext::with_platform(text_system, Arc::new(Assets), move || {
+            Ok(renderer.clone().map(|renderer| Box::new(renderer) as _))
+        });
         cx.update(|cx| {
             theme::load_fonts(cx)?;
             widgets::bind_keys(cx);
@@ -1065,6 +1149,9 @@ mod shots {
             ),
         ];
         for (name, appearance, width, height, model) in cases {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
                 let page = software_page(&model, cx);
@@ -1074,12 +1161,15 @@ mod shots {
                     main
                 })
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         for (name, appearance, down) in [
             ("keyboard-row", WindowAppearance::Dark, true),
             ("keyboard-row-light", WindowAppearance::Light, false),
         ] {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = display(&active(), false, false, None);
             let window = cx.open_window(size(px(960.), px(660.)), |window, cx| {
@@ -1097,7 +1187,7 @@ mod shots {
                     window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx);
                 }
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         let shown = |view: ViewState| {
             let mut model = display(&view, false, false, None);
@@ -1180,6 +1270,9 @@ mod shots {
             ),
         ];
         for (name, appearance, width, height, model) in settings {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
                 let settings = cx.new(|cx| SettingsPage::new(model.clone(), |_, _| {}, window, cx));
@@ -1190,7 +1283,7 @@ mod shots {
                     main
                 })
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         let help = [
             ("help", WindowAppearance::Dark, 960., 660.),
@@ -1198,6 +1291,9 @@ mod shots {
             ("help-narrow", WindowAppearance::Dark, 420., 1100.),
         ];
         for (name, appearance, width, height) in help {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = shown(active());
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
@@ -1209,7 +1305,7 @@ mod shots {
                     main
                 })
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         let palettes = [
             ("palette", WindowAppearance::Dark, 960., 660., ""),
@@ -1225,6 +1321,9 @@ mod shots {
             ("palette-narrow", WindowAppearance::Dark, 420., 760., ""),
         ];
         for (name, appearance, width, height, query) in palettes {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let model = shown(active());
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
@@ -1241,7 +1340,7 @@ mod shots {
                     palette.update(cx, |palette, cx| palette.type_query(query, cx));
                 }
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         let empty = {
             let mut view = active();
@@ -1289,6 +1388,9 @@ mod shots {
             ),
         ];
         for (name, appearance, (width, height), case, model) in dialogs {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let window = cx.open_window(size(px(width), px(height)), |window, cx| {
                 let page = software_page(model, cx);
@@ -1300,7 +1402,7 @@ mod shots {
                     main
                 })
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         let shot =
             |name, contrast, text, view, model| (name, contrast, text, (960., 660.), view, model);
@@ -1423,6 +1525,9 @@ mod shots {
             ),
         ];
         for (name, contrast, text, (width, height), view, model) in accessibility {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| {
                 cx.set_global(ForcedAppearance(WindowAppearance::Dark));
                 cx.set_global(HighContrast(contrast));
@@ -1459,7 +1564,7 @@ mod shots {
             if matches!(view, View::Palette) {
                 window.update(&mut cx, |main, window, cx| main.open_commands(window, cx))?;
             }
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
         cx.update(|cx| {
             cx.set_global(HighContrast(None));
@@ -1469,12 +1574,16 @@ mod shots {
             ("widgets-dark", WindowAppearance::Dark),
             ("widgets-light", WindowAppearance::Light),
         ] {
+            if !output.wants(name) {
+                continue;
+            }
             cx.update(|cx| cx.set_global(ForcedAppearance(appearance)));
             let window = cx.open_window(size(px(960.), px(560.)), |window, cx| {
                 cx.new(|cx| Gallery::new(window, cx))
             })?;
-            capture(&mut cx, window.into(), &output.join(format!("{name}.png")))?;
+            capture(&mut cx, window.into(), &output, name)?;
         }
-        motion(&mut cx, &output)
+        motion(&mut cx, &mut output)?;
+        output.check_names()
     }
 }

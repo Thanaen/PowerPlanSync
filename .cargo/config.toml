@@ -2,3 +2,17 @@
 # coût du débogage complet. Pour un débogueur : CARGO_PROFILE_DEV_DEBUG=full.
 [profile.dev]
 debug = "line-tables-only"
+
+# Sans optimisation, l'encodage PNG prend plus de la moitié du temps des captures (`screenshots`).
+# Ces profils sont ici et non dans `Cargo.toml`, dont chaque changement lance le workflow Publication.
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
+opt-level = 3
