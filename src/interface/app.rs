@@ -327,10 +327,9 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, open: Open, animate: bool, cx: &mut A
             let Some(rule) = model.rules.iter().find(|rule| rule.id == rule_id).cloned() else {
                 return;
             };
-            let missing = !std::path::Path::new(&rule.path).is_file();
             RuleDialogMode::Edit {
                 rule: Box::new(rule),
-                missing,
+                missing: false,
             }
         }
     };
@@ -338,7 +337,7 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, open: Open, animate: bool, cx: &mut A
     let _ = handle.update(cx, |main, window, cx| {
         let opener = window.focused(cx);
         let dialog = cx.new(|cx| {
-            RuleDialog::new(
+            let mut dialog = RuleDialog::new(
                 mode,
                 &model,
                 games,
@@ -346,7 +345,9 @@ fn open_dialog(shell: &Rc<RefCell<Shell>>, open: Open, animate: bool, cx: &mut A
                 move |action, _| on_action(action),
                 window,
                 cx,
-            )
+            );
+            dialog.check_file(cx);
+            dialog
         });
         let closed = Rc::clone(&opened);
         cx.subscribe_in(
@@ -510,6 +511,74 @@ mod tests {
         cx.simulate_keystrokes("ctrl-n escape");
         assert!(shell.borrow().dialog.is_none());
         assert!(focused(&pause, &mut cx));
+    }
+
+    /// Le premier logiciel n'a plus son fichier, le second l'a encore.
+    fn open_with_a_moved_file(
+        cx: &mut TestAppContext,
+    ) -> (Rc<RefCell<Shell>>, Sent, VisualTestContext) {
+        let (shell, sent, cx) = open(cx);
+        let present = std::env::current_exe().unwrap();
+        let rule = |id, path: std::path::PathBuf| RuleDisplay {
+            id,
+            path: path.to_string_lossy().into_owned(),
+            ..RuleDisplay::default()
+        };
+        shell.borrow_mut().model.rules = vec![
+            rule(1, present.with_file_name("absent.exe")),
+            rule(2, present),
+        ];
+        (shell, sent, cx)
+    }
+
+    /// **Modifier**, sans laisser répondre Windows.
+    fn edit(shell: &Rc<RefCell<Shell>>, rule_id: i32, cx: &mut VisualTestContext) {
+        cx.cx
+            .update(|cx| open_dialog(shell, Open::Edit(rule_id), false, cx));
+        assert!(shell.borrow().dialog.is_some());
+    }
+
+    fn says_missing(shell: &Rc<RefCell<Shell>>, cx: &VisualTestContext) -> bool {
+        let dialog = shell.borrow().dialog.clone().expect("dialogue ouvert");
+        dialog.read_with(cx, |dialog, _| dialog.missing())
+    }
+
+    #[gpui::test]
+    fn edit_opens_before_windows_answers_about_the_file(cx: &mut TestAppContext) {
+        let (shell, _, mut cx) = open_with_a_moved_file(cx);
+        edit(&shell, 1, &mut cx);
+        let before = cx.update(|window, cx| window.focused(cx));
+        assert!(before.is_some());
+        assert!(!says_missing(&shell, &cx), "the window waited for the file");
+        cx.run_until_parked();
+        assert!(says_missing(&shell, &cx));
+        assert!(before == cx.update(|window, cx| window.focused(cx)));
+    }
+
+    #[gpui::test]
+    fn a_late_answer_does_not_reach_the_next_dialog(cx: &mut TestAppContext) {
+        let (shell, _, mut cx) = open_with_a_moved_file(cx);
+        edit(&shell, 1, &mut cx);
+        let main = cx.cx.update(window::handle).unwrap();
+        main.update(&mut cx, |main, window, cx| {
+            close_dialog(&shell, main, window, cx)
+        })
+        .unwrap();
+        edit(&shell, 2, &mut cx);
+        cx.run_until_parked();
+        assert!(!says_missing(&shell, &cx));
+    }
+
+    #[gpui::test]
+    fn a_late_answer_does_not_concern_a_file_chosen_since(cx: &mut TestAppContext) {
+        let (shell, _, mut cx) = open_with_a_moved_file(cx);
+        edit(&shell, 1, &mut cx);
+        let dialog = shell.borrow().dialog.clone().unwrap();
+        dialog.update(&mut cx.cx, |dialog, cx| {
+            dialog.show_file("C:\\Jeux\\atom.exe".into(), "Atom".into(), cx)
+        });
+        cx.run_until_parked();
+        assert!(!says_missing(&shell, &cx));
     }
 
     #[gpui::test]

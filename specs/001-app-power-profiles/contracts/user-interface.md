@@ -178,6 +178,8 @@ accompagne le chemin. Battlefield 6 n'est pas une règle intégrée qui prétend
 exécutable. Un plan disparu de Windows est signalé sous son champ (« Ce plan n'existe plus dans
 Windows. Choisissez-en un autre. ») et **Ajouter** reste indisponible. Un fichier déplacé
 s'annonce par « Fichier introuvable » ; l'utilisateur choisit le nouveau fichier et garde le plan.
+**Modifier** s'ouvre sans attendre la recherche du fichier : sur un partage réseau éteint, cette
+annonce arrive quand Windows répond, sans déplacer le focus.
 
 Si **Ajouter** ou **Enregistrer** échoue, que la règle soit refusée ou que la configuration ne
 puisse pas être enregistrée, le dialogue reste ouvert, garde la saisie et affiche l'erreur en

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
     KeyBinding, ParentElement, Pixels, Rems, Render, Role, ScrollHandle, SharedString, Styled,
-    Subscription, Window, actions, div, prelude::*, px, rems,
+    Subscription, Task, Window, actions, div, prelude::*, px, rems,
 };
 
 use crate::game_list::GameSearch;
@@ -86,7 +86,8 @@ pub enum AddTab {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleDialogMode {
     Add(AddTab),
-    /// `missing` : le fichier enregistré n'est plus à son emplacement.
+    /// `missing` : le fichier enregistré n'est plus à son emplacement. Faux tant que
+    /// [`RuleDialog::check_file`] n'a pas répondu.
     Edit {
         rule: Box<RuleDisplay>,
         missing: bool,
@@ -209,6 +210,8 @@ pub struct RuleDialog {
     focus_name: bool,
     chosen_app: Option<usize>,
     error: Option<String>,
+    /// La recherche du fichier enregistré, abandonnée avec le dialogue ou pour un autre fichier.
+    file_check: Option<Task<()>>,
     /// Après une validation refusée : chaque champ invalide dit quoi corriger.
     show_errors: bool,
     filter: Entity<TextInput>,
@@ -290,6 +293,7 @@ impl RuleDialog {
             focus_name: false,
             chosen_app: None,
             error: None,
+            file_check: None,
             show_errors: false,
             filter,
             name,
@@ -352,8 +356,27 @@ impl RuleDialog {
         }
     }
 
-    fn missing(&self) -> bool {
+    pub(super) fn missing(&self) -> bool {
         matches!(self.mode, RuleDialogMode::Edit { missing: true, .. })
+    }
+
+    /// Cherche le fichier enregistré hors du thread de la fenêtre : un partage réseau éteint ne
+    /// répond qu'après une vingtaine de secondes.
+    pub fn check_file(&mut self, cx: &mut Context<Self>) {
+        let RuleDialogMode::Edit { rule, .. } = &self.mode else {
+            return;
+        };
+        let path = std::path::PathBuf::from(&rule.path);
+        let found = cx.background_spawn(async move { path.is_file() });
+        self.file_check = Some(cx.spawn(async move |this, cx| {
+            let found = found.await;
+            let _ = this.update(cx, |this, cx| {
+                if let RuleDialogMode::Edit { missing, .. } = &mut this.mode {
+                    *missing = !found;
+                    cx.notify();
+                }
+            });
+        }));
     }
 
     /// Les plans de Windows ; en modification, un plan disparu reste affiché à la fin, signalé.
@@ -454,6 +477,7 @@ impl RuleDialog {
         if let RuleDialogMode::Edit { missing, .. } = &mut self.mode {
             *missing = false;
         }
+        self.file_check = None;
         self.suggested_name = name;
         self.path = path;
         self.error = None;
