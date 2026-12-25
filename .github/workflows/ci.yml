@@ -1,9 +1,17 @@
 name: CI
 
+# Aucun test ne lit ces fichiers.
 on:
   pull_request:
+    paths-ignore: &docs
+      - '**/*.md'
+      - specs/**
+      - .agents/**
+      - .claude/**
+      - .specify/**
   push:
     branches: [main]
+    paths-ignore: *docs
 
 permissions:
   contents: read
