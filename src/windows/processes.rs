@@ -371,10 +371,17 @@ impl ExpectedFiles {
 }
 
 /// Le chemin normalisé et le nom d'un fichier de la configuration. Un chemin que Windows refuse
-/// reste tel quel et ne correspondra à aucun processus.
+/// reste tel quel et ne correspondra à aucun processus. Un fichier d'un partage réseau n'est pas
+/// ouvert : son chemin a été résolu à l'ajout, et un partage éteint bloquerait une vingtaine de
+/// secondes le démarrage et le suivi.
 fn prepared(file: &ExecutablePath) -> (Vec<u16>, Vec<u16>) {
-    let path = PathBuf::from(OsString::from_wide(&file.0));
-    let units = normalized_path_units(&path).unwrap_or_else(|_| file.0.clone());
+    let on_share = file.0.starts_with(&[u16::from(b'\\'); 2]);
+    let units = if on_share {
+        fold(&file.0)
+    } else {
+        normalized_path_units(&PathBuf::from(OsString::from_wide(&file.0)))
+    }
+    .unwrap_or_else(|_| file.0.clone());
     let start = units.iter().rposition(|unit| *unit == u16::from(b'\\'));
     let name = units[start.map_or(0, |start| start + 1)..].to_vec();
     (units, name)
@@ -729,6 +736,23 @@ mod tests {
         off.enabled = false;
         let expected = ExpectedFiles::new(&[off]);
         assert!(expected.names.is_empty() && expected.followed.is_empty());
+    }
+
+    /// 192.0.2.0/24 est réservé à la documentation : aucun serveur n'y répond.
+    #[test]
+    fn a_file_on_an_unreachable_share_is_followed_without_being_opened() {
+        let path = r"\\192.0.2.1\Jeux\jeu.exe";
+        let mut followed = rule(1, r"C:\Absent\jeu.exe", &[]);
+        followed.executable = ExecutablePath(path.encode_utf16().collect());
+        let start = std::time::Instant::now();
+        let expected = ExpectedFiles::new(std::slice::from_ref(&followed));
+        let elapsed = start.elapsed();
+        assert!(elapsed.as_secs() < 5, "the share was opened: {elapsed:?}");
+        let result = expected.sort(ProcessSnapshot {
+            verified: vec![running(7, path)],
+            uncertain: vec![],
+        });
+        assert_eq!(result.seen.followed, [followed.executable]);
     }
 
     /// Le fichier disparaît après la première préparation : le rouvrir donnerait un autre chemin.

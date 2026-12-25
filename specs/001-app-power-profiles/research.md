@@ -679,8 +679,9 @@ pourrait coûter : T098 prépare les chemins normalisés une fois par configurat
 recalculer à chaque observation, et T039 mesure ce cas. Un changement de règles ne rouvre pas les fichiers
 déjà préparés : un partage réseau muet bloquait le suivi 21 s à chaque modification. Un lien ou une jonction
 modifié entre-temps, ou dont la cible était absente, est relu au lancement suivant, ou quand son logiciel est
-de nouveau suivi. La première préparation, au lancement, à l'ajout ou à la réactivation, attend encore un
-partage muet. **Garder**
+de nouveau suivi. Un fichier d'un partage réseau n'est jamais ouvert pour cela : son chemin, résolu à
+l'ajout, est repris tel quel. Sinon, l'icône et le suivi attendaient au lancement 21 s par serveur muet. Un
+lien créé sur le partage après l'ajout n'est donc pas suivi. **Garder**
 retire le candidat de cette liste, **Remplacer** l'échange avec le fichier suivi.
 
 **Alternatives.**
