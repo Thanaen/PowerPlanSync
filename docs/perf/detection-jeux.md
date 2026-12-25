@@ -3,6 +3,12 @@
 Chantier fait par [#120](https://github.com/Thanaen/PowerPlanSync/pull/120), le 25 décembre 2026, sur un
 PC de développement en service : Windows 11 build 26300, 295 à 301 processus, version optimisée.
 
+## Méthode
+
+Les médianes viennent de mesures faites pour #120 sur ce PC. Le banc qui les a produites n'a pas été
+versionné : aucune commande du dépôt ne les refait telles quelles. Le seul garde-fou versionné est le
+test décrit plus bas, qui vérifie le résultat et non le temps.
+
 ## Limite trouvée
 
 Le suivi lit la liste des processus une fois par seconde. Toolhelp (`CreateToolhelp32Snapshot`) relève
@@ -28,6 +34,11 @@ Médianes, même PC, même binaire optimisé avant et après :
 
 La lecture est 22 fois plus rapide. En valeur absolue, le gain est d'environ 5 ms par seconde : le
 budget processeur de SC-004 était déjà tenu.
+
+## Pistes écartées
+
+Aucune n'est consignée dans #120. La liste de base suffit : le tour de suivi restant (0,85 ms par
+seconde) est sous le bruit du budget de SC-004.
 
 ## Garde-fou
 
