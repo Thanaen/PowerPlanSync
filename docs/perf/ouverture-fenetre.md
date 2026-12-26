@@ -1,7 +1,7 @@
 # Ouverture de la fenêtre
 
-Seule mesure disponible : 31 octobre 2026, machine de référence, binaire release du code de T081
-(avant l'identité Aiguillage). Détails dans
+Seule mesure disponible : 31 octobre 2026, machine de référence, binaire release du code de T080,
+vérifié par T081 (avant l'identité Aiguillage). Détails dans
 [prototype-results.md](../../specs/001-app-power-profiles/evidence/prototype-results.md#vérification-windows-du-processus-séparé-t081),
 données dans
 [open-time.json](../../specs/001-app-power-profiles/evidence/performance/split-20261031/open-time.json).
@@ -16,12 +16,13 @@ commande du dépôt ne la refait telle quelle. Son ajout est la première case d
 
 | Mesure | Valeur |
 | --- | ---: |
-| Médiane | 227 ms |
+| Médiane | 234,5 ms |
 | Minimum | 57 ms |
 | Maximum | 247 ms |
 
-Neuf essais sur dix tombent entre 189 et 247 ms. L'essai à 57 ms n'est pas expliqué. Aucun budget de la
-spécification ne porte sur ce temps.
+`open-time.json` indique 227 ms : c'est l'échantillon du milieu par le bas, pas la moyenne des deux
+échantillons du milieu (227 et 242 ms). Neuf essais sur dix tombent entre 189 et 247 ms. L'essai à
+57 ms n'est pas expliqué. Aucun budget de la spécification ne porte sur ce temps.
 
 ## Ce qui limite
 
