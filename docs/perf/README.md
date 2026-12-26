@@ -5,5 +5,6 @@ Un fichier par secteur : méthode, commande, chiffres avant et après, limite, p
 | Secteur | Résultat |
 | --- | --- |
 | [Détection des jeux lancés](detection-jeux.md) | Liste des processus 22 fois plus rapide (5,2 → 0,23 ms), tour de suivi de 6,0 à 0,85 ms (#120). |
+| [Ouverture de la fenêtre](ouverture-fenetre.md) | 234,5 ms en médiane (31 octobre, avant Aiguillage) ; ventilation à mesurer sous Windows (#125). |
 | [Taille de l'exe](taille-exe.md) | 15,1 Mo ; le meilleur profil release gagne 14,9 %, sous le seuil de 20 % : profil inchangé. |
 | [Mémoire au repos](memoire-repos.md) | Suivi : 4 Mio sur 40. Fenêtre ouverte : 98 Mio sur 100 ; répartition à mesurer sous Windows (#108). |
