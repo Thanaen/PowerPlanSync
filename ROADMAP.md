@@ -85,7 +85,7 @@ approuvée, validée sur un Windows réel avec l'exécutable témoin, puis la ma
 Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 
 - [ ] Démarrage
-- [ ] Ouverture de la fenêtre
+- [ ] Ouverture de la fenêtre : 227 ms en médiane au 31 octobre ; banc et ventilation à faire sur un Windows réel (#125, [docs/perf/ouverture-fenetre.md](docs/perf/ouverture-fenetre.md)).
 - [x] Détection des jeux lancés : liste des processus 22 fois plus rapide, tour de suivi de 6,0 à 0,85 ms ([docs/perf/detection-jeux.md](docs/perf/detection-jeux.md), [#120](https://github.com/Thanaen/PowerPlanSync/pull/120)) ; campagne SC-004 à refaire sur Windows réel.
 - [ ] Bascule de plan d'alimentation
 - [ ] Mémoire au repos : suivi à 4 Mio, fenêtre ouverte à 98 Mio sur 100 ; répartition à mesurer sur un Windows réel (#108, [docs/perf/memoire-repos.md](docs/perf/memoire-repos.md)).
@@ -188,4 +188,5 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-25 | [#121](https://github.com/Thanaen/PowerPlanSync/pull/121) | Fichiers suivis non rouverts à chaque modification (autre fil). |
 | 2026-12-25 | [#122](https://github.com/Thanaen/PowerPlanSync/pull/122) | Démarrage sans attendre un partage réseau muet (autre fil). |
 | 2026-12-25 | [#123](https://github.com/Thanaen/PowerPlanSync/pull/123) | Modifier s'ouvre sans attendre un partage réseau muet (autre fil). |
-| 2026-12-25 | PR en cours | Secteur « Détection des jeux lancés » documenté d'après #120. |
+| 2026-12-25 | [#124](https://github.com/Thanaen/PowerPlanSync/pull/124) | Secteur « Détection des jeux lancés » documenté d'après #120. |
+| 2026-12-26 | PR en cours | Ouverture de la fenêtre : 227 ms en médiane (31 octobre), code inchangé, ventilation demandée (#125). |
