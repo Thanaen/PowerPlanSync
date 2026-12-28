@@ -8,11 +8,12 @@ Binaire de #105 (`249b1bd`). Plan cible Haute performance, retour Utilisation no
 ## Méthode
 
 ```
-pwsh scripts/verify-windows.ps1
+pwsh scripts/verify-windows.ps1 -AllowPowerSwitch -Cycles 100
 ```
 
-Cent cycles de l'exécutable témoin, actif au moins dix secondes. Les lancements et les fins de témoin
-sont décalés dans toute la seconde de sondage (de 17 à 996 ms). Les durées partent de la création ou
+Cent cycles de l'exécutable témoin, actif au moins dix secondes. Les lancements sont décalés de 20 à
+999 ms et les fins de témoin tombent de 17 à 996 ms dans la seconde de sondage. Le script change le
+plan réel du PC et rétablit le plan initial à la fin. Les durées partent de la création ou
 de la fin réelle du processus et s'arrêtent quand Windows confirme le nouveau plan.
 
 ## Résultats
