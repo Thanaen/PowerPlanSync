@@ -194,4 +194,4 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2027-01-02 | [#130](https://github.com/Thanaen/PowerPlanSync/pull/130) | Dependabot : actions/upload-artifact 7 dans le workflow Mesures. |
 | 2027-01-02 | [#131](https://github.com/Thanaen/PowerPlanSync/pull/131) | Dependabot : tray-icon 0.29, avis de licences régénérés. |
 | 2027-01-02 | [#132](https://github.com/Thanaen/PowerPlanSync/pull/132) | Précision sur la borne de 91 ms dans bascule-plan.md, journal à jour. |
-| 2027-01-02 | PR en cours | Réveils du processeur au repos documentés, comptage demandé (#133), code inchangé. |
+| 2027-01-02 | [#134](https://github.com/Thanaen/PowerPlanSync/pull/134) | Réveils du processeur au repos documentés, comptage demandé (#133), code inchangé. |
