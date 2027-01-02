@@ -87,7 +87,7 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 - [ ] Démarrage
 - [ ] Ouverture de la fenêtre : 234,5 ms en médiane au 31 octobre ; banc et ventilation à faire sur un Windows réel (#125, [docs/perf/ouverture-fenetre.md](docs/perf/ouverture-fenetre.md)).
 - [x] Détection des jeux lancés : liste des processus 22 fois plus rapide, tour de suivi de 6,0 à 0,85 ms ([docs/perf/detection-jeux.md](docs/perf/detection-jeux.md), [#120](https://github.com/Thanaen/PowerPlanSync/pull/120)) ; campagne SC-004 à refaire sur Windows réel.
-- [ ] Bascule de plan d'alimentation
+- [x] Bascule de plan d'alimentation : activation 590 ms en médiane, retour 3 724 ms, limités par le sondage d'une seconde et la grâce de trois secondes ; code inchangé ([docs/perf/bascule-plan.md](docs/perf/bascule-plan.md)).
 - [ ] Mémoire au repos : suivi à 4 Mio, fenêtre ouverte à 98 Mio sur 100 ; répartition à mesurer sur un Windows réel (#108, [docs/perf/memoire-repos.md](docs/perf/memoire-repos.md)).
 - [ ] Réveils du processeur au repos
 - [x] Taille de l'exe : 15,1 Mo, LTO au mieux −14,9 %, profil inchangé ([docs/perf/taille-exe.md](docs/perf/taille-exe.md), [#100](https://github.com/Thanaen/PowerPlanSync/pull/100)).
@@ -189,4 +189,5 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2026-12-25 | [#122](https://github.com/Thanaen/PowerPlanSync/pull/122) | Démarrage sans attendre un partage réseau muet (autre fil). |
 | 2026-12-25 | [#123](https://github.com/Thanaen/PowerPlanSync/pull/123) | Modifier s'ouvre sans attendre un partage réseau muet (autre fil). |
 | 2026-12-25 | [#124](https://github.com/Thanaen/PowerPlanSync/pull/124) | Secteur « Détection des jeux lancés » documenté d'après #120. |
-| 2026-12-26 | PR en cours | Ouverture de la fenêtre : 234,5 ms en médiane (31 octobre), code inchangé, ventilation demandée (#125). |
+| 2026-12-26 | [#126](https://github.com/Thanaen/PowerPlanSync/pull/126) | Ouverture de la fenêtre : 234,5 ms en médiane (31 octobre), code inchangé, ventilation demandée (#125). |
+| 2026-12-28 | PR en cours | Bascule de plan : activation 590 ms, retour 3 724 ms en médiane ; budgets SC-002 tenus, code inchangé (#127). |
