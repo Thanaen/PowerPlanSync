@@ -89,7 +89,7 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 - [x] Détection des jeux lancés : liste des processus 22 fois plus rapide, tour de suivi de 6,0 à 0,85 ms ([docs/perf/detection-jeux.md](docs/perf/detection-jeux.md), [#120](https://github.com/Thanaen/PowerPlanSync/pull/120)) ; campagne SC-004 à refaire sur Windows réel.
 - [x] Bascule de plan d'alimentation : activation 590 ms en médiane, retour 3 724 ms, limités par le sondage d'une seconde et la grâce de trois secondes ; code inchangé ([docs/perf/bascule-plan.md](docs/perf/bascule-plan.md), [#128](https://github.com/Thanaen/PowerPlanSync/pull/128)).
 - [ ] Mémoire au repos : suivi à 4 Mio, fenêtre ouverte à 98 Mio sur 100 ; répartition à mesurer sur un Windows réel (#108, [docs/perf/memoire-repos.md](docs/perf/memoire-repos.md)).
-- [ ] Réveils du processeur au repos
+- [ ] Réveils du processeur au repos : suivi à 0,027 % de la machine, 0,0002 % en pause ; réveils à compter sur un Windows réel (#133, [docs/perf/reveils-repos.md](docs/perf/reveils-repos.md)).
 - [x] Taille de l'exe : 15,1 Mo, LTO au mieux −14,9 %, profil inchangé ([docs/perf/taille-exe.md](docs/perf/taille-exe.md), [#100](https://github.com/Thanaen/PowerPlanSync/pull/100)).
 
 ## Journal
@@ -194,3 +194,4 @@ Un secteur par chantier, mesuré avant et après ; résultats dans `docs/perf/`.
 | 2027-01-02 | [#130](https://github.com/Thanaen/PowerPlanSync/pull/130) | Dependabot : actions/upload-artifact 7 dans le workflow Mesures. |
 | 2027-01-02 | [#131](https://github.com/Thanaen/PowerPlanSync/pull/131) | Dependabot : tray-icon 0.29, avis de licences régénérés. |
 | 2027-01-02 | [#132](https://github.com/Thanaen/PowerPlanSync/pull/132) | Précision sur la borne de 91 ms dans bascule-plan.md, journal à jour. |
+| 2027-01-02 | [#134](https://github.com/Thanaen/PowerPlanSync/pull/134) | Réveils du processeur au repos documentés, comptage demandé (#133), code inchangé. |
