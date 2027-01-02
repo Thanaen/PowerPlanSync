@@ -30,9 +30,10 @@ Cent cycles sur cent réussissent. La campagne du 22 décembre donne les mêmes 
 
 - **Activation.** La liste des processus est lue une fois par seconde (D03 de
   [research.md](../../specs/001-app-power-profiles/research.md)). L'attente du prochain sondage, entre 0
-  et 1 s, fait presque toute la durée : la médiane tombe au milieu de la seconde. Écrire le plan et lire
-  sa confirmation prend au plus ce que montre l'activation la plus courte, 91 ms, relevé du script
-  compris (il lit le plan toutes les 50 ms).
+  et 1 s, fait presque toute la durée : la médiane tombe au milieu de la seconde. Dans le cycle le plus rapide,
+  écrire le plan et lire sa confirmation a pris au plus 91 ms, relevé du script compris (il lit le
+  plan toutes les 50 ms). Ce chiffre ne borne que ce cycle : un autre peut avoir une écriture plus
+  longue et une attente de sondage plus courte.
 - **Retour.** La spécification impose trois secondes sans instance avant le retour (FR-007, scénario 3 de
   US1). S'y ajoutent l'attente du sondage qui voit la fin, puis l'écriture. 3 s de grâce, plus 0 à 1 s
   de sondage, donnent la plage mesurée de 3,2 à 4,2 s.
