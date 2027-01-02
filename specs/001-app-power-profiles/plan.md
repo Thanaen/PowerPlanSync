@@ -40,7 +40,7 @@ et le SDK Windows 10.0.26100.0. Les versions et preuves sont dans [toolchain.md]
 
 **Primary Dependencies**: `windows` 0.62.2 pour Win32, `serde` et `serde_json` pour les fichiers
 versionnés. Interface GPUI : `gpui` `=0.3.9` (paquet `gpui-pre`) et `gpui_platform` `=0.3.9`
-(paquet `gpui-pre-platform`), `tray-icon` 0.28 sans fonctionnalités par défaut, `image` 0.25
+(paquet `gpui-pre-platform`), `tray-icon` 0.29 sans fonctionnalités par défaut, `image` 0.25
 (`ico`, `png`), `futures` 0.3 et `raw-window-handle` 0.6. La fonctionnalité `screenshots` ajoute
 `gpui/test-support`, `gpui_platform/test-support` et `gpui_wgpu` `=0.3.9` (paquet `gpui-pre-wgpu`)
 sous Linux. Versions reprises de Bientôt (D12), épinglées en T046. `slint` 1.18.0 et `slint-build`
